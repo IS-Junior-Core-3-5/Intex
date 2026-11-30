@@ -12,3 +12,5 @@ Solomon Rise & Care Association — BYU Fall 2026 INTEX project.
 ## Project links
 - Trello: https://trello.com/b/Mx27rQ4D/intex
 - FigJam: https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD
+
+testing123 testing123
