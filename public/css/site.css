@@ -43,6 +43,9 @@ img { max-width: 100%; height: auto; }
 .linkish { background: none; border: 0; padding: 0; color: var(--sky); font: inherit; text-decoration: underline; cursor: pointer; }
 
 /* ---------- public header & footer ---------- */
+.utility { background: #173A2C; font-size: 14px; }
+.utility .wrap { display: flex; justify-content: flex-end; }
+.utility a { color: var(--forest-tint); padding: 6px 0; display: inline-block; }
 .site-head { background: var(--forest); color: var(--white); }
 .site-head .bar { display: flex; align-items: center; gap: var(--s4); min-height: 68px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: var(--s3); color: var(--white); text-decoration: none; font: 800 20px/1.1 var(--head); margin-right: auto; }
