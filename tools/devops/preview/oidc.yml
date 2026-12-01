@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: GitHub main deployment access for the existing INTEX team preview
+Resources:
+  GitHubIdentity:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+  PreviewDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: srca-intex-preview-deploy
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !GetAtt GitHubIdentity.Arn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5/Intex:ref:refs/heads/main
+      Policies:
+        - PolicyName: DeployOnlyToTeamPreview
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - elasticbeanstalk:DescribeEnvironments
+                  - elasticbeanstalk:DescribeConfigurationSettings
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
+              - Effect: Allow
+                Action: elasticbeanstalk:DescribeApplicationVersions
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
+              - Effect: Allow
+                Action: elasticbeanstalk:CreateApplicationVersion
+                Resource:
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/srca-intex
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
+              - Effect: Allow
+                Action: elasticbeanstalk:UpdateEnvironment
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Environment: team-preview
+                  ArnLike:
+                    elasticbeanstalk:FromApplicationVersion: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex/team-preview/*
+      Tags:
+        - Key: Project
+          Value: srca-intex
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt PreviewDeployRole.Arn
