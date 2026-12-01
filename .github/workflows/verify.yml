@@ -33,5 +33,11 @@ jobs:
           env -i PATH="$PATH" HOME="$RUNNER_TEMP" CI=true npm run --if-present build
       - name: Install locked production dependencies
         run: npm ci --omit=dev --ignore-scripts --no-fund --no-audit
-      - name: Smoke-test production startup
+      - name: Verify production rejects missing settings
+        run: |
+          if env -i PATH="$PATH" HOME="$RUNNER_TEMP" NODE_ENV=production timeout 10s node index.js >"$RUNNER_TEMP/intex-prod.log" 2>&1; then
+            exit 1
+          fi
+          grep -F 'Production requires SESSION_SECRET' "$RUNNER_TEMP/intex-prod.log"
+      - name: Smoke-test locked dependencies with synthetic data
         run: env -i PATH="$PATH" HOME="$RUNNER_TEMP" node tools/devops/verify.mjs smoke

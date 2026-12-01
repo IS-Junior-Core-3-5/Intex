@@ -16,7 +16,7 @@ bash /path/to/reviewed/tools/devops/isolate.sh <full-candidate-sha>
 
 Use the PR merge base for teammate branches. Keep separate records for the PR head, temporary GitHub PR merge commit and actual merged main commit. Record the reviewed SHAs in your private release notes. Run the local script from a verified local Docker context with a vetted Node 24 image already available. Override `INTEX_NODE_IMAGE` for a locally available release-aligned image. Its build installs packages from the lockfile before app code can run. The final container has no Internet and mounts only the read-only candidate archive. Native or build-time install hooks require a reviewed testing change and matching Beanstalk evidence.
 
-GitHub runs checks for pushes and pull requests. Each checked-out revision must supply the `npm start` and `npm test` commands, return HTTP 200 with HTML at `/`, and return HTTP 200 at `/health` using the supplied `PORT`. The release checks use production dependencies and a Linux runner. If a future release compiles runtime output generated outside Git, explicitly review and adapt artifact packaging and verification together.
+GitHub runs checks for pushes and pull requests. Each checked-out revision must supply the `npm start` and `npm test` commands, return HTTP 200 with HTML at `/`, and return HTTP 200 at `/health` using the supplied `PORT`. This CI smoke test uses production dependencies and the synthetic database on Linux. Verify production startup with the configured RDS independently before approving a release. If a future release compiles runtime output generated outside Git, explicitly review and adapt artifact packaging and verification together.
 
 ## Inventory and release
 

@@ -52,7 +52,7 @@ async function smoke() {
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
-      NODE_ENV: 'production',
+      NODE_ENV: 'development',
       PORT: String(port),
     },
   });

@@ -5,29 +5,15 @@
 // and loads schema.sql + seed.sql. That way anyone can run `npm start` and see a working site.
 const fs = require('fs');
 const path = require('path');
+const rdsConfig = require('./rds-config');
 
-const usingRds = Boolean(process.env.RDS_HOSTNAME || process.env.DATABASE_URL);
+const isProduction = process.env.NODE_ENV === 'production';
+const usingRds = isProduction || Boolean(process.env.RDS_HOSTNAME || process.env.DATABASE_URL);
 let lite = null;
 let ready = null;
 
-function rdsConfig() {
-  if (process.env.DATABASE_URL) {
-    return { connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } };
-  }
-  return {
-    host: process.env.RDS_HOSTNAME,
-    port: Number(process.env.RDS_PORT || 5432),
-    database: process.env.RDS_DB_NAME || 'srca',
-    user: process.env.RDS_USERNAME,
-    password: process.env.RDS_PASSWORD,
-    // RDS requires TLS by default. AWS's CA is trusted by the platform; we don't pin it here.
-    ssl: process.env.RDS_SSL === 'false' ? false : { rejectUnauthorized: false },
-    max: 10,
-  };
-}
-
 // The pool is created right away (it connects lazily) so the session store can share it.
-const pool = usingRds ? new (require('pg').Pool)(rdsConfig()) : null;
+const pool = usingRds ? new (require('pg').Pool)(rdsConfig({ required: isProduction })) : null;
 
 async function init() {
   if (usingRds) {
