@@ -144,7 +144,10 @@ img { max-width: 100%; height: auto; }
   background-image: linear-gradient(rgb(18 52 74 / 72%), rgb(18 52 74 / 72%)), var(--ph, none); }
 /* Real SR&C photos behind each page title. The body class comes from the URL (see site-header.ejs). */
 .pg-about, .pg-accountability, .pg-university-projects { --ph: url(/img/photos/team.jpg); }
-.pg-our-work, .pg-our-work-jobs { --ph: url(/img/photos/build.jpg); }
+.pg-our-work { --ph: url(/img/photos/work.jpg); }
+.pg-our-work-jobs { --ph: url(/img/photos/build.jpg); }
+/* Group photo of the team: show faces, not the ceiling. */
+.pg-about .page-head, .pg-accountability .page-head, .pg-university-projects .page-head { background-position: center 30%; }
 .pg-our-work-education, [class^="pg-get-involved"] { --ph: url(/img/photos/kids.jpg); }
 .pg-our-work-basic-needs, .pg-impact-map { --ph: url(/img/photos/water.jpg); }
 .pg-businesses, .pg-contact { --ph: url(/img/photos/cafe.jpg); }
@@ -318,3 +321,8 @@ main:has(> .paths:last-child) + .site-foot { margin-top: 0; }
   .bar-row .n { grid-column: 2; font-size: 15px; color: var(--ink-2); }
   .bar-row .go { grid-column: 3; grid-row: 1 / 3; align-self: center; }
 }
+
+/* Pillar pages end with one big call to action. */
+.cta-band { margin-top: var(--s7); padding: var(--s6) var(--s5); background: var(--blue); color: var(--white); display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; justify-content: space-between; }
+.cta-band h2 { margin: 0; color: var(--white); }
+.btn-big { min-height: 56px; padding: 0 36px; font-size: 18px; }
