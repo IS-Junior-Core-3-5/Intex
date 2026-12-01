@@ -42,15 +42,12 @@ jobs:
       - name: Smoke-test locked dependencies with synthetic data
         run: env -i PATH="$PATH" HOME="$RUNNER_TEMP" node tools/devops/verify.mjs smoke
 
-  deploy-preview:
-    name: Deploy verified main to Beanstalk preview
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  publish-release:
+    name: Register tested main bundle in Beanstalk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.INTEX_RELEASE_PUBLISH_ROLE_ARN != ''
     needs: node
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    concurrency:
-      group: intex-beanstalk-preview
-      cancel-in-progress: false
+    timeout-minutes: 5
     permissions:
       contents: read
       id-token: write
@@ -62,25 +59,25 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Package the exact tested commit
+      - name: Package the tested revision
         id: package
         run: |
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          if [[ "$(git rev-parse origin/main)" == "$GITHUB_SHA" ]]; then
-            bash tools/devops/package-preview.sh "$GITHUB_SHA" "$RUNNER_TEMP/intex-preview"
-            echo 'current=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'A newer main commit exists. Skipping this deployment.'
+          if [[ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]]; then
+            echo "A newer main revision is available. Skipping the superseded revision."
+            exit 0
           fi
-      - name: Get AWS preview credentials through OIDC
-        if: steps.package.outputs.current == 'true'
+          node tools/devops/package-release.mjs "$GITHUB_SHA" "$RUNNER_TEMP/intex-release"
+          unzip -tq "$RUNNER_TEMP/intex-release/git-$GITHUB_SHA.zip"
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - name: Assume the publication-only AWS role
+        if: steps.package.outputs.ready == 'true'
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.INTEX_PREVIEW_DEPLOY_ROLE_ARN }}
-          aws-region: us-east-1
+          role-to-assume: ${{ vars.INTEX_RELEASE_PUBLISH_ROLE_ARN }}
           allowed-account-ids: '305740358700'
-          role-session-name: intex-preview-${{ github.run_id }}
-          role-duration-seconds: 1500
-      - name: Hand off the tested bundle to CodePipeline and verify the preview
-        if: steps.package.outputs.current == 'true'
-        run: bash tools/devops/deploy-preview.sh "$GITHUB_SHA" "$RUNNER_TEMP/intex-preview/preview-$GITHUB_SHA.zip"
+          aws-region: us-east-1
+          role-session-name: intex-bundle-${{ github.run_id }}
+      - name: Register the version for manual deployment
+        if: steps.package.outputs.ready == 'true'
+        run: bash tools/devops/publish-release.sh "$GITHUB_SHA" "$RUNNER_TEMP/intex-release/git-$GITHUB_SHA.zip"

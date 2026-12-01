@@ -141,7 +141,10 @@ const formMeta = { TYPES, RANGES, SUPPORT };
 
 router.get('/contact', async (req, res) => {
   const type = TYPES.includes(req.query.type) ? req.query.type : '';
-  res.render('public/contact', { title: 'Contact us', values: { inquiry_type: type, source_page: req.get('referer') ? new URL(req.get('referer')).pathname : '/contact' }, errors: {}, pillars: await pillars(), ...formMeta });
+  // A malformed Referer header made new URL() throw and the contact page return a 500.
+  let source = '/contact';
+  try { if (req.get('referer')) source = new URL(req.get('referer')).pathname; } catch { /* keep the default */ }
+  res.render('public/contact', { title: 'Contact us', values: { inquiry_type: type, source_page: source }, errors: {}, pillars: await pillars(), ...formMeta });
 });
 
 // Rate limit: 5 submissions per IP per 15 minutes, to stop spam floods.
@@ -155,11 +158,17 @@ router.post('/contact', formLimiter, async (req, res) => {
   // Honeypot: a hidden field people never see. Bots fill it in; we quietly drop those.
   if (v.website) return res.redirect('/thanks');
 
+  // Only pillars and support types that exist count. An unknown pillar id used to fail the foreign key
+  // with a 500, and made-up values could pass the "choose at least one" checks below.
+  const allPillars = await pillars();
+  v.pillars = v.pillars.filter(id => allPillars.some(p => p.pillar_id === id));
+  v.support = v.support.filter(s => SUPPORT.includes(s));
+
   const errors = {};
   const email = String(v.email || '').trim().toLowerCase();
   if (!TYPES.includes(v.inquiry_type)) errors.inquiry_type = 'Choose what kind of inquiry this is.';
   if (!String(v.full_name || '').trim()) errors.full_name = 'Enter your name.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter an email address like name@example.com.';
+  if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter an email address like name@example.com.';
   if (!String(v.country || '').trim()) errors.country = 'Enter your country.';
   if (!v.pillars.length) errors.pillars = 'Choose at least one area you are interested in.';
   if (!v.support.length) errors.support = 'Choose at least one way you would like to help.';
@@ -169,19 +178,25 @@ router.post('/contact', formLimiter, async (req, res) => {
   if (String(v.message || '').trim().length < 10) errors.message = 'Tell us a little more (at least 10 characters).';
   if (v.consent !== 'yes') errors.consent = 'Check this box so we are allowed to contact you.';
   if (Object.keys(errors).length) {
-    return res.status(422).render('public/contact', { title: 'Contact us', values: v, errors, pillars: await pillars(), ...formMeta });
+    return res.status(422).render('public/contact', { title: 'Contact us', values: v, errors, pillars: allPillars, ...formMeta });
   }
 
   const triage = await aiTriage({ inquiry_type: v.inquiry_type, message: v.message, giving_range: v.giving_range });
-  const clean = s => (String(s || '').trim() || null);
+  // The suggested owner is a fixed user id (src/ai.js). Only keep it if that person exists, is active and can
+  // reply (editor/admin). Otherwise a fresh RDS database with one admin failed the foreign key (500 on the form),
+  // and with the sample data "other"/"volunteer" inquiries went to the read-only viewer.
+  if (triage.ownerId && !(await knex('staff_users').where({ user_id: triage.ownerId, is_active: true })
+    .whereIn('role', ['admin', 'editor']).first('user_id'))) triage.ownerId = null;
+  // `max` matches the column width in db/schema.sql; longer text used to fail the insert with a 500.
+  const clean = (s, max = 1000) => (String(s || '').trim().slice(0, max) || null);
 
   // All-or-nothing: the contact, inquiry, pillars and support types save together or not at all.
   const inquiryId = await knex.transaction(async trx => {
     // Repeat submitters are matched by email to one contact record (upsert on the unique email).
     const [contact] = await trx('contacts')
       .insert({
-        full_name: clean(v.full_name), email, phone: clean(v.phone), organization: clean(v.organization), org_role: clean(v.org_role),
-        country: clean(v.country), state_region: clean(v.state_region), contact_type: v.inquiry_type,
+        full_name: clean(v.full_name, 120), email, phone: clean(v.phone, 40), organization: clean(v.organization, 160), org_role: clean(v.org_role, 120),
+        country: clean(v.country, 60), state_region: clean(v.state_region, 60), contact_type: v.inquiry_type,
         newsletter_opt_in: v.newsletter === 'yes', owner_user_id: triage.isSpam ? null : triage.ownerId,
       })
       .onConflict('email')
@@ -195,7 +210,7 @@ router.post('/contact', formLimiter, async (req, res) => {
     const [inq] = await trx('inquiries')
       .insert({
         contact_id: contact.contact_id, inquiry_type: v.inquiry_type, message: String(v.message).trim().slice(0, 5000),
-        giving_range: clean(v.giving_range), university_program: clean(v.university_program),
+        giving_range: clean(v.giving_range, 30), university_program: clean(v.university_program, 160),
         source_page: String(v.source_page || '/contact').slice(0, 200), consent_to_contact: true,
         is_spam: triage.isSpam, ai_value: triage.value, ai_owner_user_id: triage.ownerId, ai_draft_reply: triage.draft,
       })

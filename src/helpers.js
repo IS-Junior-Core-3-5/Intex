@@ -28,8 +28,8 @@ function businessDaysSince(date) {
   const start = new Date(date);
   const now = new Date();
   let days = 0;
+  // Step from the received time itself (not midnight), so a day only counts once it has fully passed.
   const d = new Date(start);
-  d.setHours(0, 0, 0, 0);
   while (d < now) {
     d.setDate(d.getDate() + 1);
     const wd = d.getDay();

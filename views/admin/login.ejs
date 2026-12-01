@@ -1,7 +1,7 @@
 <%- include('../partials/admin-header') %>
 <div class="auth-card">
   <h1 style="font-size:32px">Staff sign in</h1>
-  <p class="muted">For SRCA staff only.</p>
+  <p class="muted">For SR&C staff only.</p>
   <% if (error) { %><p class="error-summary" role="alert"><%= error %></p><% } %>
   <form method="post" action="/admin/login">
     <input type="hidden" name="_csrf" value="<%= csrf %>">

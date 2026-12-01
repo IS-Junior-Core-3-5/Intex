@@ -30,10 +30,8 @@ Run inventory in a trusted shell, outside any application process. Only run pack
 
 Report per candidate. Include base and candidate SHA, changed paths and categories, affected requirements, actual checks and results, security, Beanstalk compatibility, infrastructure and cost changes, readiness, and required decisions. Keep credentials, private course materials and client data out of the report and the repo.
 
-## Automatic team preview
+## Release publication and deployment
 
-Successful pushes to `main` package the tested SHA with synthetic data and the preview proxy. The GitHub OIDC role can upload only the versioned preview input and start the preview CodePipeline execution. The pipeline deploys only to the existing view-only Beanstalk preview in `us-east-1`. The workflow checks the live SHA and public routes. Production deploys and RDS use separate credentials.
+GitHub checks pushes and pull requests. Successful current `main` builds register their production bundle under Elastic Beanstalk Application versions when the publication role is configured. An operator selects the approved version and deploys it in Beanstalk. Keep the last known-good version and source bundle available for rollback.
 
-Deploy `preview/pipeline.yml` with `EnableRollout=false`, seed the source from an already-tested preview ZIP, and redeploy that stack with `EnableRollout=true`. Reconcile `preview/oidc.yml` before enabling the GitHub job. The existing GitHub Actions variable `INTEX_PREVIEW_DEPLOY_ROLE_ARN` points to the OIDC role.
-
-Keep the previous verified Beanstalk version and its source. To roll back, pause new deploys, redeploy the previous known-good version in the Beanstalk console, then verify environment health and the public routes with `bash tools/devops/preview/check.sh <preview-url>`. The workflow records the previous version label before submitting a release.
+The `preview/` files in this branch are the historical CodePipeline proposal for review. They target the former team preview configuration.
