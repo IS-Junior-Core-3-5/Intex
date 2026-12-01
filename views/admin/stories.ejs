@@ -1,0 +1,25 @@
+<%- include('../partials/admin-header') %>
+<% const canEdit = user.role !== 'viewer'; %>
+<h1 style="font-size:32px">Stories and consent</h1>
+<p class="muted">A story or photo is public only while the person's consent stands. Withdrawing consent removes every linked item from the public site at once.</p>
+<h2 style="font-size:22px;margin-top:24px">Stories</h2>
+<div class="scroll"><table class="data">
+  <thead><tr><th>Title</th><th>Project</th><th>Consent from</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody><% stories.forEach(s => { %>
+    <tr><td><%= s.title %></td><td><%= s.project %></td><td><%= s.person_name %><%= s.withdrawn_at ? ' (withdrawn)' : '' %></td><td><%= s.status %><%= s.published_at && s.status === 'published' ? ', ' + fmtDate(s.published_at) : '' %></td>
+      <td><% if (canEdit && !s.withdrawn_at) { %><form method="post" action="/admin/stories/<%= s.story_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-small" name="action" value="<%= s.status === 'published' ? 'unpublish' : 'publish' %>"><%= s.status === 'published' ? 'Unpublish' : 'Publish' %></button></form><% } %></td></tr>
+  <% }) %></tbody>
+</table></div>
+<h2 style="font-size:22px;margin-top:32px">Consent records</h2>
+<div class="scroll"><table class="data">
+  <thead><tr><th>Person</th><th>Given</th><th>Guardian (children)</th><th>Recorded by</th><th>Used in</th><th>Status</th></tr></thead>
+  <tbody><% consents.forEach(c => { %>
+    <tr><td><%= c.person_name %><%= c.is_minor ? ' (child)' : '' %></td><td><%= fmtDate(c.given_on) %></td><td><%= c.guardian_name || 'n/a' %></td><td><%= c.recorded_by_name %></td><td><%= c.photos %> photos, <%= c.stories %> stories</td>
+      <td><% if (c.withdrawn_at) { %>Withdrawn <%= fmtDate(c.withdrawn_at) %><% } else if (canEdit) { %>
+        <form method="post" action="/admin/consents/<%= c.consent_id %>/withdraw" data-confirm="Withdraw consent for <%= c.person_name %>? Their photos and stories will be removed from the public site.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small btn-danger" type="submit">Withdraw consent for <%= c.person_name %></button></form>
+      <% } else { %>Active<% } %></td></tr>
+  <% }) %></tbody>
+</table></div>
+<%- include('../partials/admin-footer') %>

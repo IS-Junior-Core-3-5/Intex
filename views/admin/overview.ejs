@@ -1,0 +1,29 @@
+<%- include('../partials/admin-header') %>
+<h1 style="font-size:32px">Good to see you, <%= user.full_name.split(' ')[0] %></h1>
+<div class="metrics">
+  <a class="metric" href="/admin/inquiries?tab=needs-reply" style="text-decoration:none;color:inherit"><b><%= open %></b>open inquiries</a>
+  <a class="metric <%= overdue ? 'warn' : '' %>" href="/admin/inquiries?tab=needs-reply" style="text-decoration:none;color:inherit"><b><%= overdue %></b>with no reply after 5 business days</a>
+  <a class="metric" href="/admin/field-entries" style="text-decoration:none;color:inherit"><b><%= pending %></b>field entries waiting for review</a>
+  <div class="metric"><b><%= avgDays != null ? avgDays + ' days' : 'n/a' %></b>average time to first reply (90 days)</div>
+</div>
+<div class="two-col">
+  <section class="card">
+    <h2 style="font-size:22px">Public results right now</h2>
+    <p class="muted small">Calculated from approved entries only. These are the numbers on the public site.</p>
+    <div class="stat-row">
+      <div class="stat"><b><%= fmtNum(r.students_supported) %></b><span>students supported</span></div>
+      <div class="stat"><b><%= fmtNum(r.people_with_water) %></b><span>people with clean water</span></div>
+      <div class="stat"><b><%= r.water_shelter_sites %></b><span>water and shelter sites</span></div>
+      <div class="stat"><b><%= r.businesses_reporting %></b><span>businesses reporting</span></div>
+    </div>
+    <p class="asof">As of <%= fmtDate(r.as_of) %></p>
+  </section>
+  <section class="card">
+    <h2 style="font-size:22px">Field travel weather today</h2>
+    <% if (weather) { %>
+      <ul class="list-rows"><% weather.forEach(w => { %><li><span><%= w.name %></span><span class="num"><%= w.rain %>% rain, <%= w.temp %>°C</span></li><% }) %></ul>
+      <p class="asof" style="margin-top:8px">Forecast from Open-Meteo, refreshed every 30 minutes.</p>
+    <% } else { %><p class="muted">Weather is unavailable right now. Everything else works normally.</p><% } %>
+  </section>
+</div>
+<%- include('../partials/admin-footer') %>
