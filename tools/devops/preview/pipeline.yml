@@ -107,6 +107,14 @@ Resources:
                   - elasticbeanstalk:DescribeEvents
                 Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
               - Effect: Allow
+                Action:
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResource
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:DescribeStacks
+                  - cloudformation:GetTemplate
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-tzds7mkyre-stack/*
+              - Effect: Allow
                 Action: elasticbeanstalk:UpdateEnvironment
                 Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
                 Condition:
