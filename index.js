@@ -5,13 +5,17 @@ const express = require('express');
 const session = require('express-session');
 const helmet = require('helmet');
 const compression = require('compression');
-const db = require('./src/db');
-const { knex } = db;
-const { csrf, fmtDate, fmtNum } = require('./src/helpers');
 
 const app = express();
 const PORT = process.env.PORT || 8080; // Beanstalk sets PORT; 8080 is its default
 const isProd = process.env.NODE_ENV === 'production';
+const sessionSecret = process.env.SESSION_SECRET;
+if (isProd && (sessionSecret?.trim().length ?? 0) < 32) {
+  throw new Error('Production requires SESSION_SECRET with at least 32 characters.');
+}
+const db = require('./src/db');
+const { knex } = db;
+const { csrf, fmtDate, fmtNum } = require('./src/helpers');
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -58,7 +62,7 @@ app.use(express.static(path.join(__dirname, 'public'), { maxAge: isProd ? '7d' :
 // Sessions live in PostgreSQL (through Knex) on AWS so every server behind the load balancer shares them.
 // The session cookie is httpOnly (JavaScript can't read it) and secure (HTTPS only) in production.
 const sessionOptions = {
-  secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
+  secret: sessionSecret || 'dev-only-secret-change-me',
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 8 },

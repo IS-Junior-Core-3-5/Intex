@@ -1,0 +1,43 @@
+name: INTEX verification
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node 24 checks and startup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Identify checked-out revision
+        run: git rev-parse HEAD
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Validate application entry points
+        run: node tools/devops/verify.mjs preflight
+      - name: Run project checks
+        run: |
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" CI=true npm run --if-present lint
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" CI=true npm test
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" CI=true npm run --if-present build
+      - name: Install locked production dependencies
+        run: npm ci --omit=dev --ignore-scripts --no-fund --no-audit
+      - name: Verify production rejects missing settings
+        run: |
+          if env -i PATH="$PATH" HOME="$RUNNER_TEMP" NODE_ENV=production timeout 10s node index.js >"$RUNNER_TEMP/intex-prod.log" 2>&1; then
+            exit 1
+          fi
+          grep -F 'Production requires SESSION_SECRET' "$RUNNER_TEMP/intex-prod.log"
+      - name: Smoke-test locked dependencies with synthetic data
+        run: env -i PATH="$PATH" HOME="$RUNNER_TEMP" node tools/devops/verify.mjs smoke

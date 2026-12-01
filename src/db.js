@@ -7,28 +7,15 @@
 const fs = require('fs');
 const path = require('path');
 const createKnex = require('knex');
+const rdsConfig = require('./rds-config');
 
-const usingRds = Boolean(process.env.RDS_HOSTNAME || process.env.DATABASE_URL);
+const isProduction = process.env.NODE_ENV === 'production';
+const usingRds = isProduction || Boolean(process.env.RDS_HOSTNAME || process.env.DATABASE_URL);
 let lite = null;
-
-function rdsConnection() {
-  if (process.env.DATABASE_URL) {
-    return { connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } };
-  }
-  return {
-    host: process.env.RDS_HOSTNAME,
-    port: Number(process.env.RDS_PORT || 5432),
-    database: process.env.RDS_DB_NAME || 'srca',
-    user: process.env.RDS_USERNAME,
-    password: process.env.RDS_PASSWORD,
-    // RDS requires TLS by default. AWS's CA is trusted by the platform; we don't pin it here.
-    ssl: process.env.RDS_SSL === 'false' ? false : { rejectUnauthorized: false },
-  };
-}
 
 function makeKnex() {
   if (usingRds) {
-    return createKnex({ client: 'pg', connection: rdsConnection(), pool: { min: 0, max: 10 } });
+    return createKnex({ client: 'pg', connection: rdsConfig({ required: isProduction }), pool: { min: 0, max: 10 } });
   }
   // Local: one in-memory PGlite database shared through Knex.
   const { PGlite } = require('@electric-sql/pglite');

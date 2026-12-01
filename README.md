@@ -30,7 +30,7 @@ Stack: Node.js 20+, Express 5, EJS views, **Knex** for all database queries, Pos
 ## Run it on your laptop (2 minutes)
 
 ```bash
-npm install
+npm ci
 npm start          # http://localhost:8080
 npm test           # checks every public page loads
 ```
@@ -84,13 +84,13 @@ Architecture and data-flow diagrams: [docs/architecture](docs/architecture/).
 1. **RDS PostgreSQL** (db.t4g.micro is enough): private subnets in 2 AZs, security group that only allows the Beanstalk instances, automated daily backups on.
 2. **Load the database** from CloudShell or a laptop that can reach RDS:
    `RDS_HOSTNAME=... RDS_USERNAME=postgres RDS_PASSWORD=... npm run db:setup`, then run `db/roles.sql` (replace its passwords with ones stored in Secrets Manager).
-3. **Secrets Manager**: store `RDS_USERNAME` (`srca_app`), `RDS_PASSWORD` and `SESSION_SECRET`.
+3. **Secrets Manager**: store `RDS_USERNAME` (`srca_app`), `RDS_PASSWORD` and a randomly generated `SESSION_SECRET` of at least 32 characters. Production requires these values and `RDS_HOSTNAME`.
 4. **Beanstalk** (Node.js platform, load balanced, 2+ AZs, min 1 instance): add environment secrets that reference those Secrets Manager values, plus `RDS_HOSTNAME`. `.ebextensions/01-app.config` sets the health check to `/health`.
 5. **HTTPS**: ACM certificate for the custom domain, HTTPS listener on the load balancer, Route 53 record. The app also redirects HTTP to HTTPS.
 6. **Deploy**: `eb deploy` (or upload a zip of the repo without `node_modules`).
 7. **Check**: `https://your-domain/health` returns `{"status":"ok","database":"rds"}`.
 
-Sessions are stored in the `sessions` table through Knex (connect-session-knex), so every server behind the load balancer shares them.
+Sessions are stored in the `sessions` table through Knex (connect-session-knex), so every server behind the load balancer shares them. The bundled AWS trust certificates verify the RDS server in us-east-1. Database setup leaves sample data out by default. Use `npm run db:setup -- --seed` only for a disposable test database.
 
 ## Requirements status
 
@@ -147,4 +147,3 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 - All database code uses Knex: `const { knex } = require('../src/db')`, then `knex('table').where(...)`. Use `knex.raw('... ?', [value])` only for SQL Knex can't express, and always pass values as bindings (never build SQL strings from user input).
 - The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
 - Two-step sign-in (MFA) was removed at the team's request. "Staff sign in" is in the bar at the top of every public page.
-- The old `package-lock.json` was removed because it no longer matched the dependencies. Run `npm install` once and commit the new lockfile.

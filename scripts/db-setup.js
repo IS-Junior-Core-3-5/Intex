@@ -1,4 +1,4 @@
-// Creates the tables and loads sample data on RDS, using Knex.
+// Creates tables on RDS using Knex. Sample data is for disposable test databases.
 // Run once from your laptop or CloudShell, with the master user (NOT the app user):
 //   RDS_HOSTNAME=... RDS_USERNAME=postgres RDS_PASSWORD=... npm run db:setup
 // Then run db/roles.sql to create the least-privilege app and read-only roles.
@@ -16,7 +16,7 @@ const path = require('path');
   const run = async f => { await knex.raw(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); console.log(`Ran ${f}`); };
   try {
     await run('schema.sql');
-    if (process.argv[2] !== '--no-seed') await run('seed.sql');
+    if (process.argv.includes('--seed')) await run('seed.sql');
   } catch (err) {
     console.error('Database setup failed:', err.message);
     process.exitCode = 1;
