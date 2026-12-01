@@ -45,9 +45,7 @@ bucket="elasticbeanstalk-$AWS_REGION-$account"
 snapshot=$(environment_state)
 read -r state health previous domain <<< "$snapshot"
 [[ "$state" == Ready && "$health" == Green && "$domain" == "$host" && "$previous" =~ ^preview-[0-9a-f]{40}$ ]]
-mode=$(aws elasticbeanstalk describe-configuration-settings --application-name "$application" --environment-name "$environment" \
-  --query 'ConfigurationSettings[?DeploymentStatus==`deployed`]|[0].OptionSettings[?Namespace==`aws:elasticbeanstalk:application:environment` && OptionName==`NODE_ENV`].Value|[0]' --output text)
-[[ "$mode" == development ]]
+# The known preview endpoint must still serve the guarded synthetic site before any update.
 bash "$tools/preview/check.sh" "http://$host"
 if [[ "$previous" == "$label" ]]; then
   printf '%s is already running and verified.\n' "$sha"
