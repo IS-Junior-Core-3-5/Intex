@@ -55,6 +55,15 @@ Resources:
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: elasticbeanstalk.amazonaws.com
+              # Only Beanstalk can cache the extensions of an application version.
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
               - Effect: Allow
                 Action:
                   - s3:GetObject
