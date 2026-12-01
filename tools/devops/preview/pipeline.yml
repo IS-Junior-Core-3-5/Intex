@@ -83,7 +83,14 @@ Resources:
                   - s3:GetObjectVersion
                   - s3:PutObject
                   - s3:PutObjectTagging
-                Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-rollout/*
+                # CodePipeline truncates long pipeline names in its private artifact keys.
+                Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/*
+              - Effect: Allow
+                Action: s3:PutObjectAcl
+                Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/*
+                Condition:
+                  StringEquals:
+                    s3:x-amz-acl: bucket-owner-full-control
               - Effect: Allow
                 Action:
                   - elasticbeanstalk:DescribeApplications
