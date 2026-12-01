@@ -6,6 +6,7 @@ const session = require('express-session');
 const helmet = require('helmet');
 const compression = require('compression');
 const db = require('./src/db');
+const { knex } = db;
 const { csrf, fmtDate, fmtNum } = require('./src/helpers');
 
 const app = express();
@@ -19,7 +20,7 @@ app.set('trust proxy', 1); // the load balancer terminates HTTPS and tells us vi
 // Health check for the load balancer and Beanstalk. Must stay fast and not need a login.
 app.get('/health', async (req, res) => {
   try {
-    await db.query('SELECT 1');
+    await knex.raw('SELECT 1');
     res.json({ status: 'ok', database: db.usingRds ? 'rds' : 'in-memory' });
   } catch (err) {
     res.status(503).json({ status: 'error', database: 'unreachable' });
@@ -54,7 +55,7 @@ app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use(express.json({ limit: '6mb' })); // field app sync sends compressed photos as base64
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: isProd ? '7d' : 0 }));
 
-// Sessions live in PostgreSQL on AWS so every server behind the load balancer shares them.
+// Sessions live in PostgreSQL (through Knex) on AWS so every server behind the load balancer shares them.
 // The session cookie is httpOnly (JavaScript can't read it) and secure (HTTPS only) in production.
 const sessionOptions = {
   secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
@@ -63,8 +64,8 @@ const sessionOptions = {
   cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 8 },
 };
 if (db.usingRds) {
-  const PgStore = require('connect-pg-simple')(session);
-  sessionOptions.store = new PgStore({ pool: db.getPool(), createTableIfMissing: true });
+  const { ConnectSessionKnexStore } = require('connect-session-knex');
+  sessionOptions.store = new ConnectSessionKnexStore({ knex, tableName: 'sessions', createTable: false });
 }
 app.use(session(sessionOptions));
 

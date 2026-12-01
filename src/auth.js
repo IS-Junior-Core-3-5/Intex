@@ -1,10 +1,10 @@
 // Staff login and role checks.
 const bcrypt = require('bcryptjs');
-const db = require('./db');
+const { knex } = require('./db');
 
 async function findUserByEmail(email) {
-  const rows = await db.query('SELECT * FROM staff_users WHERE email = $1 AND is_active', [String(email).toLowerCase().trim()]);
-  return rows[0] || null;
+  const user = await knex('staff_users').where({ email: String(email).toLowerCase().trim(), is_active: true }).first();
+  return user || null;
 }
 
 async function checkPassword(user, password) {
