@@ -3,8 +3,8 @@
   <div class="wrap foot-grid">
     <div>
       <h2>Solomon Rise &amp; Care Association</h2>
-      <p>Honiara, Solomon Islands. School, water, work.</p>
-      <p>Questions? Email <a href="mailto:hello@srca.org">hello@srca.org</a></p>
+      <% if (contact.footerDescription) { %><p><%= contact.footerDescription %></p><% } %>
+      <% if (contact.email) { %><p>Questions? Email <a href="mailto:<%= contact.email %>"><%= contact.email %></a></p><% } %>
     </div>
     <div>
       <h2>Get involved</h2>

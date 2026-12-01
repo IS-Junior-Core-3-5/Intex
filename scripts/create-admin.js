@@ -73,6 +73,7 @@ async function cli() {
   const { knex } = require('../src/db');
   try {
     const { user_id, created } = await upsertAdmin(knex, { email, fullName, password, role });
+    await require('../src/site-content').seedSiteContent(knex);
     console.log(`${created ? 'Created' : 'Updated'} ${role} ${email.trim().toLowerCase()} (user_id ${user_id}). The password was not printed.`);
   } catch (err) {
     console.error('Could not save the admin:', err.message);

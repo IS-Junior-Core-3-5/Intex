@@ -1,19 +1,20 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>Accountability</h1><p>Where the money goes, how we are governed, and how we count our results.</p></div></section>
+<section class="page-head"><div class="wrap"><h1>Accountability</h1><p><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section two-col">
   <div>
     <h2>Where the money goes</h2>
-    <p class="muted small">Sample breakdown for layout. SRCA staff replace it with audited figures each year.</p>
-    <% [['Education (school fees and supplies)', 38], ['Clean water and shelter', 31], ['Starting local businesses', 21], ['Staff training and administration', 10]].forEach(([label, pct]) => { %>
+    <p><%= copy.spending %></p>
+    <% if (breakdown.length && copy.sampleSpendingNote) { %><p class="muted small"><%= copy.sampleSpendingNote %></p><% } %>
+    <% breakdown.forEach(([label, pct]) => { %>
       <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px"><span><%= label %></span><b><%= pct %>%</b></div><div class="progress"><i style="width:<%= pct %>%"></i></div></div>
     <% }) %>
     <h2 id="how-we-count" style="margin-top:40px">How we count results</h2>
-    <p>Our field staff record visits, people served and business numbers on their phones, often with no signal. Each report is reviewed by a staff member in Honiara or the United States before it counts. Headline numbers on this site are added up from approved reports only, and every figure shows the date it was last updated.</p>
+    <p><%= copy.methodology %></p>
   </div>
   <aside>
-    <div class="card"><h3>Annual reports</h3><ul class="list-rows"><li><span>2026 annual report</span><span class="muted small">Published in March</span></li><li><span>2025 founding year summary</span><span class="muted small">Available on request</span></li></ul></div>
-    <div class="card"><h3>Governance documents</h3><ul class="list-rows"><li><span>Constitution and registration</span></li><li><span>Board members and conflict-of-interest policy</span></li><li><span>Child safeguarding and consent policy</span></li><li><span>Financial controls policy</span></li></ul><p class="muted small" style="margin-top:12px">To request a document, <a href="/contact?type=funder">contact our team</a>.</p></div>
+    <div class="card"><h3>Annual reports</h3><p><%= copy.annualReports %> <a href="<%= copy.annualReportUrl || '/contact' %>"><%= copy.annualReportUrl ? 'Open annual report' : 'Contact us' %></a></p></div>
+    <div class="card"><h3>Governance documents</h3><p><%= copy.governance %> <a href="<%= copy.governanceUrl || '/contact' %>"><%= copy.governanceUrl ? 'Open governance document' : 'Contact us' %></a></p></div>
   </aside>
 </div>
 <%- include('../partials/site-footer') %>

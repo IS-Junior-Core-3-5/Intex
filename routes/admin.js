@@ -7,6 +7,7 @@ const { knex } = require('../src/db');
 const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
+const { sections, sectionFields, lines } = require('../src/site-content');
 
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
@@ -42,6 +43,7 @@ router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')
 
 // Everything below needs a signed-in staff member.
 router.use(requireStaff);
+router.use(require('./content-records'));
 
 // Forms send back the page they came from (helmet hides the Referer header). Only allow admin paths.
 const safeBack = req => (/^\/admin\/[\w\-/?=&]*$/.test(req.body.back || '') ? req.body.back : '/admin/inquiries');
@@ -259,11 +261,19 @@ router.get('/field-entries', async (req, res) => {
       photoCount.as('photo_count'), noConsent.as('photos_without_consent'))
     .orderBy([{ column: 'e.entry_date', order: 'desc' }, { column: 'e.entry_id', order: 'desc' }])
     .limit(100);
-  res.render('admin/field-entries', { title: 'Field entries', entries, status });
+  const photos = await knex('photos').whereIn('entry_id', entries.map(e => e.entry_id))
+    .select('photo_id', 'entry_id', 'caption').orderBy('photo_id');
+  const photosByEntry = new Map();
+  for (const photo of photos) {
+    if (!photosByEntry.has(photo.entry_id)) photosByEntry.set(photo.entry_id, []);
+    photosByEntry.get(photo.entry_id).push(photo);
+  }
+  res.render('admin/field-entries', { title: 'Field entries', entries, status, photosByEntry });
 });
 
 router.post('/field-entries/:id/review', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
+  if (!['approve', 'reject'].includes(req.body.decision)) return res.redirect('/admin/field-entries');
   const decision = req.body.decision === 'approve' ? 'approved' : 'rejected';
   const reviewer = req.session.user.user_id;
   await knex('field_entries').where('entry_id', id).update({ review_status: decision, reviewed_by: reviewer, reviewed_at: knex.fn.now() });
@@ -279,6 +289,40 @@ router.post('/field-entries/:id/review', requireRole('editor'), async (req, res)
   res.redirect('/admin/field-entries');
 });
 
+router.post('/field-entries/:id/metrics', requireRole('editor'), async (req, res, next) => {
+  const id = Number(req.params.id);
+  const entry = await knex('field_entries').where({ entry_id: id }).first('entry_type', 'version');
+  if (!entry) return next();
+  const fields = entry.entry_type === 'people served' ? { people_served: [2147483647, 0] }
+    : entry.entry_type === 'business metrics' ? {
+      employees: [2147483647, 0], hours_worked: [999999.9, 1], monthly_revenue: [9999999999.99, 2],
+    } : null;
+  if (!fields) return next();
+  const metrics = {};
+  for (const [field, [max, places]] of Object.entries(fields)) {
+    const input = String(req.body[field] ?? '').trim();
+    const pattern = places ? new RegExp(`^\\d+(?:\\.\\d{1,${places}})?$`) : /^\d+$/;
+    if (input && (!pattern.test(input) || Number(input) > max)) {
+      req.session.flash = 'Enter valid nonnegative numbers for results.';
+      return res.redirect('/admin/field-entries');
+    }
+    metrics[field] = input === '' ? null : Number(input);
+  }
+  const saved = await knex.transaction(async trx => {
+    const updated = await trx('field_entries').where({ entry_id: id, version: Number(req.body.version) || 0 })
+      .update({ review_status: 'pending', reviewed_by: null, reviewed_at: null, version: trx.raw('version + 1') });
+    if (!updated) return false;
+    await trx('entry_metrics').insert({ entry_id: id, ...metrics }).onConflict('entry_id').merge(metrics);
+    await trx('audit_log').insert({
+      user_id: req.session.user.user_id, action: 'update_metrics', entity: 'field_entry', entity_id: String(id),
+    });
+    return true;
+  });
+  req.session.flash = saved ? 'Results saved. Review and approve the corrected entry to publish them.'
+    : 'This field entry changed. Reload the entry before editing it.';
+  res.redirect('/admin/field-entries');
+});
+
 // Staff can view any field photo (public visitors only see consented, approved ones).
 router.get('/photos/:id', async (req, res, next) => {
   const p = await knex('photos').where('photo_id', Number(req.params.id) || 0).select('mime_type', 'image_data').first();
@@ -286,13 +330,24 @@ router.get('/photos/:id', async (req, res, next) => {
   res.type(p.mime_type).set('Cache-Control', 'private, max-age=600').send(p.image_data);
 });
 
+router.post('/photos/:id/caption', requireRole('editor'), async (req, res, next) => {
+  const id = Number(req.params.id) || 0;
+  const caption = String(req.body.caption || '').trim().slice(0, 300);
+  const saved = await knex('photos').where('photo_id', id).update({ caption: caption || null });
+  if (!saved) return next();
+  await audit(req, 'update_caption', 'photo', id);
+  req.session.flash = 'Photo caption saved.';
+  const status = ['pending', 'approved', 'rejected'].includes(req.body.status) ? req.body.status : 'pending';
+  res.redirect(`/admin/field-entries?status=${status}#photo-${id}`);
+});
+
 // ---------- stories and consent ----------
 router.get('/stories', async (req, res) => {
-  const [stories, consents] = await Promise.all([
+  const [stories, consents, projects] = await Promise.all([
     knex('stories as s')
       .join('projects as p', 'p.project_id', 's.project_id')
       .join('consents as c', 'c.consent_id', 's.consent_id')
-      .select('s.story_id', 's.title', 's.status', 's.published_at', 'p.name as project', 'c.person_name', 'c.withdrawn_at')
+      .select('s.story_id', 's.title', 's.body', 's.status', 's.published_at', 'p.name as project', 'c.person_name', 'c.withdrawn_at')
       .orderBy('s.story_id', 'desc'),
     knex('consents as c')
       .join('staff_users as u', 'u.user_id', 'c.recorded_by')
@@ -300,16 +355,50 @@ router.get('/stories', async (req, res) => {
         knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'),
         knex('stories as s').whereRaw('s.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('stories'))
       .orderBy('c.given_on', 'desc'),
+    knex('projects').select('project_id', 'name').orderBy('name'),
   ]);
-  res.render('admin/stories', { title: 'Stories and consent', stories, consents });
+  res.render('admin/stories', { title: 'Stories and consent', stories, consents, projects });
+});
+
+router.post('/stories/draft', requireRole('editor'), async (req, res) => {
+  const id = Number(req.body.story_id) || 0;
+  const title = String(req.body.title || '').trim();
+  const body = String(req.body.body || '').trim();
+  if (!title || title.length > 160 || !body || body.length > 20000) {
+    req.session.flash = 'Enter a title and story text.';
+    return res.redirect('/admin/stories');
+  }
+  if (id) {
+    const saved = await knex('stories').where({ story_id: id, status: 'draft' }).update({ title, body });
+    if (saved) await audit(req, 'save_draft', 'story', id);
+    req.session.flash = saved ? 'Story draft saved.' : 'Unpublish the story before editing it.';
+  } else {
+    const projectId = Number(req.body.project_id) || 0;
+    const consentId = Number(req.body.consent_id) || 0;
+    const [project, consent] = await Promise.all([
+      knex('projects').where('project_id', projectId).first('project_id'),
+      knex('consents').where('consent_id', consentId).whereNull('withdrawn_at').first('consent_id'),
+    ]);
+    if (!project || !consent) {
+      req.session.flash = 'Choose an existing project and active consent record.';
+      return res.redirect('/admin/stories');
+    }
+    const [story] = await knex('stories').insert({ project_id: projectId, consent_id: consentId, title, body }).returning('story_id');
+    await audit(req, 'save_draft', 'story', story.story_id);
+    req.session.flash = 'Story draft created.';
+  }
+  res.redirect('/admin/stories');
 });
 
 router.post('/stories/:id/publish', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const publish = req.body.action === 'publish';
-  await knex('stories').where('story_id', id)
+  if (!publish && req.body.action !== 'unpublish') return res.redirect('/admin/stories');
+  const query = knex('stories').where('story_id', id);
+  if (publish) query.whereIn('consent_id', knex('consents').whereNull('withdrawn_at').select('consent_id'));
+  const changed = await query
     .update(publish ? { status: 'published', published_at: knex.fn.now() } : { status: 'draft' });
-  await audit(req, publish ? 'publish' : 'unpublish', 'story', id);
+  if (changed) await audit(req, publish ? 'publish' : 'unpublish', 'story', id);
   res.redirect('/admin/stories');
 });
 
@@ -326,26 +415,58 @@ router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) =>
 });
 
 // ---------- site content: drafts, publish, version history ----------
-const PAGES = { 'home-intro': 'Home introduction', about: 'About page' };
-
 router.get('/pages', async (req, res) => {
-  const slug = PAGES[req.query.page] ? req.query.page : 'home-intro';
+  const slug = typeof req.query.page === 'string' && Object.hasOwn(sections, req.query.page) ? req.query.page : 'home-intro';
+  const section = sections[slug];
   const versions = await knex('page_versions as v')
     .join('staff_users as a', 'a.user_id', 'v.created_by')
     .leftJoin('staff_users as p', 'p.user_id', 'v.published_by')
     .where('v.page_slug', slug)
     .select('v.*', 'a.full_name as author', 'p.full_name as publisher')
     .orderBy('v.version_id', 'desc');
-  const current = versions.find(v => v.status === 'draft') || versions.find(v => v.status === 'published') || { title: PAGES[slug], body: '' };
-  res.render('admin/pages', { title: 'Site pages', PAGES, slug, versions, current });
+  const published = versions.find(v => v.status === 'published');
+  const current = (req.session.user.role !== 'viewer' && versions.find(v => v.status === 'draft' && v.version_id > (published?.version_id || 0)))
+    || published || { title: section.label, body: '' };
+  res.render('admin/pages', { title: 'Site pages', sections, slug, versions, current, fields: sectionFields(section, current.body) });
 });
 
 router.post('/pages/:slug/draft', requireRole('editor'), async (req, res) => {
   const slug = req.params.slug;
-  if (!PAGES[slug]) return res.redirect('/admin/pages');
+  if (!Object.hasOwn(sections, slug)) return res.redirect('/admin/pages');
+  const section = sections[slug];
+  const fields = section.fields && Object.fromEntries(Object.keys(section.fields).map(key => [
+    key, String(req.body[key] || '').trim().slice(0, 6000),
+  ]));
+  if (slug === 'home-details' && fields.heroPhotoId &&
+      (!/^[1-9]\d*$/.test(fields.heroPhotoId) || Number(fields.heroPhotoId) > 2147483647)) {
+    req.session.flash = 'Enter a valid photo ID or leave it empty to use the team photo.';
+    return res.redirect('/admin/pages?page=home-details');
+  }
+  if (slug === 'contact') {
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(fields.email) || fields.email.length > 254) {
+      req.session.flash = 'Enter one valid organization email address before saving the draft.';
+      return res.redirect('/admin/pages?page=contact');
+    }
+    fields.email = fields.email.toLowerCase();
+  }
+  if (slug === 'accountability' && lines(fields.spendingBreakdown).some(line => !/^.+\|\s*(?:100|\d{1,2})\s*$/.test(line))) {
+    req.session.flash = 'Enter each spending row as category | percentage, between 0 and 100.';
+    return res.redirect('/admin/pages?page=accountability');
+  }
+  if (slug === 'accountability' && [fields.annualReportUrl, fields.governanceUrl].some(value => {
+    if (!value) return false;
+    try {
+      const url = new URL(value);
+      return url.protocol !== 'https:' || !!url.username || !!url.password;
+    } catch { return true; }
+  })) {
+    req.session.flash = 'Use a valid HTTPS link for reports and governance documents.';
+    return res.redirect('/admin/pages?page=accountability');
+  }
   await knex('page_versions').insert({
-    page_slug: slug, title: String(req.body.title || PAGES[slug]).slice(0, 160),
-    body: String(req.body.body || '').slice(0, 20000), status: 'draft', created_by: req.session.user.user_id,
+    page_slug: slug, title: fields ? section.label : String(req.body.title || section.label).slice(0, 160),
+    body: fields ? JSON.stringify(fields) : String(req.body.body || '').slice(0, 20000),
+    status: 'draft', created_by: req.session.user.user_id,
   });
   await audit(req, 'save_draft', 'page', slug);
   req.session.flash = 'Draft saved. It is not public until an editor or admin publishes it.';

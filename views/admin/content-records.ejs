@@ -1,0 +1,59 @@
+<%- include('../partials/admin-header') %>
+<h1><%= title %></h1>
+<nav class="path-tabs" aria-label="Content records">
+  <% Object.entries(collections).forEach(([key, group]) => { %>
+    <a href="/admin/content-records/<%= key %>" <%- kind === key ? 'aria-current="page"' : '' %>><%= group.label %></a>
+  <% }) %>
+</nav>
+<div class="two-col">
+  <section class="card">
+    <h2><%= id ? 'Record details' : 'New record' %></h2>
+    <% if (errors.length) { %><ul class="error-summary" role="alert"><% errors.forEach(error => { %><li><%= error %></li><% }) %></ul><% } %>
+    <% if (user.role === 'viewer') { %>
+      <dl><% collection.fields.forEach(([key, label, type]) => { %>
+        <dt><b><%= label %></b></dt>
+        <dd><%= choices[type]?.find(option => String(option.id) === String(record[key]))?.name ?? record[key] ?? '—' %></dd>
+      <% }) %></dl>
+    <% } else { %>
+      <form method="post" action="/admin/content-records/<%= kind %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="id" value="<%= id %>">
+        <% collection.fields.forEach(([key, label, type, min, max, step]) => {
+          const value = record[key] ?? '';
+          const inputValue = type === 'date' && value instanceof Date ? value.toISOString().slice(0, 10) : value;
+        %>
+          <div class="field">
+            <% if (type !== 'checkbox') { %><label for="record-<%= key %>"><%= label %></label><% } %>
+            <% if (type === 'checkbox') { %>
+              <label class="check"><input id="record-<%= key %>" type="checkbox" name="<%= key %>" value="yes" <%= value === true || value === 'yes' ? 'checked' : '' %>><%= label %></label>
+            <% } else if (key === 'project_id' && id) { %>
+              <input id="record-<%= key %>" value="<%= rows.find(row => row[collection.id] === id)?.name %>" readonly>
+            <% } else if (choices[type]) { %>
+              <select id="record-<%= key %>" name="<%= key %>" required>
+                <option value="">Choose…</option>
+                <% choices[type].forEach(option => { %><option value="<%= option.id %>" <%= String(option.id) === String(value) ? 'selected' : '' %>><%= option.name %></option><% }) %>
+              </select>
+            <% } else if (type === 'textarea') { %>
+              <textarea id="record-<%= key %>" name="<%= key %>" maxlength="<%= min %>" required><%= value %></textarea>
+            <% } else { %>
+              <input id="record-<%= key %>" name="<%= key %>" type="<%= type %>" value="<%= inputValue %>" required
+                <% if (type === 'number') { %>min="<%= min %>" max="<%= max %>" step="<%= step %>"<% } %>
+                <% if (type === 'text') { %>maxlength="<%= min %>"<% } %>>
+            <% } %>
+          </div>
+        <% }) %>
+        <% if (kind === 'businesses') { %><p>To change a business name or start date, edit its project. Employment and revenue come from approved field entries.</p><% } %>
+        <p class="muted small">Saving updates this record wherever it appears on the public site.</p>
+        <button class="btn btn-primary" type="submit">Save record</button>
+      </form>
+    <% } %>
+  </section>
+  <section>
+    <h2>Existing records</h2>
+    <% if (user.role !== 'viewer' && id) { %><p><a href="/admin/content-records/<%= kind %>">Add a record</a></p><% } %>
+    <ul class="list-rows"><% rows.forEach(row => { %>
+      <li><a href="/admin/content-records/<%= kind %>?record=<%= row[collection.id] %>" <%- id === row[collection.id] ? 'aria-current="page"' : '' %>><%= row[collection.name] %></a></li>
+    <% }) %></ul>
+  </section>
+</div>
+<%- include('../partials/admin-footer') %>

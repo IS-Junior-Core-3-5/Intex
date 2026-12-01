@@ -1,16 +1,16 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>Privacy policy</h1><p>What we collect, why, and how to ask us to remove it.</p></div></section>
+<section class="page-head"><div class="wrap"><h1>Privacy policy</h1><p><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <h2>What we collect</h2>
-  <p>When you use our contact form we collect your name, email, country, the areas you are interested in and your message. Phone, organization and giving range are only collected when you give them. We use this only to reply to you and, if you opt in, to send our newsletter.</p>
+  <p><%= copy.whatWeCollect %></p>
   <h2>People in our stories and photos</h2>
-  <p>We only publish a photo or story when the people in it have given consent, recorded with their name and date. Children need a parent or guardian's consent. Anyone can withdraw consent at any time and we remove the item from this site.</p>
+  <p><%= copy.photoAndStoryConsent %></p>
   <h2>Who can see your information</h2>
-  <p>Only SRCA staff who sign in with their own account. We record who views exports and changes records. We never sell or share your information. Our AI tools never receive information about the people we serve.</p>
+  <p><%= copy.access %></p>
   <h2>Cookies</h2>
-  <p>This site uses one cookie to keep staff signed in and to protect forms. Staff pages also remember their inbox filters. We do not use advertising or tracking cookies.</p>
+  <p><%= copy.cookies %></p>
   <h2>Your choices</h2>
-  <p>Email <a href="mailto:privacy@srca.org">privacy@srca.org</a> to see, correct or delete the information we hold about you.</p>
+  <p><%= copy.choices %> <a href="/contact">Contact us</a></p>
 </div>
 <%- include('../partials/site-footer') %>

@@ -1,5 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= active ? paths[active].title : 'Get involved' %></h1><p><%= active ? paths[active].lead : 'Choose how you would like to help, then tell us a little more in the form below.' %></p></div></section>
+<section class="page-head"><div class="wrap"><h1><%= active ? paths[active].title : 'Get involved' %></h1><p><%= active ? paths[active].lead : copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <nav class="path-tabs" aria-label="Ways to get involved">
@@ -14,11 +14,11 @@
       <h2 style="font-size:24px"><%= p.title %></h2>
       <p><%= p.lead %></p>
       <% if (k === 'universities') { %><p><a href="/university-projects">See open problems for student teams</a></p><% } %>
-      <a class="btn btn-primary" href="/get-involved?type=<%= p.type %>#inquiry-form">Start a conversation</a>
+      <a class="btn btn-primary" href="<%= active ? '#inquiry-form' : '/get-involved/' + k + '#inquiry-form' %>">Start a conversation</a>
     </article>
   <% }) %>
   </div>
-  <p class="muted" style="margin-top:24px">Your message goes to Mere Tafe, our partnerships lead, who replies within 5 business days.</p>
+  <% if (copy.formIntroduction) { %><p class="muted" style="margin-top:24px"><%= copy.formIntroduction %></p><% } %>
 </div>
 <%- include('../partials/inquiry-form', { values, errors, pillars, TYPES, RANGES, SUPPORT }) %>
 <%- include('../partials/site-footer') %>

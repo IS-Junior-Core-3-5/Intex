@@ -38,6 +38,12 @@ npm test           # checks every public page loads
 
 With no database settings, Knex uses an **in-memory PostgreSQL** (PGlite) loaded with `db/schema.sql` and `db/seed.sql`. Data resets every restart. Nothing else to install.
 
+To keep local content edits across restarts, set `LOCAL_DB_DIR` before starting the app and use the same directory each time. In PowerShell, run `$env:LOCAL_DB_DIR = Join-Path $env:LOCALAPPDATA 'SRCA\local-db'` before `npm start`. This is a local database with demo records. The production database continues to use its RDS settings.
+
+Open **Staff site → Site pages** to edit public copy. Save a draft and publish it from version history. An earlier version can be republished from the same history. **Content records** edits projects, business profiles, and university problem listings. Use **Field entries** to correct reported numbers and approve them for public results, and **Stories and consent** to manage story drafts and publishing.
+
+The app adds missing site content sections to an existing database at startup when an active admin exists. Published copy already in the database is kept. Creating the first admin also adds those sections.
+
 **Demo staff accounts** (password `ChangeMe!2026` for all; change before going live):
 
 | Email | Role | Can do |

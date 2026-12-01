@@ -185,7 +185,11 @@ img { max-width: 100%; height: auto; }
 .map-wrap { display: grid; gap: var(--s5); grid-template-columns: 1fr; }
 @media (min-width: 900px) { .map-wrap { grid-template-columns: 1.5fr 1fr; } }
 .map { background: var(--blue-lt); border: 2px solid var(--ink); }
-.map svg { display: block; width: 100%; height: auto; }
+.impact-map { height: clamp(340px, 55vh, 580px); z-index: 0; }
+.impact-pin { display: grid; place-items: center; }
+.impact-pin .dot { width: 16px; height: 16px; margin: 0; border: 2px solid white; box-shadow: 0 1px 4px rgb(0 0 0 / 65%); }
+.impact-map-popup img { display: block; width: 100%; max-height: 130px; object-fit: cover; margin: 8px 0; }
+.impact-project-photo { max-width: 240px; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--s4); font-size: 15px; margin-top: var(--s3); }
 .dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
 .d-education { background: #0047A3; } .d-basic-needs { background: #1E6B45; } .d-jobs { background: #111111; }

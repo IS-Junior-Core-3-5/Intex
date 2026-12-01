@@ -5,9 +5,23 @@
   const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
   const val = k => values[k] == null ? '' : values[k];
 %>
-<section class="page-head"><div class="wrap"><h1>Contact us</h1><p>Email us at <a style="color:#fff" href="mailto:hello@srca.org">hello@srca.org</a>, or send a message below.</p></div></section>
+<section class="page-head"><div class="wrap"><h1>Contact us</h1><p><%= contact.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section" style="max-width:760px">
+  <% if (contact.contactName) { %><h2>Contact <%= contact.contactName %></h2><% } %>
+  <p>
+    <% if (contact.email) { %><a href="mailto:<%= contact.email %>"><%= contact.email %></a><br><% } %>
+    <% [contact.phone, contact.alternatePhone].filter(Boolean).forEach(phone => { %>
+      <a href="tel:<%= phone.replace(/[^+0-9]/g, '') %>"><%= phone %></a><br>
+    <% }) %>
+    <% if (contact.streetAddress) { %><%= contact.streetAddress %><br><% } %>
+    <%= contact.postalAddress %>
+  </p>
+  <p>For donations or partnerships, use the <a href="/get-involved#inquiry-form">partnership inquiry form</a>.</p>
+  <h2>Send a general message</h2>
+  <% if (deliveryError) { %>
+    <p class="error-summary" role="alert">Your message could not be sent. Try again or email us directly.</p>
+  <% } %>
   <% if (Object.keys(errors).length) { %>
     <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
       <h2 style="font-size:20px">Please check your message</h2>

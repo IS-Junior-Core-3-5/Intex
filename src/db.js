@@ -8,9 +8,11 @@ const fs = require('fs');
 const path = require('path');
 const createKnex = require('knex');
 const rdsConfig = require('./rds-config');
+const { seedSiteContent } = require('./site-content');
 
 const isProduction = process.env.NODE_ENV === 'production';
 const usingRds = isProduction || Boolean(process.env.RDS_HOSTNAME || process.env.DATABASE_URL);
+const localDbDir = process.env.LOCAL_DB_DIR;
 let lite = null;
 
 function makeKnex() {
@@ -20,7 +22,8 @@ function makeKnex() {
   // Local: one in-memory PGlite database shared through Knex.
   const { PGlite } = require('@electric-sql/pglite');
   const ClientPgLite = require('knex-pglite').default || require('knex-pglite');
-  lite = new PGlite();
+  if (localDbDir) fs.mkdirSync(localDbDir, { recursive: true });
+  lite = new PGlite(localDbDir);
   return createKnex({ client: ClientPgLite, dialect: 'postgres', connection: () => ({ pglite: lite }) });
 }
 
@@ -30,14 +33,22 @@ let ready = null;
 async function init() {
   if (usingRds) {
     await knex.raw('SELECT 1');
+    await seedSiteContent(knex);
     console.log('Database: Knex connected to RDS PostgreSQL');
     return;
   }
   // schema.sql and seed.sql contain many statements, so PGlite runs them directly once at startup.
-  const dir = path.join(__dirname, '..', 'db');
-  await lite.exec(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
-  await lite.exec(fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8'));
-  console.log('Database: no RDS settings found, Knex is using in-memory PostgreSQL with sample data');
+  const [{ rows: [existing] }] = await lite.exec("SELECT to_regclass('public.page_versions') AS name");
+  if (!existing.name) {
+    const [{ rows: tables }] = await lite.exec("SELECT tablename FROM pg_tables WHERE schemaname = 'public' LIMIT 1");
+    if (tables.length) throw new Error('Choose an empty LOCAL_DB_DIR or an existing SRCA database.');
+    const dir = path.join(__dirname, '..', 'db');
+    const schema = fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8');
+    const seed = fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8');
+    await lite.exec(`BEGIN;\n${schema}\n${seed}\nCOMMIT;`);
+  }
+  await seedSiteContent(knex);
+  console.log(localDbDir ? 'Database: local PostgreSQL saves changes to disk' : 'Database: in-memory PostgreSQL with sample data');
 }
 
 // Knex escapes every value passed to .where(), .insert(), .update() and raw `?` bindings,

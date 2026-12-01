@@ -15,9 +15,9 @@
             <button class="nav-dropdown-button" type="button" aria-expanded="false" aria-controls="work-submenu" aria-label="Show Our work pages"><span class="nav-dropdown-caret" aria-hidden="true"></span></button>
           </div>
           <ul class="nav-dropdown-menu" id="work-submenu">
-            <li><a href="/our-work/education" <%- path === '/our-work/education' ? 'aria-current="page"' : '' %>>Education</a></li>
-            <li><a href="/our-work/basic-needs" <%- path === '/our-work/basic-needs' ? 'aria-current="page"' : '' %>>Water and shelter</a></li>
-            <li><a href="/our-work/jobs" <%- path === '/our-work/jobs' ? 'aria-current="page"' : '' %>>Job creation</a></li>
+            <% Object.entries(pillarPages).forEach(([slug, p]) => { if (!p.name) return; const url = '/our-work/' + slug; %>
+              <li><a href="<%= url %>" <%- path === url ? 'aria-current="page"' : '' %>><%= p.name %></a></li>
+            <% }) %>
           </ul>
         </li>
         <li><a href="/businesses" <%- path.startsWith('/businesses') ? 'aria-current="page"' : '' %>>Businesses</a></li>

@@ -23,6 +23,42 @@
       <div><dt>Photos</dt><dd><%= e.photo_count %><%= e.photos_without_consent ? ` (${e.photos_without_consent} without consent, never public)` : '' %></dd></div>
     </dl>
     <% if (e.note) { %><p><%= e.note %></p><% } %>
+    <% if (photosByEntry.has(e.entry_id)) { %>
+      <details>
+        <summary>Photos and captions</summary>
+        <% photosByEntry.get(e.entry_id).forEach(photo => { %>
+          <div id="photo-<%= photo.photo_id %>">
+            <a href="/admin/photos/<%= photo.photo_id %>">View photo <%= photo.photo_id %></a>
+            <% if (canEdit) { %>
+              <form method="post" action="/admin/photos/<%= photo.photo_id %>/caption">
+                <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="status" value="<%= status %>">
+                <div class="field"><label for="caption-<%= photo.photo_id %>">Caption</label>
+                  <input id="caption-<%= photo.photo_id %>" name="caption" maxlength="300" value="<%= photo.caption || '' %>">
+                </div>
+                <button class="btn btn-small" type="submit">Save caption</button>
+              </form>
+            <% } else if (photo.caption) { %><p><%= photo.caption %></p><% } %>
+          </div>
+        <% }) %>
+      </details>
+    <% } %>
+    <% if (canEdit && ['people served', 'business metrics'].includes(e.entry_type)) { %>
+      <details>
+        <summary>Edit reported results</summary>
+        <form method="post" action="/admin/field-entries/<%= e.entry_id %>/metrics">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= e.version %>">
+          <% const metrics = e.entry_type === 'people served' ? [['people_served', 'People served', 1]] :
+            [['employees', 'Employees', 1], ['hours_worked', 'Hours worked', 0.1], ['monthly_revenue', 'Monthly revenue (SBD)', 0.01]];
+            for (const [key, label, step] of metrics) { %>
+              <div class="field"><label for="<%= key %>-<%= e.entry_id %>"><%= label %></label>
+                <input id="<%= key %>-<%= e.entry_id %>" type="number" name="<%= key %>" value="<%= e[key] ?? '' %>" min="0" step="<%= step %>">
+              </div>
+          <% } %>
+          <p class="muted small">Corrected results need approval before they count on the public site.</p>
+          <button class="btn btn-small" type="submit">Save for review</button>
+        </form>
+      </details>
+    <% } %>
     <% if (canEdit && e.review_status === 'pending') { %>
       <form method="post" action="/admin/field-entries/<%= e.entry_id %>/review" class="row-actions">
         <input type="hidden" name="_csrf" value="<%= csrf %>">

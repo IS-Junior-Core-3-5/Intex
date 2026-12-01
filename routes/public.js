@@ -4,9 +4,19 @@ const rateLimit = require('express-rate-limit');
 const { knex } = require('../src/db');
 const { aiTriage } = require('../src/ai');
 const { sendEmail } = require('../src/services');
-const pillarDemos = require('../src/pillar-demos');
+const { publishedPages, lines } = require('../src/site-content');
 
 const router = express.Router();
+const pillarSlugs = ['education', 'basic-needs', 'jobs'];
+const pageContent = (...slugs) => publishedPages(knex, ...slugs);
+
+router.use(async (req, res, next) => {
+  if (/^\/(admin|field|api|photos)(\/|$)/.test(req.path)) return next();
+  const [contact, ...pillars] = await pageContent('contact', ...pillarSlugs.map(slug => `pillar-${slug}`));
+  res.locals.contact = contact;
+  res.locals.pillarPages = Object.fromEntries(pillarSlugs.map((slug, i) => [slug, pillars[i]]));
+  next();
+});
 
 // ---- shared data loaders ----
 // Headline numbers come from the public_results and business_latest views (db/schema.sql),
@@ -17,10 +27,6 @@ async function results() {
   return { ...r, employed: Number(b.employed || 0) };
 }
 const pillars = () => knex('pillars').orderBy('pillar_id');
-async function pageText(slug) {
-  const p = await knex('page_versions').where({ page_slug: slug, status: 'published' }).select('title', 'body').first();
-  return p || { title: '', body: '' };
-}
 
 // Only stories whose consent is still in force are public.
 // `filter` is an optional function that adds .where() clauses, e.g. q => q.where('pl.slug', slug).
@@ -33,6 +39,16 @@ const publicStories = (filter = q => q) => filter(knex('stories as s')
   .whereNull('c.withdrawn_at')
   .select('s.story_id', 's.title', 's.body', 's.published_at', 'p.name as project', 'pv.name as province', 'pl.slug as pillar')
   .orderBy('s.published_at', 'desc'));
+
+const publicFieldPhotos = () => knex('photos as ph')
+  .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
+  .join('projects as p', 'p.project_id', 'e.project_id')
+  .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+  .where({ 'e.review_status': 'approved' })
+  .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
+  .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
+    .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at'))
+  .select('ph.photo_id', 'ph.caption', 'p.name as project', 'p.project_id');
 
 // Projects with their latest approved numbers (used by the map and pillar pages).
 // The two sub-queries are written with knex too, so they stay parameter-safe.
@@ -50,58 +66,68 @@ const projectsWithResults = (filter = q => q) => {
   return filter(knex('projects as p')
     .join('provinces as pv', 'pv.province_id', 'p.province_id')
     .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+    .leftJoin('businesses as b', 'b.project_id', 'p.project_id')
     .leftJoin('business_latest as bl', 'bl.project_id', 'p.project_id')
     .where('p.is_active', true)
     .select('p.project_id', 'p.name', 'p.summary', 'p.latitude', 'p.longitude', 'p.started_on',
       'pv.name as province', 'pl.slug as pillar', 'pl.name as pillar_name',
       latestPeople.as('people_served'), lastReport.as('last_report'),
-      'bl.employees', 'bl.monthly_revenue')
+      'b.project_id as business_project_id', 'bl.employees', 'bl.monthly_revenue')
     .orderBy('p.name'));
 };
 
 // ---- pages ----
 router.get('/', async (req, res) => {
-  const [r, ps, stories, intro] = await Promise.all([results(), pillars(), publicStories(), pageText('home-intro')]);
-  res.render('public/home', { title: 'Solomon Rise & Care', r, pillars: ps, story: stories[0], intro });
+  const [r, stories, [intro, copy]] = await Promise.all([results(), publicStories(), pageContent('home-intro', 'home-details')]);
+  const photoId = Number(copy.heroPhotoId);
+  const photo = Number.isInteger(photoId) && photoId > 0 && photoId <= 2147483647
+    ? await publicFieldPhotos().where({ 'p.is_active': true, 'ph.photo_id': photoId }).first()
+    : null;
+  res.render('public/home', { title: 'Solomon Rise & Care', r, story: stories[0], intro, copy, photo });
 });
 
 router.get('/about', async (req, res) => {
-  const [about, partners] = await Promise.all([
-    pageText('about'),
+  const [[about, copy], partners] = await Promise.all([
+    pageContent('about', 'about-profile'),
     knex('contacts').where({ list_as_partner: true, status: 'Partner/Donor' }).select('organization', 'full_name').orderBy('organization'),
   ]);
-  res.render('public/about', { title: 'About us', about, partners });
+  res.render('public/about', { title: copy.heading || 'About us', about, copy, partners, lines });
 });
 
 router.get('/our-work', async (req, res) => {
-  res.render('public/work', { title: 'Our work', pillars: await pillars(), r: await results() });
+  const [[copy], r] = await Promise.all([pageContent('our-work'), results()]);
+  res.render('public/work', { title: 'Our work', copy, r });
 });
 
 router.get('/our-work/:slug', async (req, res, next) => {
-  const demo = pillarDemos[req.params.slug];
-  if (!demo) return next();
+  const slug = req.params.slug;
+  if (!pillarSlugs.includes(slug)) return next();
+  const copy = res.locals.pillarPages[slug];
+  const pillar = { slug, name: copy.name || slug, goal: copy.goal };
+  const demo = {
+    program: copy.program,
+    goals: lines(copy.goals),
+    results: lines(copy.results),
+    story: { title: copy.storyTitle, body: copy.storyBody },
+    photoCaption: copy.photoCaption,
+    projects: [1, 2].map(n => ({
+      name: copy[`sampleProject${n}Name`],
+      place: copy[`sampleProject${n}Location`],
+      detail: copy[`sampleProject${n}Description`],
+    })).filter(project => project.name),
+  };
 
   // Show the pillar page even when a deployment has not been seeded yet or a data query fails.
   // Sample copy is clearly labeled in the view and never presented as verified impact.
-  let pillar = { slug: req.params.slug, name: demo.name, goal: demo.goal };
   let projects = [];
   let stories = [];
   let photos = [];
   let r = null;
   try {
-    pillar = (await knex('pillars').where('slug', req.params.slug).first()) || pillar;
     [projects, stories, photos, r] = await Promise.all([
       projectsWithResults(q => q.where('pl.slug', pillar.slug)),
       publicStories(q => q.where('pl.slug', pillar.slug)),
-      knex('photos as ph')
-        .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
-        .join('projects as p', 'p.project_id', 'e.project_id')
-        .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
-        .where({ 'pl.slug': pillar.slug, 'e.review_status': 'approved' })
-        .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
-        .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
-          .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at'))
-        .select('ph.photo_id', 'ph.caption', 'p.name as project')
+      publicFieldPhotos().where('pl.slug', pillar.slug)
         .orderBy('ph.created_at', 'desc')
         .limit(12),
       results(),
@@ -120,10 +146,46 @@ router.get('/stories/:id', async (req, res, next) => {
   res.render('public/story', { title: story.title, story });
 });
 
+async function impactMapProjects(filter) {
+  const projectsQuery = projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
+  const photosQuery = publicFieldPhotos().where('p.is_active', true).distinctOn('p.project_id')
+    .orderBy('p.project_id').orderBy('ph.created_at', 'desc').orderBy('ph.photo_id', 'desc');
+  if (filter) photosQuery.where('pl.slug', filter);
+  const [rows, photos] = await Promise.all([projectsQuery, photosQuery]);
+  const photoByProject = new Map(photos.map(photo => [photo.project_id, photo]));
+  return rows.map(project => ({ ...project, photo: photoByProject.get(project.project_id) }));
+}
+
 router.get('/impact-map', async (req, res) => {
-  const filter = ['education', 'basic-needs', 'jobs'].includes(req.query.pillar) ? req.query.pillar : null;
-  const projects = await projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
-  res.render('public/map', { title: 'Impact map', projects, filter, r: await results() });
+  const filter = pillarSlugs.includes(req.query.pillar) ? req.query.pillar : null;
+  const [projects, r, [copy]] = await Promise.all([impactMapProjects(filter), results(), pageContent('impact-map')]);
+  res.render('public/map', { title: 'Impact map', projects, filter, r, copy });
+});
+
+router.get('/api/impact-map', async (req, res) => {
+  const filter = req.query.pillar;
+  res.set('Cache-Control', 'no-store');
+  if (filter !== undefined && !pillarSlugs.includes(filter)) {
+    return res.status(400).json({ error: 'invalid_pillar' });
+  }
+  const projects = await impactMapProjects(filter);
+  const features = projects.map(project => ({
+    type: 'Feature',
+    id: project.project_id,
+    geometry: { type: 'Point', coordinates: [Number(project.longitude), Number(project.latitude)] },
+    properties: {
+      name: project.name,
+      pillar: project.pillar,
+      province: project.province,
+      summary: project.summary,
+      lastReport: project.last_report,
+      peopleServed: project.people_served,
+      employees: project.employees,
+      photo: project.photo ? { url: `/photos/${project.photo.photo_id}`, caption: project.photo.caption } : null,
+      businessUrl: project.business_project_id == null ? null : `/businesses#business-${project.business_project_id}`,
+    },
+  }));
+  res.type('application/geo+json').json({ type: 'FeatureCollection', features });
 });
 
 router.get('/businesses', async (req, res) => {
@@ -134,30 +196,46 @@ router.get('/businesses', async (req, res) => {
     .select('p.project_id', 'p.name', 'p.started_on', 'pv.name as province', 'b.what_it_does', 'b.monthly_cost_to_run',
       'bl.employees', 'bl.hours_worked', 'bl.monthly_revenue', 'bl.entry_date')
     .orderBy('p.started_on');
-  res.render('public/businesses', { title: 'Our businesses', businesses });
+  const [copy] = await pageContent('businesses');
+  res.render('public/businesses', { title: 'Our businesses', businesses, copy });
 });
 
-router.get('/accountability', (req, res) => res.render('public/accountability', { title: 'Accountability' }));
-router.get('/privacy', (req, res) => res.render('public/privacy', { title: 'Privacy policy' }));
+router.get('/accountability', async (req, res) => {
+  const [copy] = await pageContent('accountability');
+  const breakdown = lines(copy.spendingBreakdown).map(line => {
+    const boundary = line.lastIndexOf('|');
+    return [line.slice(0, boundary).trim(), Number(line.slice(boundary + 1))];
+  });
+  res.render('public/accountability', { title: 'Accountability', copy, breakdown });
+});
+router.get('/privacy', async (req, res) => {
+  const [copy] = await pageContent('privacy');
+  res.render('public/privacy', { title: 'Privacy policy', copy });
+});
 
-const paths = {
-  donors: { type: 'donor', title: 'Give to SRCA', lead: 'Your gift pays school fees, builds water stations and starts businesses that hire local people.' },
-  universities: { type: 'university', title: 'Partner as a university', lead: 'Student teams take on real problems our staff face, with funding released at milestones.' },
-  businesses: { type: 'business', title: 'Partner as a business', lead: 'Donate equipment, share expertise, or mentor the managers of our small businesses.' },
-};
+const pathTypes = { donors: 'donor', universities: 'university', businesses: 'business' };
+async function involvedContent() {
+  const [copy] = await pageContent('get-involved');
+  const paths = Object.fromEntries(Object.entries(pathTypes).map(([key, type]) => [key, {
+    type, title: copy[key + 'Title'], lead: copy[key + 'Lead'],
+  }]));
+  return { copy, paths };
+}
 router.get('/get-involved', async (req, res) => {
   const type = TYPES.includes(req.query.type) ? req.query.type : '';
   res.render('public/involved', {
-    title: 'Get involved', paths, active: null,
+    title: 'Get involved', ...await involvedContent(), active: null,
     values: { inquiry_type: type, source_page: '/get-involved', pillars: [], support: [] },
     errors: {}, pillars: await pillars(), ...formMeta,
   });
 });
 router.get('/get-involved/:path', async (req, res, next) => {
+  if (!Object.hasOwn(pathTypes, req.params.path)) return next();
+  const { copy, paths } = await involvedContent();
   const p = paths[req.params.path];
   if (!p) return next();
   res.render('public/involved', {
-    title: p.title, paths, active: req.params.path,
+    title: p.title || 'Get involved', copy, paths, active: req.params.path,
     values: { inquiry_type: p.type, source_page: `/get-involved/${req.params.path}`, pillars: [], support: [] },
     errors: {}, pillars: await pillars(), ...formMeta,
   });
@@ -169,7 +247,8 @@ router.get('/university-projects', async (req, res) => {
     .where('u.status', 'open')
     .select('u.*', 'p.name as pillar')
     .orderBy('u.problem_id');
-  res.render('public/university', { title: 'University project board', problems });
+  const [copy] = await pageContent('university-projects');
+  res.render('public/university', { title: 'University project board', problems, copy });
 });
 
 // ---- inquiry form ----
@@ -178,7 +257,7 @@ const RANGES = ['Under $1k', '$1k to $5k', '$5k to $25k', '$25k to $50k', 'Over 
 const SUPPORT = ['funding', 'student projects', 'mentoring', 'expertise', 'in-kind'];
 const formMeta = { TYPES, RANGES, SUPPORT };
 
-router.get('/contact', (req, res) => res.render('public/contact', { title: 'Contact us', values: {}, errors: {} }));
+router.get('/contact', (req, res) => res.render('public/contact', { title: 'Contact us', values: {}, errors: {}, deliveryError: false }));
 
 // Rate limit: 5 submissions per IP per 15 minutes, to stop spam floods.
 const formLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
@@ -189,7 +268,7 @@ const asArray = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 router.post('/get-involved', formLimiter, async (req, res) => {
   const v = { ...req.body, pillars: asArray(req.body.pillars).map(Number), support: asArray(req.body.support) };
   // Honeypot: a hidden field people never see. Bots fill it in; we quietly drop those.
-  if (v.website) return res.redirect('/thanks');
+  if (v.website) return res.redirect('/thanks?kind=inquiry');
 
   // Only pillars and support types that exist count. An unknown pillar id used to fail the foreign key
   // with a 500, and made-up values could pass the "choose at least one" checks below.
@@ -211,10 +290,11 @@ router.post('/get-involved', formLimiter, async (req, res) => {
   if (String(v.message || '').trim().length < 10) errors.message = 'Tell us a little more (at least 10 characters).';
   if (v.consent !== 'yes') errors.consent = 'Check this box so we are allowed to contact you.';
   if (Object.keys(errors).length) {
+    const { copy, paths } = await involvedContent();
     const sourceParts = String(v.source_page || '/get-involved').split('/').filter(Boolean);
     const active = sourceParts[0] === 'get-involved' && Object.prototype.hasOwnProperty.call(paths, sourceParts[1]) ? sourceParts[1] : null;
     return res.status(422).render('public/involved', {
-      title: active ? paths[active].title : 'Get involved', paths, active, values: v, errors,
+      title: active ? paths[active].title : 'Get involved', copy, paths, active, values: v, errors,
       pillars: allPillars, ...formMeta,
     });
   }
@@ -270,7 +350,7 @@ router.post('/get-involved', formLimiter, async (req, res) => {
     const owner = triage.ownerId ? await knex('staff_users').where('user_id', triage.ownerId).select('email').first() : null;
     if (owner) sendEmail({ to: owner.email, subject: `New ${v.inquiry_type} inquiry`, text: `A new inquiry was assigned to you. Open the admin inbox: /admin/inquiries/${inquiryId}` });
   }
-  res.redirect('/thanks');
+  res.redirect('/thanks?kind=inquiry');
 });
 
 router.post('/contact', formLimiter, async (req, res) => {
@@ -280,17 +360,22 @@ router.post('/contact', formLimiter, async (req, res) => {
   if (!values.name || values.name.length > 120) errors.name = 'Enter your name (up to 120 characters).';
   if (values.email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Enter an email address like name@example.com.';
   if (values.message.length < 10 || values.message.length > 5000) errors.message = 'Write a message between 10 and 5,000 characters.';
-  if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors });
-  await sendEmail({
-    to: 'hello@srca.org',
+  if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors, deliveryError: false });
+  const recipient = res.locals.contact.email;
+  const sent = recipient && await sendEmail({
+    to: recipient,
     replyTo: values.email,
     subject: `Website message from ${values.name.slice(0, 100)}`,
     text: `From: ${values.name} <${values.email}>\n\n${values.message}`,
   });
+  if (!sent) return res.status(503).render('public/contact', { title: 'Contact us', values, errors, deliveryError: true });
   res.redirect('/thanks');
 });
 
-router.get('/thanks', (req, res) => res.render('public/thanks', { title: 'Message sent' }));
+router.get('/thanks', async (req, res) => {
+  const [copy] = await pageContent('thanks');
+  res.render('public/thanks', { title: 'Message sent', confirmation: req.query.kind === 'inquiry' ? copy.inquiry : copy.message });
+});
 
 // Photos are served only while consent stands and the entry is approved.
 router.get('/photos/:id', async (req, res, next) => {
@@ -306,7 +391,8 @@ router.get('/photos/:id', async (req, res, next) => {
     .select('ph.mime_type', 'ph.image_data')
     .first();
   if (!p) return next();
-  res.type(p.mime_type).set('Cache-Control', 'public, max-age=3600').send(p.image_data);
+  // Recheck consent on each request so a withdrawn photo stops being served.
+  res.type(p.mime_type).set('Cache-Control', 'no-store').send(p.image_data);
 });
 
 module.exports = router;
