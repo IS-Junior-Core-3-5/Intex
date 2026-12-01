@@ -68,7 +68,7 @@
       <% if (stories.length) { %>
         <h3 style="margin-top:24px">Published stories</h3>
         <% stories.forEach(story => { %>
-          <article class="card pillar-story"><h4><a href="/stories/<%= story.story_id %>"><%= story.title %></a></h4><p class="muted small"><%= story.project %>, <%= fmtDate(story.published_at) %></p><p><%= story.body %></p></article>
+          <article class="card pillar-story"><h4><%= story.title %></h4><p class="muted small"><%= story.project %>, <%= fmtDate(story.published_at) %></p><p><%= story.body %></p></article>
         <% }) %>
       <% } %>
     </section>
