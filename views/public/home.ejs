@@ -2,7 +2,7 @@
 <%
   // Design 01 ("Cover"): full-bleed photo, short headline, horizontal stats bar, pillar bars.
   // Every number comes from approved field entries (public_results / business_latest views).
-  const pillarThumbnails = { education: 'kids', 'basic-needs': 'water', jobs: 'build' };
+  const photo = { education: 'kids', 'basic-needs': 'water', jobs: 'build' };
   const figure = {
     education: [r.students_supported, 'students'],
     'basic-needs': [r.people_with_water, 'people with clean water'],
@@ -10,13 +10,9 @@
   };
 %>
 <section class="cover" aria-labelledby="hero-title">
-  <% if (photo) { %>
-    <img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" fetchpriority="high">
-  <% } else { %>
-    <img src="/img/photos/hero.jpg" alt="SR&amp;C families and staff gathered on a beach in the Solomon Islands" fetchpriority="high">
-  <% } %>
+  <img src="/img/photos/hero.jpg" alt="SR&amp;C families and staff gathered on a beach in the Solomon Islands" fetchpriority="high">
   <div class="cover-body">
-    <h1 id="hero-title"><%= copy.heading || title %></h1>
+    <h1 id="hero-title">School. Water. Work.</h1>
     <% if (intro.body) { %><p><%= intro.body %></p><% } %>
     <div class="cover-ctas">
       <a class="btn btn-light" href="/get-involved/donors">Give</a>
@@ -35,9 +31,9 @@
 <section class="wrap section" aria-labelledby="pillars-title">
   <h2 id="pillars-title">Three pillars</h2>
   <div class="bar-rows">
-    <% Object.entries(pillarPages).forEach(([slug, p]) => { if (!p.name) return; const f = figure[slug]; %>
-      <a class="bar-row" href="/our-work/<%= slug %>">
-        <img src="/img/photos/<%= pillarThumbnails[slug] %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
+    <% pillars.forEach(p => { const f = figure[p.slug]; %>
+      <a class="bar-row" href="/our-work/<%= p.slug %>">
+        <img src="/img/photos/<%= photo[p.slug] || 'team' %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
         <span class="t"><%= p.name %></span>
         <% if (f) { %><span class="n"><%= fmtNum(f[0]) %> <%= f[1] %></span><% } %>
         <span class="go" aria-hidden="true">→</span>
@@ -46,31 +42,8 @@
   </div>
 </section>
 
-<% if (story) { %>
-<section class="wrap section" aria-labelledby="story-title">
-  <div class="story-band">
-    <div>
-      <p class="kicker" style="color:var(--ink-2)"><%= story.project %>, <%= story.province %></p>
-      <h2 id="story-title"><%= story.title %></h2>
-    </div>
-    <div class="row-actions"><a class="btn" href="/stories/<%= story.story_id %>">Read the story</a><a class="btn" href="/impact-map">Open the map</a></div>
-  </div>
-</section>
-<% } %>
 
-<% if (copy.involvementHeading || copy.involvementText) { %>
-<section class="wrap section" aria-labelledby="involve-title">
-  <div class="story-band">
-    <div>
-      <h2 id="involve-title"><%= copy.involvementHeading || 'Get involved' %></h2>
-      <% if (copy.involvementText) { %><p><%= copy.involvementText %></p><% } %>
-    </div>
-    <div class="row-actions"><a class="btn" href="/accountability">Accountability</a></div>
-  </div>
-</section>
-<% } %>
-
-<section class="paths" aria-label="Get involved">
+<section class="paths" style="margin-top:var(--s8)" aria-label="Get involved">
   <div class="wrap">
     <a href="/get-involved/donors">Donors →</a>
     <a href="/get-involved/universities">Universities →</a>
