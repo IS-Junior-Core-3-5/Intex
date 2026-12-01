@@ -28,9 +28,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action:
-                  - elasticbeanstalk:DescribeEnvironments
-                  - elasticbeanstalk:DescribeConfigurationSettings
+                Action: elasticbeanstalk:DescribeEnvironments
                 Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
               - Effect: Allow
                 Action: elasticbeanstalk:DescribeApplicationVersions
