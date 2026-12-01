@@ -228,10 +228,11 @@ router.get('/photos/:id', async (req, res, next) => {
   if (!Number.isInteger(id)) return next();
   const p = await knex('photos as ph')
     .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
-    .leftJoin('consents as c', 'c.consent_id', 'ph.consent_id')
     .where({ 'ph.photo_id': id, 'e.review_status': 'approved' })
-    .whereNotNull('ph.consent_id')
-    .whereNull('c.withdrawn_at')
+    // Needs at least one consent, and no person in the photo may have withdrawn.
+    .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
+    .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
+      .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at'))
     .select('ph.mime_type', 'ph.image_data')
     .first();
   if (!p) return next();

@@ -2,7 +2,7 @@
 -- Run order: schema.sql, then seed.sql, then (on RDS only) roles.sql.
 -- Every table uses a surrogate integer key; natural keys get UNIQUE constraints.
 
-DROP TABLE IF EXISTS audit_log, page_versions, stories, photos, consents, entry_metrics,
+DROP TABLE IF EXISTS audit_log, page_versions, stories, photo_consents, photos, consents, entry_metrics,
   field_entries, ai_overrides, contact_notes, inquiry_support_types, support_types,
   inquiry_pillars, inquiries, contact_people, contacts, university_problems, businesses,
   projects, provinces, pillars, staff_users, sessions CASCADE;
@@ -196,11 +196,18 @@ CREATE TABLE photos (
   photo_id     SERIAL PRIMARY KEY,
   client_uuid  UUID NOT NULL UNIQUE,
   entry_id     INT NOT NULL REFERENCES field_entries(entry_id) ON DELETE CASCADE,
-  consent_id   INT REFERENCES consents(consent_id),
   mime_type    VARCHAR(30) NOT NULL,
   image_data   BYTEA NOT NULL,
   caption      VARCHAR(300),
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- One row per person shown in a photo (a photo can show several people).
+-- A photo is public only if it has at least one consent and none of them is withdrawn.
+CREATE TABLE photo_consents (
+  photo_id    INT NOT NULL REFERENCES photos(photo_id) ON DELETE CASCADE,
+  consent_id  INT NOT NULL REFERENCES consents(consent_id),
+  PRIMARY KEY (photo_id, consent_id)
 );
 
 CREATE TABLE stories (

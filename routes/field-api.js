@@ -94,12 +94,20 @@ router.post('/photos', async (req, res) => {
   if (bytes.length > 1.5 * 1024 * 1024) return res.status(413).json({ error: 'image_too_large' });
   const entry = await knex('field_entries').where('client_uuid', p.entry_uuid).select('entry_id').first();
   if (!entry) return res.status(409).json({ error: 'entry_not_synced_yet' });
-  const consentId = /^\d+$/.test(String(p.consent_id || '')) ? Number(p.consent_id) : null;
-  // ON CONFLICT ... DO NOTHING: a re-sent photo (same UUID) is ignored, never duplicated.
-  await knex('photos').insert({
-    client_uuid: p.client_uuid, entry_id: entry.entry_id, consent_id: consentId, mime_type: match[1],
-    image_data: bytes, caption: String(p.caption || '').slice(0, 300) || null,
-  }).onConflict('client_uuid').ignore();
+  // Accept one consent_id or a list (consent_ids) for every person shown in the photo.
+  const consentIds = [...new Set([].concat(p.consent_ids || [], p.consent_id ?? []).map(String).filter(x => /^\d+$/.test(x)).map(Number))];
+  await knex.transaction(async trx => {
+    // ON CONFLICT ... DO NOTHING: a re-sent photo (same UUID) is ignored, never duplicated.
+    await trx('photos').insert({
+      client_uuid: p.client_uuid, entry_id: entry.entry_id, mime_type: match[1],
+      image_data: bytes, caption: String(p.caption || '').slice(0, 300) || null,
+    }).onConflict('client_uuid').ignore();
+    const photo = await trx('photos').where('client_uuid', p.client_uuid).select('photo_id').first();
+    if (consentIds.length) {
+      await trx('photo_consents').insert(consentIds.map(id => ({ photo_id: photo.photo_id, consent_id: id })))
+        .onConflict(['photo_id', 'consent_id']).ignore();
+    }
+  });
   res.json({ status: 'saved' });
 });
 

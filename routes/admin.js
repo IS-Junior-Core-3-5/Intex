@@ -236,7 +236,8 @@ router.get('/export.csv', requireRole('admin'), async (req, res) => {
 router.get('/field-entries', async (req, res) => {
   const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
   const photoCount = knex('photos as ph').whereRaw('ph.entry_id = e.entry_id').select(knex.raw('COUNT(*)::int'));
-  const noConsent = knex('photos as ph').whereRaw('ph.entry_id = e.entry_id').whereNull('ph.consent_id').select(knex.raw('COUNT(*)::int'));
+  const noConsent = knex('photos as ph').whereRaw('ph.entry_id = e.entry_id')
+    .whereNotExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id')).select(knex.raw('COUNT(*)::int'));
   const entries = await knex('field_entries as e')
     .join('projects as p', 'p.project_id', 'e.project_id')
     .join('staff_users as u', 'u.user_id', 'e.recorded_by')
@@ -285,7 +286,7 @@ router.get('/stories', async (req, res) => {
     knex('consents as c')
       .join('staff_users as u', 'u.user_id', 'c.recorded_by')
       .select('c.*', 'u.full_name as recorded_by_name',
-        knex('photos as ph').whereRaw('ph.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'),
+        knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'),
         knex('stories as s').whereRaw('s.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('stories'))
       .orderBy('c.given_on', 'desc'),
   ]);
