@@ -1,6 +1,4 @@
 # Intex
-Repository for intex fall 2026
-
 Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 
 ## Team (Section 3, Group 5)
@@ -8,6 +6,9 @@ Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 - Brinley Gregory: Scrum Master
 - Andrew Gardner: Developer
 - Jack Mair: Developer
+
+## Live Site Deployed on AWS
+- https://solomonrise.3-05.is404.net/
 
 ## Project links
 - Trello: https://trello.com/b/Mx27rQ4D/intex
