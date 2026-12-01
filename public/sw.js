@@ -1,11 +1,13 @@
 // Service worker: keeps the field app usable with no signal.
 // The field page is network-first (fresh when online, cached copy when offline).
 // CSS, JS and icons are cache-first. API calls are never cached.
-const CACHE = 'srca-field-v1';
-const SHELL = ['/field', '/css/site.css', '/js/field.js', '/js/site.js', '/img/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'srca-field-v2';
+const SHELL = ['/field', '/css/site.css?v=ocean', '/js/field.js', '/js/site.js', '/img/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(SHELL.map(path => new Request(path, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -21,7 +23,7 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('/field')));
     return;
   }
-  if (url.origin === location.origin && SHELL.includes(url.pathname)) {
+  if (url.origin === location.origin && SHELL.includes(url.pathname + url.search)) {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request)));
     return;
   }

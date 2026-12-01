@@ -78,12 +78,12 @@ const projectsWithResults = (filter = q => q) => {
 
 // ---- pages ----
 router.get('/', async (req, res) => {
-  const [r, stories, [intro, copy]] = await Promise.all([results(), publicStories(), pageContent('home-intro', 'home-details')]);
+  const [r, [intro, copy]] = await Promise.all([results(), pageContent('home-intro', 'home-details')]);
   const photoId = Number(copy.heroPhotoId);
   const photo = Number.isInteger(photoId) && photoId > 0 && photoId <= 2147483647
     ? await publicFieldPhotos().where({ 'p.is_active': true, 'ph.photo_id': photoId }).first()
     : null;
-  res.render('public/home', { title: 'Solomon Rise & Care', r, story: stories[0], intro, copy, photo });
+  res.render('public/home', { title: 'Solomon Rise & Care', r, intro, copy, photo });
 });
 
 router.get('/about', async (req, res) => {
