@@ -25,7 +25,7 @@ One Node.js app with three parts, styled with the "Woven" design (Design 2):
 | Admin site | `/admin` | SRCA staff (sign in with email and password) |
 | Field app (installable, works offline) | `/field` | Field staff on Android phones |
 
-Stack: Node.js 20+, Express 5, EJS views, PostgreSQL (AWS RDS in production). No front-end framework, so pages stay small on slow 3G.
+Stack: Node.js 20+, Express 5, EJS views, **Knex** for all database queries, PostgreSQL (AWS RDS in production). No front-end framework, so pages stay small on slow 3G.
 
 ## Run it on your laptop (2 minutes)
 
@@ -35,7 +35,7 @@ npm start          # http://localhost:8080
 npm test           # checks every public page loads
 ```
 
-With no database settings, the app starts an **in-memory PostgreSQL** (PGlite) loaded with `db/schema.sql` and `db/seed.sql`. Data resets every restart. Nothing else to install.
+With no database settings, Knex uses an **in-memory PostgreSQL** (PGlite) loaded with `db/schema.sql` and `db/seed.sql`. Data resets every restart. Nothing else to install.
 
 **Demo staff accounts** (password `ChangeMe!2026` for all; change before going live):
 
@@ -54,7 +54,7 @@ routes/public.js      Public pages + the inquiry form (validation, spam checks, 
 routes/admin.js       Login, inbox (Lite CRM), field entry review, stories/consent, pages, users, audit
 routes/field.js       Field app page
 routes/field-api.js   Offline sync API (no duplicates, conflict handling)
-src/db.js             Database connection (RDS or in-memory)
+src/db.js             Knex setup: `pg` driver for RDS, PGlite for local in-memory
 src/auth.js           Passwords (bcrypt), role checks
 src/ai.js             AI triage + draft replies (with rule-based fallback)
 src/services.js       Email (Amazon SES) + weather API (Open-Meteo)
@@ -87,7 +87,7 @@ scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
 6. **Deploy**: `eb deploy` (or upload a zip of the repo without `node_modules`).
 7. **Check**: `https://your-domain/health` returns `{"status":"ok","database":"rds"}`.
 
-Sessions are stored in PostgreSQL so every server behind the load balancer shares them.
+Sessions are stored in the `sessions` table through Knex (connect-session-knex), so every server behind the load balancer shares them.
 
 ## Requirements status
 
@@ -141,6 +141,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 
 ## Notes for the team
 
-- `knex` was removed from dependencies: the app uses plain parameterized SQL through `src/db.js`.
+- All database code uses Knex: `const { knex } = require('../src/db')`, then `knex('table').where(...)`. Use `knex.raw('... ?', [value])` only for SQL Knex can't express, and always pass values as bindings (never build SQL strings from user input).
+- The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
 - Two-step sign-in (MFA) was removed at the team's request. "Staff sign in" is in the bar at the top of every public page.
 - The old `package-lock.json` was removed because it no longer matched the dependencies. Run `npm install` once and commit the new lockfile.

@@ -5,7 +5,15 @@
 DROP TABLE IF EXISTS audit_log, page_versions, stories, photos, consents, entry_metrics,
   field_entries, ai_overrides, contact_notes, inquiry_support_types, support_types,
   inquiry_pillars, inquiries, contact_people, contacts, university_problems, businesses,
-  projects, provinces, pillars, staff_users CASCADE;
+  projects, provinces, pillars, staff_users, sessions CASCADE;
+
+-- Staff login sessions (used by connect-session-knex so every server behind the load balancer shares them).
+CREATE TABLE sessions (
+  sid     VARCHAR(255) PRIMARY KEY,
+  sess    JSON NOT NULL,
+  expired TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX sessions_expired_idx ON sessions (expired);
 
 -- Staff who log in to the admin site. Role decides what they can do.
 CREATE TABLE staff_users (
