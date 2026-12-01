@@ -54,10 +54,9 @@
             <figure class="pillar-photo card"><img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
           <% }) %>
         </div>
-      <% } else if (demo.photoCaption) { %>
-        <figure class="pillar-photo card">
-          <div role="img" aria-label="Illustrative photo placeholder" style="min-height:220px;background:var(--blue-lt)"></div>
-          <figcaption><%= demo.photoCaption %></figcaption>
+      <% } else { const pillarPhoto = { education: 'kids', 'basic-needs': 'water', jobs: 'cafe' }[pillar.slug] || 'work'; %>
+        <figure class="pillar-photo">
+          <img src="/img/photos/<%= pillarPhoto %>.jpg" alt="SR&amp;C <%= pillar.name.toLowerCase() %> work in the Solomon Islands" loading="lazy">
         </figure>
       <% } %>
     </section>
@@ -73,6 +72,9 @@
       <% } %>
     </section>
   </div>
-  <p><a class="btn btn-primary" href="/get-involved">Get involved with <%= pillar.name.toLowerCase() %></a></p>
+  <section class="cta-band" aria-label="Get involved">
+    <h2>Help with <%= pillar.name.toLowerCase() %></h2>
+    <a class="btn btn-ochre btn-big" href="/get-involved">Get involved</a>
+  </section>
 </div>
 <%- include('../partials/site-footer') %>
