@@ -44,6 +44,23 @@ Resources:
             Condition:
               Bool:
                 aws:SecureTransport: 'false'
+  PreviewInstanceArtifactRead:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: ReadIntExPreviewRolloutArtifact
+      Roles:
+        - srca-intex-preview-web
+        - aws-elasticbeanstalk-service-role
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:GetObjectVersion
+              - s3:GetObjectAcl
+              - s3:GetObjectVersionAcl
+            Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/CheckedPre/*
   RolloutRole:
     Type: AWS::IAM::Role
     Properties:
@@ -83,6 +100,8 @@ Resources:
                   - s3:GetObjectVersion
                   - s3:PutObject
                   - s3:PutObjectTagging
+                  - s3:GetObjectAcl
+                  - s3:GetObjectVersionAcl
                 # CodePipeline truncates long pipeline names in its private artifact keys.
                 Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/*
               - Effect: Allow
@@ -115,6 +134,16 @@ Resources:
                   - cloudformation:GetTemplate
                 Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-tzds7mkyre-stack/*
               - Effect: Allow
+                Action:
+                  - autoscaling:DescribeAutoScalingGroups
+                  - autoscaling:DescribeScalingActivities
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+              - Effect: Allow
                 Action: elasticbeanstalk:UpdateEnvironment
                 Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
                 Condition:
@@ -143,6 +172,7 @@ Resources:
                   - s3:GetObject
                   - s3:GetObjectVersion
                   - s3:PutObject
+                  - s3:GetObjectAcl
                 Resource:
                   - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
                   - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
