@@ -15,7 +15,7 @@ if (isProd && (sessionSecret?.trim().length ?? 0) < 32) {
 }
 const db = require('./src/db');
 const { knex } = db;
-const { csrf, fmtDate, fmtNum } = require('./src/helpers');
+const { csrf, fmtDate, fmtNum, paragraphs, textBlocks, linkify } = require('./src/helpers');
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -93,6 +93,9 @@ app.use((req, res, next) => {
   res.locals.path = req.path;
   res.locals.fmtDate = fmtDate;
   res.locals.fmtNum = fmtNum;
+  res.locals.paragraphs = paragraphs;
+  res.locals.textBlocks = textBlocks;
+  res.locals.linkify = linkify;
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   next();

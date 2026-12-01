@@ -12,8 +12,8 @@
 <section class="cover" aria-labelledby="hero-title">
   <img src="/img/photos/kids.jpg" alt="Children outside their homes in a Solomon Islands village" fetchpriority="high">
   <div class="cover-body">
-    <h1 id="hero-title">School. Water. Work.</h1>
-    <% if (intro.body) { %><p><%= intro.body %></p><% } %>
+    <h1 id="hero-title"><%= content['home-headline'].title %></h1>
+    <% paragraphs(content['home-intro'].body).forEach(para => { %><p><%= para %></p><% }) %>
     <div class="cover-ctas">
       <a class="btn btn-light" href="/get-involved/donors">Give</a>
       <a class="btn btn-outline-light" href="/get-involved">Partner with us</a>

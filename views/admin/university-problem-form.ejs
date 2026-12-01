@@ -1,0 +1,79 @@
+<%- include('../partials/admin-header') %>
+<%
+  const canEdit = user.role !== 'viewer';
+  const isNew = mode === 'new';
+  const action = isNew ? '/admin/university-problems' : `/admin/university-problems/${problem.problem_id}`;
+  const ro = canEdit ? '' : 'disabled';
+  const err = k => errors[k] ? `<span class="error-text" id="${k}-error">${errors[k]}</span>` : '';
+  const cls = k => errors[k] ? 'field has-error' : 'field';
+  const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
+%>
+<p><a href="/admin/university-problems">← University board</a></p>
+<div class="toolbar">
+  <h1 style="font-size:32px;margin:0"><%= isNew ? 'Add a problem' : (problem.title || 'Edit problem') %></h1>
+  <% if (!isNew) { %><span class="status-dot s-<%= problem.status === 'open' ? 'approved' : (problem.status === 'closed' ? 'rejected' : 'pending') %>"><%= problem.status %></span><% } %>
+</div>
+<% if (!canEdit) { %><p class="notice">Viewers can read problems but not change them.</p><% } %>
+
+<% if (Object.keys(errors).length) { %>
+<div class="error-summary" role="alert">
+  <h2 style="font-size:20px">Check <%= Object.keys(errors).length === 1 ? 'one thing' : Object.keys(errors).length + ' things' %> before saving</h2>
+  <ul><% Object.keys(errors).forEach(k => { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
+</div>
+<% } %>
+
+<section class="card">
+  <h2 style="font-size:22px">Problem details</h2>
+  <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="<%= cls('title') %>">
+      <label for="title">Problem title</label>
+      <input type="text" id="title" name="title" maxlength="160" required value="<%= values.title %>" <%- desc('title') %> <%- ro %>>
+      <%- err('title') %>
+    </div>
+
+    <div class="form-grid">
+      <div class="<%= cls('pillar_id') %>">
+        <label for="pillar_id">Pillar</label>
+        <select id="pillar_id" name="pillar_id" required <%- desc('pillar_id') %> <%- ro %>>
+          <option value="">Choose a pillar</option>
+          <% pillars.forEach(p => { %><option value="<%= p.pillar_id %>" <%= String(values.pillar_id) === String(p.pillar_id) ? 'selected' : '' %>><%= p.name %></option><% }) %>
+        </select>
+        <%- err('pillar_id') %>
+      </div>
+      <div class="<%= cls('status') %>">
+        <label for="status">Status</label>
+        <select id="status" name="status" required <%- desc('status') %> <%- ro %>>
+          <% statuses.forEach(s => { %><option value="<%= s %>" <%= values.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+        </select>
+        <%- err('status') %>
+      </div>
+      <div class="<%= cls('funding_usd') %>">
+        <label for="funding_usd">Funding (USD)</label>
+        <input type="number" id="funding_usd" name="funding_usd" min="0" max="99999999.99" step="0.01" required value="<%= values.funding_usd %>" <%- desc('funding_usd') %> <%- ro %>>
+        <%- err('funding_usd') %>
+      </div>
+    </div>
+
+    <div class="<%= cls('description') %>">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" required <%- desc('description') %> <%- ro %>><%= values.description %></textarea>
+      <%- err('description') %>
+    </div>
+
+    <% if (canEdit) { %>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit"><%= isNew ? 'Add problem' : 'Save problem' %></button>
+      <a class="btn" href="/admin/university-problems">Cancel</a>
+    </div>
+    <% } %>
+  </form>
+</section>
+
+<% if (!isNew) { %>
+<section class="card" style="margin-top:24px">
+  <h2 style="font-size:22px">Public visibility</h2>
+  <p class="muted small"><%= problem.status === 'open' ? 'This problem is visible on the public board.' : 'Only open problems are public. Set the status to open to show it.' %></p>
+</section>
+<% } %>
+<%- include('../partials/admin-footer') %>

@@ -30,6 +30,11 @@ async function request(path, options = {}) {
   return res;
 }
 const csrfFrom = html => (html.match(/name="_csrf" value="([^"]+)"/) || [])[1];
+const postForm = (path, fields) => request(path, {
+  method: 'POST',
+  headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  body: new URLSearchParams(fields).toString(),
+});
 
 setTimeout(async () => {
   let failed = 0;
@@ -58,6 +63,58 @@ setTimeout(async () => {
     const html = await res.text();
     check(res.status === 200 && html.includes(expected), `${res.status} ${path}`);
   }
+
+  // The new content editors must render for staff.
+  for (const [path, expected] of [
+    ['/admin/pages', 'Site content'], ['/admin/pages?page=about', 'Our story'], ['/admin/pages?page=privacy', 'Policy text'],
+    ['/admin/pillars', 'Pillars'], ['/admin/university-problems', 'University board'],
+    ['/admin/university-problems/new', 'Add a problem'], ['/admin/university-problems/1', 'Low-cost water quality testing kit'],
+  ]) {
+    res = await request(path);
+    const html = await res.text();
+    check(res.status === 200 && html.includes(expected), `${res.status} ${path}`);
+  }
+
+  // Site content: save a draft, publish it, and check the public page changes.
+  res = await request('/admin/pages?page=thanks');
+  let html = await res.text();
+  const token = csrfFrom(html);
+  check(Boolean(token), 'site content editor has a CSRF token');
+
+  const thanksTitle = 'Smoke test thank-you';
+  const thanksBody = 'This thank-you message was published by the automated smoke test.';
+  res = await postForm('/admin/pages/thanks-head/draft', { _csrf: token, title: thanksTitle, body: thanksBody });
+  check(res.status === 302, 'editor can save a site content draft');
+
+  res = await request('/admin/pages?page=thanks');
+  html = await res.text();
+  const versionId = (html.match(/action="\/admin\/pages\/versions\/(\d+)\/publish"/) || [])[1];
+  check(Boolean(versionId), 'draft appears in the site content version history');
+  if (versionId) {
+    res = await postForm(`/admin/pages/versions/${versionId}/publish`, { _csrf: token });
+    check(res.status === 302, 'editor can publish a site content draft');
+    res = await request('/thanks');
+    html = await res.text();
+    check(html.includes(thanksTitle) && html.includes(thanksBody), 'published site content appears on the public page');
+  }
+
+  // Pillars: edit a goal and check the public Our work page.
+  res = await postForm('/admin/pillars/1', { _csrf: token, name: 'Education', goal: 'Smoke test education goal.' });
+  check(res.status === 302, 'editor can update a pillar');
+  res = await request('/our-work');
+  html = await res.text();
+  check(html.includes('Smoke test education goal.'), 'pillar goal appears on the public Our work page');
+
+  // University board: add a problem and check the public board.
+  const problemTitle = 'Smoke test university problem';
+  res = await postForm('/admin/university-problems', {
+    _csrf: token, title: problemTitle, pillar_id: '1', description: 'A problem created by the automated smoke test.',
+    funding_usd: '1000', status: 'open',
+  });
+  check(res.status === 302, 'editor can add a university problem');
+  res = await request('/university-projects');
+  html = await res.text();
+  check(html.includes(problemTitle), 'new university problem appears on the public board');
 
   console.log(failed ? `${failed} failed` : 'All smoke tests passed');
   process.exit(failed ? 1 : 0);

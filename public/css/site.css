@@ -143,6 +143,7 @@ img { max-width: 100%; height: auto; }
 .pg-our-work-basic-needs, .pg-impact-map { --ph: url(/img/photos/water.jpg); }
 .pg-businesses, .pg-contact { --ph: url(/img/photos/cafe.jpg); }
 .page-head p { color: var(--white); font-size: 19px; margin-bottom: 0; }
+.page-head a { color: var(--white); }
 .page-head h1 { margin-bottom: var(--s3); }
 .section { padding-block: var(--s7) 0; }
 .since { font: 800 clamp(24px, 3.6vw, 34px)/1.25 var(--head); max-width: 32ch; margin-bottom: var(--s3); }

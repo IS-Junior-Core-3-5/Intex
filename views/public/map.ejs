@@ -8,15 +8,21 @@
     ['Guadalcanal', 160.1, -9.6, 0.85, 0.3, 18], ['Malaita', 160.95, -8.9, 0.85, 0.17, 40], ['Makira', 161.85, -10.55, 0.7, 0.15, 22],
     ['Central', 160.15, -9.05, 0.15, 0.08, 0], ['Rennell', 160.2, -11.65, 0.4, 0.08, 10], ['Temotu', 165.9, -10.7, 0.18, 0.1, 0]];
   const colors = { education: '#245F84', 'basic-needs': '#1E6B45', jobs: '#A55B07' };
+  // Staff can rename pillars, so the filter labels follow the database where possible.
+  const fallbackNames = { education: 'Education', 'basic-needs': 'Water and shelter', jobs: 'Jobs' };
+  const pillarName = slug => {
+    const found = (typeof navPillars !== 'undefined' && navPillars ? navPillars : []).find(p => p.slug === slug);
+    return found ? found.name : fallbackNames[slug];
+  };
 %>
-<section class="page-head"><div class="wrap"><h1>Impact map</h1><p>Every place we work, with the latest numbers our staff have approved.</p></div></section>
+<section class="page-head"><div class="wrap"><h1><%= content['map-head'].title %></h1><p><%= content['map-head'].body %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <nav class="path-tabs" aria-label="Filter by pillar">
     <a href="/impact-map" <%- !filter ? 'aria-current="page"' : '' %>>All projects</a>
-    <a href="/impact-map?pillar=education" <%- filter === 'education' ? 'aria-current="page"' : '' %>>Education</a>
-    <a href="/impact-map?pillar=basic-needs" <%- filter === 'basic-needs' ? 'aria-current="page"' : '' %>>Water and shelter</a>
-    <a href="/impact-map?pillar=jobs" <%- filter === 'jobs' ? 'aria-current="page"' : '' %>>Jobs</a>
+    <a href="/impact-map?pillar=education" <%- filter === 'education' ? 'aria-current="page"' : '' %>><%= pillarName('education') %></a>
+    <a href="/impact-map?pillar=basic-needs" <%- filter === 'basic-needs' ? 'aria-current="page"' : '' %>><%= pillarName('basic-needs') %></a>
+    <a href="/impact-map?pillar=jobs" <%- filter === 'jobs' ? 'aria-current="page"' : '' %>><%= pillarName('jobs') %></a>
   </nav>
   <div class="map-wrap">
     <figure style="margin:0">
@@ -40,7 +46,7 @@
           <% }) %>
         </svg>
       </div>
-      <figcaption class="legend"><span><i class="dot d-education"></i>Education</span><span><i class="dot d-basic-needs"></i>Water and shelter</span><span><i class="dot d-jobs"></i>Jobs and businesses</span><span class="muted">Map is simplified.</span></figcaption>
+      <figcaption class="legend"><span><i class="dot d-education"></i><%= pillarName('education') %></span><span><i class="dot d-basic-needs"></i><%= pillarName('basic-needs') %></span><span><i class="dot d-jobs"></i><%= pillarName('jobs') %></span><span class="muted">Map is simplified.</span></figcaption>
     </figure>
     <div>
       <h2>Projects (<%= projects.length %>)</h2>

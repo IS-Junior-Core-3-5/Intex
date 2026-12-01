@@ -7,6 +7,7 @@ const { knex } = require('../src/db');
 const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
+const siteContent = require('../src/site-content');
 
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
@@ -331,30 +332,67 @@ router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) =>
 });
 
 // ---------- site content: drafts, publish, version history ----------
-const PAGES = { 'home-intro': 'Home introduction', about: 'About page' };
+// Page copy lives in page_versions (one published row per section). Defaults live in
+// src/site-content.js, so every page still has words before staff edit it.
 
-router.get('/pages', async (req, res) => {
-  const slug = PAGES[req.query.page] ? req.query.page : 'home-intro';
+function requestedContentGroup(req) {
+  const fromSection = siteContent.section(req.query.page);
+  return siteContent.group(fromSection ? fromSection.group : req.query.page);
+}
+
+async function loadContentGroup(group) {
+  const slugs = group.sections.map(s => s.slug);
   const versions = await knex('page_versions as v')
     .join('staff_users as a', 'a.user_id', 'v.created_by')
     .leftJoin('staff_users as p', 'p.user_id', 'v.published_by')
-    .where('v.page_slug', slug)
+    .whereIn('v.page_slug', slugs)
     .select('v.*', 'a.full_name as author', 'p.full_name as publisher')
     .orderBy('v.version_id', 'desc');
-  const current = versions.find(v => v.status === 'draft') || versions.find(v => v.status === 'published') || { title: PAGES[slug], body: '' };
-  res.render('admin/pages', { title: 'Site pages', PAGES, slug, versions, current });
+  const bySlug = new Map(slugs.map(slug => [slug, []]));
+  for (const v of versions) (bySlug.get(v.page_slug) || []).push(v);
+  return group.sections.map(sectionDef => {
+    const rows = bySlug.get(sectionDef.slug) || [];
+    const current = rows.find(v => v.status === 'draft') || rows.find(v => v.status === 'published') || null;
+    return { ...sectionDef, values: siteContent.pageContent(sectionDef.slug, current), versions: rows, current };
+  });
+}
+
+router.get('/pages', async (req, res) => {
+  const group = requestedContentGroup(req);
+  res.render('admin/pages', {
+    title: 'Site content', groups: siteContent.GROUPS, group,
+    sections: await loadContentGroup(group), errors: {}, errorSlug: null,
+  });
 });
 
 router.post('/pages/:slug/draft', requireRole('editor'), async (req, res) => {
-  const slug = req.params.slug;
-  if (!PAGES[slug]) return res.redirect('/admin/pages');
+  const sectionDef = siteContent.section(req.params.slug);
+  if (!sectionDef) return res.redirect('/admin/pages');
+  const group = siteContent.group(sectionDef.group);
+  const base = siteContent.pageContent(sectionDef.slug);
+  const values = {
+    title: sectionDef.fields.includes('title') ? String(req.body.title || '').trim() : base.title,
+    body: sectionDef.fields.includes('body') ? String(req.body.body || '').trim() : base.body,
+  };
+  const errors = siteContent.validate(sectionDef, values);
+  if (Object.keys(errors).length) {
+    const sections = await loadContentGroup(group);
+    return res.status(422).render('admin/pages', {
+      title: 'Site content', groups: siteContent.GROUPS, group,
+      sections: sections.map(s => (s.slug === sectionDef.slug ? { ...s, values } : s)),
+      errors, errorSlug: sectionDef.slug,
+    });
+  }
   await knex('page_versions').insert({
-    page_slug: slug, title: String(req.body.title || PAGES[slug]).slice(0, 160),
-    body: String(req.body.body || '').slice(0, 20000), status: 'draft', created_by: req.session.user.user_id,
+    page_slug: sectionDef.slug,
+    title: values.title.slice(0, 160),
+    body: values.body.slice(0, 20000),
+    status: 'draft',
+    created_by: req.session.user.user_id,
   });
-  await audit(req, 'save_draft', 'page', slug);
+  await audit(req, 'save_draft', 'page', sectionDef.slug);
   req.session.flash = 'Draft saved. It is not public until an editor or admin publishes it.';
-  res.redirect(`/admin/pages?page=${slug}`);
+  res.redirect(`/admin/pages?page=${group.id}`);
 });
 
 router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, res) => {
@@ -369,7 +407,148 @@ router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, re
   });
   await audit(req, 'publish', 'page', v.page_slug, `Published version ${id}`);
   req.session.flash = 'Published. The public page now shows this version.';
-  res.redirect(`/admin/pages?page=${v.page_slug}`);
+  const sectionDef = siteContent.section(v.page_slug);
+  res.redirect(`/admin/pages?page=${sectionDef ? sectionDef.group : 'home'}`);
+});
+
+// ---------- pillars ----------
+// Pillars are the three areas of work. Their names and goals appear across the public site
+// and in the project form, so staff edit them here rather than in code.
+router.get('/pillars', async (req, res) => {
+  const pillars = await knex('pillars as p')
+    .select('p.pillar_id', 'p.slug', 'p.name', 'p.goal',
+      knex('projects as pr').whereRaw('pr.pillar_id = p.pillar_id').select(knex.raw('COUNT(*)::int')).as('project_count'))
+    .orderBy('p.pillar_id');
+  res.render('admin/pillars', { title: 'Pillars', pillars });
+});
+
+router.post('/pillars/:id', requireRole('editor'), async (req, res) => {
+  const id = Number(req.params.id);
+  const name = String(req.body.name || '').trim();
+  const goal = String(req.body.goal || '').trim();
+  if (!Number.isInteger(id) || !name || !goal) {
+    req.session.flash = 'Enter a name and a goal for the pillar.';
+  } else if (name.length > 60) {
+    req.session.flash = 'Use 60 characters or fewer for the pillar name.';
+  } else if (goal.length > 4000) {
+    req.session.flash = 'Use 4,000 characters or fewer for the goal.';
+  } else {
+    const changed = await knex('pillars').where('pillar_id', id).update({ name, goal });
+    if (changed) await audit(req, 'update', 'pillar', id, name);
+    req.session.flash = changed ? 'Pillar saved. The public site now uses the new name and goal.' : 'That pillar no longer exists.';
+  }
+  res.redirect('/admin/pillars');
+});
+
+// ---------- university project board ----------
+const PROBLEM_STATUSES = ['open', 'in progress', 'closed'];
+const blankProblem = () => ({ title: '', pillar_id: '', description: '', funding_usd: '', status: 'open' });
+const problemValues = p => ({
+  title: p.title || '',
+  pillar_id: p.pillar_id == null ? '' : String(p.pillar_id),
+  description: p.description || '',
+  funding_usd: p.funding_usd == null ? '' : String(p.funding_usd),
+  status: p.status || 'open',
+});
+
+function parseProblem(body) {
+  const values = {
+    title: String(body.title || '').trim(),
+    pillar_id: String(body.pillar_id || '').trim(),
+    description: String(body.description || '').trim(),
+    funding_usd: String(body.funding_usd ?? '').trim(),
+    status: String(body.status || '').trim(),
+  };
+  const errors = {};
+  if (!values.title) errors.title = 'Enter a problem title.';
+  else if (values.title.length > 160) errors.title = 'Use 160 characters or fewer.';
+  if (!/^\d+$/.test(values.pillar_id)) errors.pillar_id = 'Choose a pillar.';
+  if (!values.description) errors.description = 'Describe the problem.';
+  const funding = Number(values.funding_usd);
+  if (values.funding_usd === '' || !Number.isFinite(funding) || funding < 0 || funding > 99999999.99) {
+    errors.funding_usd = 'Enter funding from 0 to 99,999,999.99.';
+  }
+  if (!PROBLEM_STATUSES.includes(values.status)) errors.status = 'Choose a status.';
+  return { values, errors };
+}
+
+const problemOptions = () => knex('pillars').select('pillar_id', 'name').orderBy('pillar_id');
+
+router.get('/university-problems', async (req, res) => {
+  const problems = await knex('university_problems as u')
+    .join('pillars as p', 'p.pillar_id', 'u.pillar_id')
+    .select('u.*', 'p.name as pillar')
+    .orderByRaw("CASE u.status WHEN 'open' THEN 1 WHEN 'in progress' THEN 2 ELSE 3 END")
+    .orderBy('u.problem_id');
+  res.render('admin/university-problems', { title: 'University board', problems });
+});
+
+router.get('/university-problems/new', async (req, res) => {
+  res.render('admin/university-problem-form', {
+    title: 'Add a problem', mode: 'new', problem: null, values: blankProblem(),
+    errors: {}, pillars: await problemOptions(), statuses: PROBLEM_STATUSES,
+  });
+});
+
+router.post('/university-problems', requireRole('editor'), async (req, res) => {
+  const { values, errors } = parseProblem(req.body);
+  const pillars = await problemOptions();
+  if (!errors.pillar_id && !pillars.some(p => String(p.pillar_id) === values.pillar_id)) {
+    errors.pillar_id = 'Choose a pillar.';
+  }
+  if (Object.keys(errors).length) {
+    return res.status(422).render('admin/university-problem-form', {
+      title: 'Add a problem', mode: 'new', problem: null, values, errors, pillars, statuses: PROBLEM_STATUSES,
+    });
+  }
+  const [row] = await knex('university_problems').insert({
+    title: values.title,
+    pillar_id: Number(values.pillar_id),
+    description: values.description,
+    funding_usd: Number(values.funding_usd),
+    status: values.status,
+  }).returning('problem_id');
+  await audit(req, 'create', 'university_problem', row.problem_id, values.title);
+  req.session.flash = 'Problem added to the university board.';
+  res.redirect(`/admin/university-problems/${row.problem_id}`);
+});
+
+router.get('/university-problems/:id', async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  const problem = await knex('university_problems').where('problem_id', id).first();
+  if (!problem) return next();
+  res.render('admin/university-problem-form', {
+    title: problem.title, mode: 'edit', problem, values: problemValues(problem),
+    errors: {}, pillars: await problemOptions(), statuses: PROBLEM_STATUSES,
+  });
+});
+
+router.post('/university-problems/:id', requireRole('editor'), async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  const problem = await knex('university_problems').where('problem_id', id).first();
+  if (!problem) return next();
+  const { values, errors } = parseProblem(req.body);
+  const pillars = await problemOptions();
+  if (!errors.pillar_id && !pillars.some(p => String(p.pillar_id) === values.pillar_id)) {
+    errors.pillar_id = 'Choose a pillar.';
+  }
+  if (Object.keys(errors).length) {
+    return res.status(422).render('admin/university-problem-form', {
+      title: problem.title, mode: 'edit', problem: { ...problem, ...values }, values, errors, pillars, statuses: PROBLEM_STATUSES,
+    });
+  }
+  await knex('university_problems').where('problem_id', id).update({
+    title: values.title,
+    pillar_id: Number(values.pillar_id),
+    description: values.description,
+    funding_usd: Number(values.funding_usd),
+    status: values.status,
+  });
+  await audit(req, 'update', 'university_problem', id, values.title);
+  req.session.flash = 'Problem saved.';
+  res.redirect(`/admin/university-problems/${id}`);
 });
 
 // ---------- projects and businesses ----------

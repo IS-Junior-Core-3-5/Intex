@@ -1,0 +1,24 @@
+<%- include('../partials/admin-header') %>
+<div class="toolbar">
+  <h1 style="font-size:32px;margin:0">University board</h1>
+  <% if (user.role !== 'viewer') { %><a class="btn btn-primary btn-small" href="/admin/university-problems/new">Add a problem</a><% } %>
+</div>
+<p class="muted">Open problems appear on the public <a href="/university-projects">University project board</a>. Set a problem to Closed to hide it without losing the record.</p>
+
+<% if (!problems.length) { %>
+  <p class="card empty">No problems yet. Add one so student teams have something to work on.</p>
+<% } else { %>
+<div class="scroll"><table class="data">
+  <thead><tr><th>Problem</th><th>Pillar</th><th>Funding</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody><% problems.forEach(p => { %>
+    <tr>
+      <td><a href="/admin/university-problems/<%= p.problem_id %>"><b><%= p.title %></b></a><br><span class="muted small"><%= p.description %></span></td>
+      <td><%= p.pillar %></td>
+      <td>$<%= fmtNum(Math.round(p.funding_usd)) %></td>
+      <td><span class="status-dot s-<%= p.status === 'open' ? 'approved' : (p.status === 'closed' ? 'rejected' : 'pending') %>"><%= p.status %></span></td>
+      <td class="row-actions"><a class="btn btn-small" href="/admin/university-problems/<%= p.problem_id %>">Edit</a></td>
+    </tr>
+  <% }) %></tbody>
+</table></div>
+<% } %>
+<%- include('../partials/admin-footer') %>

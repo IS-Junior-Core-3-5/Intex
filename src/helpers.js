@@ -41,4 +41,37 @@ function businessDaysSince(date) {
 const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 const fmtNum = n => Number(n || 0).toLocaleString('en-US');
 
-module.exports = { audit, csrf, businessDaysSince, fmtDate, fmtNum };
+// Text helpers for staff-edited page copy. Paragraphs are separated by blank lines.
+const cleanText = text => String(text || '').replace(/\r\n/g, '\n').trim();
+const paragraphs = text => cleanText(text).split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
+
+// Splits policy-style text into heading/body blocks. A line starting with "## " starts a heading.
+function textBlocks(text) {
+  const blocks = [];
+  let current = null;
+  const flush = () => { if (current) { blocks.push(current); current = null; } };
+  for (const raw of cleanText(text).split('\n')) {
+    const line = raw.trim();
+    if (!line) { flush(); continue; }
+    if (line.startsWith('## ')) {
+      flush();
+      current = { heading: line.slice(3).trim(), body: '' };
+    } else {
+      if (!current) current = { heading: null, body: '' };
+      current.body = current.body ? `${current.body}\n${line}` : line;
+    }
+  }
+  flush();
+  return blocks;
+}
+
+// Escapes text first, then turns email addresses into mailto links. Safe for <%- %> in views.
+const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+function linkify(text) {
+  return escapeHtml(text)
+    .replace(/\[([^\]]+)\]\((\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/([\w.+-]+@[\w.-]+\.[A-Za-z]{2,})/g, '<a href="mailto:$1">$1</a>')
+    .replace(/\n/g, '<br>');
+}
+
+module.exports = { audit, csrf, businessDaysSince, fmtDate, fmtNum, paragraphs, textBlocks, linkify };

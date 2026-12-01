@@ -1,0 +1,31 @@
+<%- include('../partials/admin-header') %>
+<% const canEdit = user.role !== 'viewer'; %>
+<h1 style="font-size:32px">Pillars</h1>
+<p class="muted">The three areas of work. Names appear in the main menu, home page, project form and pillar pages. Goals appear on the Our work and pillar pages.</p>
+
+<% pillars.forEach(p => { %>
+<section class="card" style="margin-top:24px">
+  <div class="toolbar" style="margin-bottom:8px">
+    <h2 style="font-size:22px;margin:0"><%= p.name %></h2>
+    <span class="muted small"><%= fmtNum(p.project_count) %> project<%= p.project_count === 1 ? '' : 's' %> · /our-work/<%= p.slug %></span>
+  </div>
+  <% if (canEdit) { %>
+  <form method="post" action="/admin/pillars/<%= p.pillar_id %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label for="name-<%= p.pillar_id %>">Name</label>
+      <input type="text" id="name-<%= p.pillar_id %>" name="name" maxlength="60" required value="<%= p.name %>">
+    </div>
+    <div class="field">
+      <label for="goal-<%= p.pillar_id %>">Goal</label>
+      <textarea id="goal-<%= p.pillar_id %>" name="goal" required><%= p.goal %></textarea>
+    </div>
+    <button class="btn btn-primary" type="submit">Save pillar</button>
+  </form>
+  <% } else { %>
+    <p><%= p.goal %></p>
+    <p class="muted small">Viewers can read pillars but not edit them.</p>
+  <% } %>
+</section>
+<% }) %>
+<%- include('../partials/admin-footer') %>

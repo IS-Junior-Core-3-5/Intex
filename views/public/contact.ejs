@@ -5,7 +5,7 @@
   const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
   const val = k => values[k] == null ? '' : values[k];
 %>
-<section class="page-head"><div class="wrap"><h1>Contact us</h1><p>Email us at <a style="color:#fff" href="mailto:hello@srca.org">hello@srca.org</a>, or send a message below.</p></div></section>
+<section class="page-head"><div class="wrap"><h1><%= content['contact-head'].title %></h1><p><%- linkify(content['contact-head'].body) %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section" style="max-width:760px">
   <% if (Object.keys(errors).length) { %>

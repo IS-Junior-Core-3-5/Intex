@@ -1,4 +1,12 @@
 <%- include('head') %>
+<%
+  // Staff can rename pillars. Fall back to the default labels if this page was rendered without them.
+  const workLinks = (typeof navPillars !== 'undefined' && navPillars && navPillars.length) ? navPillars : [
+    { slug: 'education', name: 'Education' },
+    { slug: 'basic-needs', name: 'Water and shelter' },
+    { slug: 'jobs', name: 'Job creation' },
+  ];
+%>
 <body class="pg<%= path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') %>">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-head<%= path === '/' ? ' over' : '' %>">
@@ -15,9 +23,9 @@
             <button class="nav-dropdown-button" type="button" aria-expanded="false" aria-controls="work-submenu" aria-label="Show Our work pages"><span class="nav-dropdown-caret" aria-hidden="true"></span></button>
           </div>
           <ul class="nav-dropdown-menu" id="work-submenu">
-            <li><a href="/our-work/education" <%- path === '/our-work/education' ? 'aria-current="page"' : '' %>>Education</a></li>
-            <li><a href="/our-work/basic-needs" <%- path === '/our-work/basic-needs' ? 'aria-current="page"' : '' %>>Water and shelter</a></li>
-            <li><a href="/our-work/jobs" <%- path === '/our-work/jobs' ? 'aria-current="page"' : '' %>>Job creation</a></li>
+            <% workLinks.forEach(p => { %>
+              <li><a href="/our-work/<%= p.slug %>" <%- path === `/our-work/${p.slug}` ? 'aria-current="page"' : '' %>><%= p.name %></a></li>
+            <% }) %>
           </ul>
         </li>
         <li><a href="/businesses" <%- path.startsWith('/businesses') ? 'aria-current="page"' : '' %>>Businesses</a></li>

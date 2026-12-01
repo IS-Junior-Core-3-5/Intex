@@ -1,5 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>University project board</h1><p>Real problems for student teams. Approved teams get funding released at milestones, with a short progress report at each one.</p></div></section>
+<section class="page-head"><div class="wrap"><h1><%= content['university-head'].title %></h1><p><%= content['university-head'].body %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <% problems.forEach(p => { %>
@@ -10,6 +10,7 @@
       <a class="btn btn-small btn-primary" href="/contact?type=university">Apply with your team</a>
     </article>
   <% }) %>
-  <p class="muted" style="margin-top:24px">Applications are scored by SRCA reviewers against a rubric: fit with the problem, team skills, plan and timeline, and cost.</p>
+  <% if (!problems.length) { %><p class="card">There are no open problems right now. Check back soon.</p><% } %>
+  <p class="muted" style="margin-top:24px"><%= content['university-note'].body %></p>
 </div>
 <%- include('../partials/site-footer') %>

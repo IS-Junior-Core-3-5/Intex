@@ -52,14 +52,15 @@ With no database settings, Knex uses an **in-memory PostgreSQL** (PGlite) loaded
 ```
 index.js              App setup: security headers, sessions, HTTPS redirect, /health
 routes/public.js      Public pages + the inquiry form (validation, spam checks, auto-reply)
-routes/admin.js       Login, inbox (Lite CRM), field entry review, projects/businesses, stories/consent, pages, users, audit
+routes/admin.js       Login, inbox (Lite CRM), field entry review, projects/businesses, pillars, university board, stories/consent, site content, users, audit
 routes/field.js       Field app page
 routes/field-api.js   Offline sync API (no duplicates, conflict handling)
 src/db.js             Knex setup: `pg` driver for RDS, PGlite for local in-memory
 src/auth.js           Passwords (bcrypt), role checks
 src/ai.js             AI triage + draft replies (with rule-based fallback)
 src/services.js       Email (Amazon SES) + weather API (Open-Meteo)
-src/helpers.js        Audit log, CSRF protection, business-day math
+src/site-content.js   Defaults and field rules for every editable public page section
+src/helpers.js        Audit log, CSRF protection, business-day math, text formatting
 views/                EJS templates (public/, admin/, field/, partials/)
 public/css/site.css   All styles (design tokens at the top)
 public/js/field.js    Field app: IndexedDB storage, photo resizing, sync
@@ -79,7 +80,10 @@ Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/)
 
 **Common updates**
 - Add or edit a project, business or province: staff admin → **Projects** (`/admin/projects`). Deactivating a project hides it from the public site and field app but keeps its records.
-- Change page text staff can't edit yet: the matching file in `views/public/`.
+- Change the words on a public page: staff admin → **Site content** (`/admin/pages`). This covers the home headline and intro, About, Our work, Impact map, Businesses, Accountability, Privacy, Get involved paths, the University board heading, Contact and the thank-you page. Saving creates a draft; an editor or admin publishes it from the version history.
+- Change a pillar name or goal: staff admin → **Pillars** (`/admin/pillars`). Names update the main menu, home page and project form; goals appear on the Our work and pillar pages.
+- Add or edit an open problem for student teams: staff admin → **University board** (`/admin/university-problems`). Only problems with status **open** are public.
+- Change the built-in default text or add a new editable section: edit `src/site-content.js`, then use the matching key in `routes/public.js` and the view.
 - Add a page: add a route in `routes/public.js` and a view in `views/public/`, then a link in `views/partials/site-header.ejs`.
 - Change colors or fonts: the `:root` block at the top of `public/css/site.css`.
 - Change the database: edit `db/schema.sql` and `db/seed.sql`, then run `npm start` locally to check they load.
@@ -143,7 +147,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
 | Field entry review: only approved entries go public | Done | |
 | Story/photo consent, guardian consent for children, withdraw removes from site | Done | |
-| Page drafts, publish by editor/admin, version history | Done | Home intro and About text |
+| Page drafts, publish by editor/admin, version history | Done | All public page copy (Site content); defaults live in `src/site-content.js` |
 | Audit log of changes and exports | Done | App DB role cannot edit or delete it |
 | Field app: offline, GPS, metrics, photos resized on phone, auto sync, resume | Done | |
 | Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
@@ -151,8 +155,8 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | AI triage (value, spam, owner) + draft replies, staff approve, overrides logged | Done | See AI section |
 | AI donor update from field data | Not yet | |
 | AI accuracy test on 30+ inquiries | Not yet | Override log is in place to measure it |
-| University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
-| CRUD on all tables | Partial | Inquiries, contacts, notes, entries, stories, consents, pages, user roles. Not yet: projects, businesses, new users |
+| University board: open problems | Partial | Open problems are edited in staff admin; applications come through the form. Rubric scoring and milestone payments not built |
+| CRUD on all tables | Partial | Inquiries, contacts, notes, entries, stories, consents, projects, businesses, provinces, pillars, university problems, page text, user roles. Not yet: new users |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
 | WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. Needs a full Lighthouse/axe pass |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
