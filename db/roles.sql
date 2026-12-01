@@ -10,9 +10,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO srca_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO srca_app;
 -- The audit log is append-only for the app: it can add rows but never edit or delete them.
 REVOKE UPDATE, DELETE ON audit_log FROM srca_app;
--- Session table used by connect-pg-simple (created automatically on first start).
+-- The sessions table (created in schema.sql) is covered by the table grant above.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO srca_app;
-GRANT CREATE ON SCHEMA public TO srca_app;
 
 -- srca_readonly: for reporting tools and teammates checking data. Cannot change anything.
 CREATE ROLE srca_readonly LOGIN PASSWORD 'REPLACE_IN_SECRETS_MANAGER';

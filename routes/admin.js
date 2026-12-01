@@ -3,7 +3,7 @@
 // Roles: viewer = read only; editor = change records, review entries, publish; admin = everything + CSV export + users.
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const db = require('../src/db');
+const { knex } = require('../src/db');
 const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
@@ -44,38 +44,47 @@ const safeBack = req => (/^\/admin\/[\w\-/?=&]*$/.test(req.body.back || '') ? re
 
 // ---------- overview (the "meaningful metric" for logged-in users) ----------
 router.get('/', async (req, res) => {
-  const open = await db.query(`SELECT i.received_at, i.first_response_at FROM inquiries i JOIN contacts c ON c.contact_id = i.contact_id
-    WHERE NOT i.is_spam AND c.status NOT IN ('Closed','Partner/Donor')`);
+  const open = await knex('inquiries as i')
+    .join('contacts as c', 'c.contact_id', 'i.contact_id')
+    .where('i.is_spam', false)
+    .whereNotIn('c.status', ['Closed', 'Partner/Donor'])
+    .select('i.received_at', 'i.first_response_at');
   const overdue = open.filter(i => !i.first_response_at && businessDaysSince(i.received_at) >= 5).length;
-  const [pending] = await db.query("SELECT COUNT(*)::int AS n FROM field_entries WHERE review_status = 'pending'");
-  const [avg] = await db.query(`SELECT ROUND(AVG(EXTRACT(EPOCH FROM (first_response_at - received_at)) / 86400)::numeric, 1) AS days
-    FROM inquiries WHERE first_response_at IS NOT NULL AND received_at > NOW() - INTERVAL '90 days'`);
-  const [r] = await db.query('SELECT * FROM public_results');
-  res.render('admin/overview', { title: 'Overview', open: open.length, overdue, pending: pending.n, avgDays: avg.days, r, weather: await fieldWeather() });
+  const pending = await knex('field_entries').where('review_status', 'pending').count({ n: '*' }).first();
+  // Average days to first reply over the last 90 days (date math stays in SQL via knex.raw).
+  const avg = await knex('inquiries')
+    .whereNotNull('first_response_at')
+    .where('received_at', '>', knex.raw("NOW() - INTERVAL '90 days'"))
+    .select(knex.raw('ROUND(AVG(EXTRACT(EPOCH FROM (first_response_at - received_at)) / 86400)::numeric, 1) AS days'))
+    .first();
+  const r = await knex('public_results').first();
+  res.render('admin/overview', { title: 'Overview', open: open.length, overdue, pending: Number(pending.n), avgDays: avg.days, r, weather: await fieldWeather() });
 });
 
 // ---------- inquiries inbox (Lite CRM) ----------
+// Builds the inbox list one filter at a time; Knex adds each .where() safely.
 async function inboxRows(f, userId) {
-  const where = ['TRUE'];
-  const params = [];
-  const add = (sql, val) => { params.push(val); where.push(sql.replace('?', `$${params.length}`)); };
-  if (f.tab === 'spam') where.push('i.is_spam'); else where.push('NOT i.is_spam');
-  if (f.tab === 'mine') add('c.owner_user_id = ?', userId);
-  if (f.tab === 'needs-reply') where.push("i.first_response_at IS NULL AND c.status NOT IN ('Closed','Partner/Donor')");
-  if (TYPES.includes(f.type)) add('i.inquiry_type = ?', f.type);
-  if (STATUSES.includes(f.status)) add('c.status = ?', f.status);
-  if (/^\d+$/.test(f.pillar || '')) add('EXISTS (SELECT 1 FROM inquiry_pillars ip WHERE ip.inquiry_id = i.inquiry_id AND ip.pillar_id = ?)', Number(f.pillar));
-  if (/^\d+$/.test(f.owner || '')) add('c.owner_user_id = ?', Number(f.owner));
-  if (f.q) {
-    params.push(`%${f.q}%`);
-    const n = params.length; // same parameter used twice: name OR organization
-    where.push(`(c.full_name ILIKE $${n} OR COALESCE(c.organization,'') ILIKE $${n})`);
+  const q = knex('inquiries as i')
+    .join('contacts as c', 'c.contact_id', 'i.contact_id')
+    .leftJoin('staff_users as u', 'u.user_id', 'c.owner_user_id')
+    .select('i.inquiry_id', 'i.inquiry_type', 'i.message', 'i.received_at', 'i.first_response_at', 'i.ai_value',
+      'c.contact_id', 'c.full_name', 'c.organization', 'c.status', 'u.full_name as owner')
+    .where('i.is_spam', f.tab === 'spam')
+    .orderBy('i.received_at', 'desc')
+    .limit(200);
+  if (f.tab === 'mine') q.where('c.owner_user_id', userId);
+  if (f.tab === 'needs-reply') q.whereNull('i.first_response_at').whereNotIn('c.status', ['Closed', 'Partner/Donor']);
+  if (TYPES.includes(f.type)) q.where('i.inquiry_type', f.type);
+  if (STATUSES.includes(f.status)) q.where('c.status', f.status);
+  if (/^\d+$/.test(f.pillar || '')) {
+    q.whereExists(knex('inquiry_pillars as ip').whereRaw('ip.inquiry_id = i.inquiry_id').where('ip.pillar_id', Number(f.pillar)));
   }
-  const rows = await db.query(`
-    SELECT i.inquiry_id, i.inquiry_type, i.message, i.received_at, i.first_response_at, i.ai_value,
-           c.contact_id, c.full_name, c.organization, c.status, u.full_name AS owner
-    FROM inquiries i JOIN contacts c ON c.contact_id = i.contact_id LEFT JOIN staff_users u ON u.user_id = c.owner_user_id
-    WHERE ${where.join(' AND ')} ORDER BY i.received_at DESC LIMIT 200`, params);
+  if (/^\d+$/.test(f.owner || '')) q.where('c.owner_user_id', Number(f.owner));
+  if (f.q) {
+    const term = `%${f.q}%`;
+    q.where(w => w.whereILike('c.full_name', term).orWhereILike('c.organization', term));
+  }
+  const rows = await q;
   return rows.map(r => ({ ...r, waitDays: r.first_response_at ? null : businessDaysSince(r.received_at) }));
 }
 
@@ -98,11 +107,14 @@ async function inboxContext(req, res) {
   const f = readFilters(req, res);
   const [rows, pillars, staff, counts] = await Promise.all([
     inboxRows(f, req.session.user.user_id),
-    db.query('SELECT pillar_id, name FROM pillars ORDER BY pillar_id'),
-    db.query('SELECT user_id, full_name FROM staff_users WHERE is_active ORDER BY full_name'),
-    db.query("SELECT COUNT(*) FILTER (WHERE is_spam)::int AS spam, COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs FROM inquiries"),
+    knex('pillars').select('pillar_id', 'name').orderBy('pillar_id'),
+    knex('staff_users').where('is_active', true).select('user_id', 'full_name').orderBy('full_name'),
+    knex('inquiries').select(
+      knex.raw('COUNT(*) FILTER (WHERE is_spam)::int AS spam'),
+      knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs'),
+    ).first(),
   ]);
-  return { f, rows, pillars, staff, counts: counts[0], STATUSES, TYPES };
+  return { f, rows, pillars, staff, counts, STATUSES, TYPES };
 }
 
 router.get('/inquiries', async (req, res) => {
@@ -113,18 +125,25 @@ router.get('/inquiries', async (req, res) => {
 router.get('/inquiries/:id', async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
-  const [selected] = await db.query(`
-    SELECT i.*, c.full_name, c.email, c.phone, c.organization, c.org_role, c.country, c.state_region, c.status, c.owner_user_id, c.newsletter_opt_in,
-      ao.full_name AS ai_owner_name,
-      (SELECT string_agg(p.name, ', ') FROM inquiry_pillars ip JOIN pillars p ON p.pillar_id = ip.pillar_id WHERE ip.inquiry_id = i.inquiry_id) AS pillars,
-      (SELECT string_agg(s.name, ', ') FROM inquiry_support_types ist JOIN support_types s ON s.support_type_id = ist.support_type_id WHERE ist.inquiry_id = i.inquiry_id) AS support
-    FROM inquiries i JOIN contacts c ON c.contact_id = i.contact_id LEFT JOIN staff_users ao ON ao.user_id = i.ai_owner_user_id
-    WHERE i.inquiry_id = $1`, [id]);
+  const pillarNames = knex('inquiry_pillars as ip').join('pillars as p', 'p.pillar_id', 'ip.pillar_id')
+    .whereRaw('ip.inquiry_id = i.inquiry_id').select(knex.raw("string_agg(p.name, ', ')"));
+  const supportNames = knex('inquiry_support_types as ist').join('support_types as s', 's.support_type_id', 'ist.support_type_id')
+    .whereRaw('ist.inquiry_id = i.inquiry_id').select(knex.raw("string_agg(s.name, ', ')"));
+  const selected = await knex('inquiries as i')
+    .join('contacts as c', 'c.contact_id', 'i.contact_id')
+    .leftJoin('staff_users as ao', 'ao.user_id', 'i.ai_owner_user_id')
+    .where('i.inquiry_id', id)
+    .select('i.*', 'c.full_name', 'c.email', 'c.phone', 'c.organization', 'c.org_role', 'c.country', 'c.state_region',
+      'c.status', 'c.owner_user_id', 'c.newsletter_opt_in', 'ao.full_name as ai_owner_name',
+      pillarNames.as('pillars'), supportNames.as('support'))
+    .first();
   if (!selected) return next();
   const [notes, people, history] = await Promise.all([
-    db.query('SELECT n.body, n.created_at, u.full_name FROM contact_notes n JOIN staff_users u ON u.user_id = n.user_id WHERE n.contact_id = $1 ORDER BY n.created_at DESC', [selected.contact_id]),
-    db.query('SELECT * FROM contact_people WHERE contact_id = $1 ORDER BY full_name', [selected.contact_id]),
-    db.query('SELECT inquiry_id, inquiry_type, received_at FROM inquiries WHERE contact_id = $1 AND inquiry_id <> $2 ORDER BY received_at DESC', [selected.contact_id, id]),
+    knex('contact_notes as n').join('staff_users as u', 'u.user_id', 'n.user_id')
+      .where('n.contact_id', selected.contact_id).select('n.body', 'n.created_at', 'u.full_name').orderBy('n.created_at', 'desc'),
+    knex('contact_people').where('contact_id', selected.contact_id).orderBy('full_name'),
+    knex('inquiries').where('contact_id', selected.contact_id).whereNot('inquiry_id', id)
+      .select('inquiry_id', 'inquiry_type', 'received_at').orderBy('received_at', 'desc'),
   ]);
   const ctx = await inboxContext(req, res);
   res.render('admin/inbox', { title: selected.full_name, ...ctx, selected: { ...selected, notes, people, history, waitDays: selected.first_response_at ? null : businessDaysSince(selected.received_at) } });
@@ -133,14 +152,16 @@ router.get('/inquiries/:id', async (req, res, next) => {
 // Change status or owner. If staff override the AI's suggested owner, log it to measure accuracy.
 router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
-  const [row] = await db.query('SELECT i.contact_id, i.ai_owner_user_id, c.status, c.owner_user_id FROM inquiries i JOIN contacts c ON c.contact_id = i.contact_id WHERE i.inquiry_id = $1', [id]);
+  const row = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
+    .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_owner_user_id', 'c.status', 'c.owner_user_id').first();
   if (!row) return res.redirect('/admin/inquiries');
   const status = STATUSES.includes(req.body.status) ? req.body.status : row.status;
   const owner = /^\d+$/.test(req.body.owner || '') ? Number(req.body.owner) : null;
-  await db.query('UPDATE contacts SET status = $1, owner_user_id = $2 WHERE contact_id = $3', [status, owner, row.contact_id]);
+  await knex('contacts').where('contact_id', row.contact_id).update({ status, owner_user_id: owner });
   if (owner !== row.ai_owner_user_id && owner !== row.owner_user_id) {
-    await db.query('INSERT INTO ai_overrides (inquiry_id, field_name, ai_value, staff_value, user_id) VALUES ($1,$2,$3,$4,$5)',
-      [id, 'owner', String(row.ai_owner_user_id), String(owner), req.session.user.user_id]);
+    await knex('ai_overrides').insert({
+      inquiry_id: id, field_name: 'owner', ai_value: String(row.ai_owner_user_id), staff_value: String(owner), user_id: req.session.user.user_id,
+    });
   }
   await audit(req, 'update', 'contact', row.contact_id, `Status ${row.status} -> ${status}; owner ${row.owner_user_id} -> ${owner}`);
   req.session.flash = 'Saved.';
@@ -150,7 +171,7 @@ router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => 
 router.post('/inquiries/:id/spam', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const isSpam = req.body.spam === 'yes';
-  await db.query('UPDATE inquiries SET is_spam = $1 WHERE inquiry_id = $2', [isSpam, id]);
+  await knex('inquiries').where('inquiry_id', id).update({ is_spam: isSpam });
   await audit(req, isSpam ? 'mark_spam' : 'not_spam', 'inquiry', id);
   req.session.flash = isSpam ? 'Moved to spam.' : 'Moved back to the inbox.';
   res.redirect(`/admin/inquiries/${id}`);
@@ -160,15 +181,16 @@ router.post('/inquiries/:id/spam', requireRole('editor'), async (req, res) => {
 router.post('/inquiries/:id/reply', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const body = String(req.body.reply || '').trim();
-  const [row] = await db.query('SELECT i.contact_id, i.ai_draft_reply, c.email, c.status FROM inquiries i JOIN contacts c ON c.contact_id = i.contact_id WHERE i.inquiry_id = $1', [id]);
+  const row = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
+    .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_draft_reply', 'c.email', 'c.status').first();
   if (!row || body.length < 5) { req.session.flash = 'Write a reply before sending.'; return res.redirect(`/admin/inquiries/${id}`); }
   await sendEmail({ to: row.email, subject: 'Reply from Solomon Rise & Care', text: body });
-  await db.query('UPDATE inquiries SET first_response_at = COALESCE(first_response_at, NOW()) WHERE inquiry_id = $1', [id]);
-  if (row.status === 'New') await db.query("UPDATE contacts SET status = 'Contacted' WHERE contact_id = $1", [row.contact_id]);
+  await knex('inquiries').where('inquiry_id', id).update({ first_response_at: knex.raw('COALESCE(first_response_at, NOW())') });
+  if (row.status === 'New') await knex('contacts').where('contact_id', row.contact_id).update({ status: 'Contacted' });
   if (row.ai_draft_reply && body !== row.ai_draft_reply.trim()) {
-    await db.query("INSERT INTO ai_overrides (inquiry_id, field_name, ai_value, staff_value, user_id) VALUES ($1,'draft_reply','edited','edited',$2)", [id, req.session.user.user_id]);
+    await knex('ai_overrides').insert({ inquiry_id: id, field_name: 'draft_reply', ai_value: 'edited', staff_value: 'edited', user_id: req.session.user.user_id });
   }
-  await db.query('INSERT INTO contact_notes (contact_id, user_id, body) VALUES ($1,$2,$3)', [row.contact_id, req.session.user.user_id, `Sent reply:\n${body}`]);
+  await knex('contact_notes').insert({ contact_id: row.contact_id, user_id: req.session.user.user_id, body: `Sent reply:\n${body}` });
   await audit(req, 'send_reply', 'inquiry', id);
   req.session.flash = 'Reply sent.';
   res.redirect(`/admin/inquiries/${id}`);
@@ -178,7 +200,7 @@ router.post('/contacts/:id/notes', requireRole('editor'), async (req, res) => {
   const contactId = Number(req.params.id);
   const body = String(req.body.note || '').trim();
   if (body) {
-    await db.query('INSERT INTO contact_notes (contact_id, user_id, body) VALUES ($1,$2,$3)', [contactId, req.session.user.user_id, body.slice(0, 4000)]);
+    await knex('contact_notes').insert({ contact_id: contactId, user_id: req.session.user.user_id, body: body.slice(0, 4000) });
     await audit(req, 'add_note', 'contact', contactId);
   }
   res.redirect(safeBack(req));
@@ -187,8 +209,10 @@ router.post('/contacts/:id/notes', requireRole('editor'), async (req, res) => {
 router.post('/contacts/:id/people', requireRole('editor'), async (req, res) => {
   const contactId = Number(req.params.id);
   if (String(req.body.full_name || '').trim()) {
-    await db.query('INSERT INTO contact_people (contact_id, full_name, email, phone, org_role) VALUES ($1,$2,$3,$4,$5)',
-      [contactId, req.body.full_name.trim(), req.body.email || null, req.body.phone || null, req.body.org_role || null]);
+    await knex('contact_people').insert({
+      contact_id: contactId, full_name: req.body.full_name.trim(),
+      email: req.body.email || null, phone: req.body.phone || null, org_role: req.body.org_role || null,
+    });
     await audit(req, 'add_person', 'contact', contactId);
   }
   res.redirect(safeBack(req));
@@ -196,8 +220,10 @@ router.post('/contacts/:id/people', requireRole('editor'), async (req, res) => {
 
 // CSV export: admins only, and every export is written to the audit log.
 router.get('/export.csv', requireRole('admin'), async (req, res) => {
-  const rows = await db.query(`SELECT c.contact_id, c.full_name, c.email, c.phone, c.organization, c.country, c.contact_type, c.status,
-      u.full_name AS owner, c.newsletter_opt_in, c.created_at FROM contacts c LEFT JOIN staff_users u ON u.user_id = c.owner_user_id ORDER BY c.contact_id`);
+  const rows = await knex('contacts as c').leftJoin('staff_users as u', 'u.user_id', 'c.owner_user_id')
+    .select('c.contact_id', 'c.full_name', 'c.email', 'c.phone', 'c.organization', 'c.country', 'c.contact_type', 'c.status',
+      'u.full_name as owner', 'c.newsletter_opt_in', 'c.created_at')
+    .orderBy('c.contact_id');
   const cols = Object.keys(rows[0] || { contact_id: '' });
   // Prefix cells starting with = + - @ so spreadsheets don't run them as formulas (CSV injection).
   const cell = v => { let s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
@@ -209,24 +235,32 @@ router.get('/export.csv', requireRole('admin'), async (req, res) => {
 // ---------- field entry review ----------
 router.get('/field-entries', async (req, res) => {
   const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
-  const entries = await db.query(`
-    SELECT e.*, p.name AS project, u.full_name AS recorded_by_name, m.people_served, m.employees, m.hours_worked, m.monthly_revenue,
-      (SELECT COUNT(*)::int FROM photos ph WHERE ph.entry_id = e.entry_id) AS photo_count,
-      (SELECT COUNT(*)::int FROM photos ph WHERE ph.entry_id = e.entry_id AND ph.consent_id IS NULL) AS photos_without_consent
-    FROM field_entries e JOIN projects p ON p.project_id = e.project_id JOIN staff_users u ON u.user_id = e.recorded_by
-    LEFT JOIN entry_metrics m ON m.entry_id = e.entry_id
-    WHERE e.review_status = $1 ORDER BY e.entry_date DESC, e.entry_id DESC LIMIT 100`, [status]);
+  const photoCount = knex('photos as ph').whereRaw('ph.entry_id = e.entry_id').select(knex.raw('COUNT(*)::int'));
+  const noConsent = knex('photos as ph').whereRaw('ph.entry_id = e.entry_id').whereNull('ph.consent_id').select(knex.raw('COUNT(*)::int'));
+  const entries = await knex('field_entries as e')
+    .join('projects as p', 'p.project_id', 'e.project_id')
+    .join('staff_users as u', 'u.user_id', 'e.recorded_by')
+    .leftJoin('entry_metrics as m', 'm.entry_id', 'e.entry_id')
+    .where('e.review_status', status)
+    .select('e.*', 'p.name as project', 'u.full_name as recorded_by_name',
+      'm.people_served', 'm.employees', 'm.hours_worked', 'm.monthly_revenue',
+      photoCount.as('photo_count'), noConsent.as('photos_without_consent'))
+    .orderBy([{ column: 'e.entry_date', order: 'desc' }, { column: 'e.entry_id', order: 'desc' }])
+    .limit(100);
   res.render('admin/field-entries', { title: 'Field entries', entries, status });
 });
 
 router.post('/field-entries/:id/review', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const decision = req.body.decision === 'approve' ? 'approved' : 'rejected';
-  await db.query('UPDATE field_entries SET review_status = $1, reviewed_by = $2, reviewed_at = NOW() WHERE entry_id = $3', [decision, req.session.user.user_id, id]);
+  const reviewer = req.session.user.user_id;
+  await knex('field_entries').where('entry_id', id).update({ review_status: decision, reviewed_by: reviewer, reviewed_at: knex.fn.now() });
   // When staff pick one version of a conflict, the other version is rejected so nothing is counted twice.
   if (decision === 'approved') {
-    await db.query(`UPDATE field_entries SET review_status = 'rejected', reviewed_by = $1, reviewed_at = NOW()
-      WHERE review_status = 'pending' AND (conflict_of = $2 OR entry_id = (SELECT conflict_of FROM field_entries WHERE entry_id = $2))`, [req.session.user.user_id, id]);
+    await knex('field_entries')
+      .where('review_status', 'pending')
+      .where(w => w.where('conflict_of', id).orWhere('entry_id', knex('field_entries').where('entry_id', id).select('conflict_of')))
+      .update({ review_status: 'rejected', reviewed_by: reviewer, reviewed_at: knex.fn.now() });
   }
   await audit(req, decision === 'approved' ? 'approve' : 'reject', 'field_entry', id);
   req.session.flash = decision === 'approved' ? 'Entry approved. It now counts in public results.' : 'Entry rejected.';
@@ -235,7 +269,7 @@ router.post('/field-entries/:id/review', requireRole('editor'), async (req, res)
 
 // Staff can view any field photo (public visitors only see consented, approved ones).
 router.get('/photos/:id', async (req, res, next) => {
-  const [p] = await db.query('SELECT mime_type, image_data FROM photos WHERE photo_id = $1', [Number(req.params.id)]);
+  const p = await knex('photos').where('photo_id', Number(req.params.id) || 0).select('mime_type', 'image_data').first();
   if (!p) return next();
   res.type(p.mime_type).set('Cache-Control', 'private, max-age=600').send(p.image_data);
 });
@@ -243,12 +277,17 @@ router.get('/photos/:id', async (req, res, next) => {
 // ---------- stories and consent ----------
 router.get('/stories', async (req, res) => {
   const [stories, consents] = await Promise.all([
-    db.query(`SELECT s.story_id, s.title, s.status, s.published_at, p.name AS project, c.person_name, c.withdrawn_at
-      FROM stories s JOIN projects p ON p.project_id = s.project_id JOIN consents c ON c.consent_id = s.consent_id ORDER BY s.story_id DESC`),
-    db.query(`SELECT c.*, u.full_name AS recorded_by_name,
-      (SELECT COUNT(*)::int FROM photos ph WHERE ph.consent_id = c.consent_id) AS photos,
-      (SELECT COUNT(*)::int FROM stories s WHERE s.consent_id = c.consent_id) AS stories
-      FROM consents c JOIN staff_users u ON u.user_id = c.recorded_by ORDER BY c.given_on DESC`),
+    knex('stories as s')
+      .join('projects as p', 'p.project_id', 's.project_id')
+      .join('consents as c', 'c.consent_id', 's.consent_id')
+      .select('s.story_id', 's.title', 's.status', 's.published_at', 'p.name as project', 'c.person_name', 'c.withdrawn_at')
+      .orderBy('s.story_id', 'desc'),
+    knex('consents as c')
+      .join('staff_users as u', 'u.user_id', 'c.recorded_by')
+      .select('c.*', 'u.full_name as recorded_by_name',
+        knex('photos as ph').whereRaw('ph.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'),
+        knex('stories as s').whereRaw('s.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('stories'))
+      .orderBy('c.given_on', 'desc'),
   ]);
   res.render('admin/stories', { title: 'Stories and consent', stories, consents });
 });
@@ -256,7 +295,8 @@ router.get('/stories', async (req, res) => {
 router.post('/stories/:id/publish', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const publish = req.body.action === 'publish';
-  await db.query(`UPDATE stories SET status = $1, published_at = CASE WHEN $1 = 'published' THEN NOW() ELSE published_at END WHERE story_id = $2`, [publish ? 'published' : 'draft', id]);
+  await knex('stories').where('story_id', id)
+    .update(publish ? { status: 'published', published_at: knex.fn.now() } : { status: 'draft' });
   await audit(req, publish ? 'publish' : 'unpublish', 'story', id);
   res.redirect('/admin/stories');
 });
@@ -264,8 +304,10 @@ router.post('/stories/:id/publish', requireRole('editor'), async (req, res) => {
 // Withdrawing consent removes every photo and story linked to that person from the public site at once.
 router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
-  await db.query('UPDATE consents SET withdrawn_at = NOW() WHERE consent_id = $1 AND withdrawn_at IS NULL', [id]);
-  await db.query("UPDATE stories SET status = 'draft' WHERE consent_id = $1", [id]);
+  await knex.transaction(async trx => {
+    await trx('consents').where('consent_id', id).whereNull('withdrawn_at').update({ withdrawn_at: knex.fn.now() });
+    await trx('stories').where('consent_id', id).update({ status: 'draft' });
+  });
   await audit(req, 'withdraw_consent', 'consent', id, 'Linked photos and stories removed from public site');
   req.session.flash = 'Consent withdrawn. Linked photos and stories are no longer public.';
   res.redirect('/admin/stories');
@@ -276,9 +318,12 @@ const PAGES = { 'home-intro': 'Home introduction', about: 'About page' };
 
 router.get('/pages', async (req, res) => {
   const slug = PAGES[req.query.page] ? req.query.page : 'home-intro';
-  const versions = await db.query(`SELECT v.*, a.full_name AS author, p.full_name AS publisher FROM page_versions v
-    JOIN staff_users a ON a.user_id = v.created_by LEFT JOIN staff_users p ON p.user_id = v.published_by
-    WHERE v.page_slug = $1 ORDER BY v.version_id DESC`, [slug]);
+  const versions = await knex('page_versions as v')
+    .join('staff_users as a', 'a.user_id', 'v.created_by')
+    .leftJoin('staff_users as p', 'p.user_id', 'v.published_by')
+    .where('v.page_slug', slug)
+    .select('v.*', 'a.full_name as author', 'p.full_name as publisher')
+    .orderBy('v.version_id', 'desc');
   const current = versions.find(v => v.status === 'draft') || versions.find(v => v.status === 'published') || { title: PAGES[slug], body: '' };
   res.render('admin/pages', { title: 'Site pages', PAGES, slug, versions, current });
 });
@@ -286,8 +331,10 @@ router.get('/pages', async (req, res) => {
 router.post('/pages/:slug/draft', requireRole('editor'), async (req, res) => {
   const slug = req.params.slug;
   if (!PAGES[slug]) return res.redirect('/admin/pages');
-  await db.query("INSERT INTO page_versions (page_slug, title, body, status, created_by) VALUES ($1,$2,$3,'draft',$4)",
-    [slug, String(req.body.title || PAGES[slug]).slice(0, 160), String(req.body.body || '').slice(0, 20000), req.session.user.user_id]);
+  await knex('page_versions').insert({
+    page_slug: slug, title: String(req.body.title || PAGES[slug]).slice(0, 160),
+    body: String(req.body.body || '').slice(0, 20000), status: 'draft', created_by: req.session.user.user_id,
+  });
   await audit(req, 'save_draft', 'page', slug);
   req.session.flash = 'Draft saved. It is not public until an editor or admin publishes it.';
   res.redirect(`/admin/pages?page=${slug}`);
@@ -295,11 +342,13 @@ router.post('/pages/:slug/draft', requireRole('editor'), async (req, res) => {
 
 router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
-  const [v] = await db.query('SELECT page_slug FROM page_versions WHERE version_id = $1', [id]);
+  const v = await knex('page_versions').where('version_id', id).select('page_slug').first();
   if (!v) return res.redirect('/admin/pages');
-  await db.transaction(async q => {
-    await q("UPDATE page_versions SET status = 'archived' WHERE page_slug = $1 AND status = 'published'", [v.page_slug]);
-    await q("UPDATE page_versions SET status = 'published', published_by = $1, published_at = NOW() WHERE version_id = $2", [req.session.user.user_id, id]);
+  // Archive the old published version and publish the new one together, so there is never zero or two live versions.
+  await knex.transaction(async trx => {
+    await trx('page_versions').where({ page_slug: v.page_slug, status: 'published' }).update({ status: 'archived' });
+    await trx('page_versions').where('version_id', id)
+      .update({ status: 'published', published_by: req.session.user.user_id, published_at: knex.fn.now() });
   });
   await audit(req, 'publish', 'page', v.page_slug, `Published version ${id}`);
   req.session.flash = 'Published. The public page now shows this version.';
@@ -308,21 +357,22 @@ router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, re
 
 // ---------- users and audit log (admins) ----------
 router.get('/users', requireRole('admin'), async (req, res) => {
-  const users = await db.query('SELECT user_id, full_name, email, role, is_active FROM staff_users ORDER BY full_name');
+  const users = await knex('staff_users').select('user_id', 'full_name', 'email', 'role', 'is_active').orderBy('full_name');
   res.render('admin/users', { title: 'Users and roles', users });
 });
 
 router.post('/users/:id/role', requireRole('admin'), async (req, res) => {
   const id = Number(req.params.id);
   if (['admin', 'editor', 'viewer'].includes(req.body.role) && id !== req.session.user.user_id) {
-    await db.query('UPDATE staff_users SET role = $1 WHERE user_id = $2', [req.body.role, id]);
+    await knex('staff_users').where('user_id', id).update({ role: req.body.role });
     await audit(req, 'change_role', 'staff_user', id, `Role set to ${req.body.role}`);
   }
   res.redirect('/admin/users');
 });
 
 router.get('/audit', requireRole('admin'), async (req, res) => {
-  const rows = await db.query('SELECT a.*, u.full_name FROM audit_log a LEFT JOIN staff_users u ON u.user_id = a.user_id ORDER BY a.created_at DESC LIMIT 300');
+  const rows = await knex('audit_log as a').leftJoin('staff_users as u', 'u.user_id', 'a.user_id')
+    .select('a.*', 'u.full_name').orderBy('a.created_at', 'desc').limit(300);
   res.render('admin/audit', { title: 'Audit log', rows });
 });
 

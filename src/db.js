@@ -1,63 +1,45 @@
-// Database connection.
-// On AWS: connects to RDS PostgreSQL using the RDS_* environment variables that Elastic
-// Beanstalk sets (values come from Secrets Manager, never from code).
-// On a laptop with no database: starts PGlite, a real PostgreSQL engine that runs in memory,
-// and loads schema.sql + seed.sql. That way anyone can run `npm start` and see a working site.
+// Database connection, built on Knex (https://knexjs.org).
+// On AWS: Knex uses the `pg` driver to connect to RDS PostgreSQL with the RDS_* environment
+// variables that Elastic Beanstalk sets (values come from Secrets Manager, never from code).
+// On a laptop with no database settings: Knex uses PGlite, a real PostgreSQL engine that runs in
+// memory, and loads schema.sql + seed.sql. That way anyone can run `npm start` and see a working site.
+// Every route uses the same `knex` object either way, so code written locally works on RDS.
 const fs = require('fs');
 const path = require('path');
+const createKnex = require('knex');
 const rdsConfig = require('./rds-config');
 
 const isProduction = process.env.NODE_ENV === 'production';
 const usingRds = isProduction || Boolean(process.env.RDS_HOSTNAME || process.env.DATABASE_URL);
 let lite = null;
+
+function makeKnex() {
+  if (usingRds) {
+    return createKnex({ client: 'pg', connection: rdsConfig({ required: isProduction }), pool: { min: 0, max: 10 } });
+  }
+  // Local: one in-memory PGlite database shared through Knex.
+  const { PGlite } = require('@electric-sql/pglite');
+  const ClientPgLite = require('knex-pglite').default || require('knex-pglite');
+  lite = new PGlite();
+  return createKnex({ client: ClientPgLite, dialect: 'postgres', connection: () => ({ pglite: lite }) });
+}
+
+const knex = makeKnex();
+
 let ready = null;
-
-// The pool is created right away (it connects lazily) so the session store can share it.
-const pool = usingRds ? new (require('pg').Pool)(rdsConfig({ required: isProduction })) : null;
-
 async function init() {
   if (usingRds) {
-    await pool.query('SELECT 1');
-    console.log('Database: connected to RDS PostgreSQL');
+    await knex.raw('SELECT 1');
+    console.log('Database: Knex connected to RDS PostgreSQL');
     return;
   }
-  const { PGlite } = require('@electric-sql/pglite');
-  lite = new PGlite();
+  // schema.sql and seed.sql contain many statements, so PGlite runs them directly once at startup.
   const dir = path.join(__dirname, '..', 'db');
   await lite.exec(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
   await lite.exec(fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8'));
-  console.log('Database: no RDS settings found, using in-memory PostgreSQL with sample data');
+  console.log('Database: no RDS settings found, Knex is using in-memory PostgreSQL with sample data');
 }
 
-// query(sql, params) returns rows. Always pass user input as $1, $2 params (prevents SQL injection).
-async function query(sql, params = []) {
-  if (!ready) ready = init();
-  await ready;
-  if (pool) return (await pool.query(sql, params)).rows;
-  return (await lite.query(sql, params)).rows;
-}
-
-// Runs several statements as one all-or-nothing transaction.
-async function transaction(fn) {
-  if (!ready) ready = init();
-  await ready;
-  if (pool) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await fn((sql, params = []) => client.query(sql, params).then(r => r.rows));
-      await client.query('COMMIT');
-      return result;
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
-  }
-  return lite.transaction(tx => fn((sql, params = []) => tx.query(sql, params).then(r => r.rows)));
-}
-
-function getPool() { return pool; }
-
-module.exports = { query, transaction, usingRds, getPool, ready: () => (ready ||= init()) };
+// Knex escapes every value passed to .where(), .insert(), .update() and raw `?` bindings,
+// so user input never becomes part of the SQL text (prevents SQL injection).
+module.exports = { knex, usingRds, ready: () => (ready ||= init()) };

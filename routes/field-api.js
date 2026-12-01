@@ -6,7 +6,7 @@
 //  - If an entry was changed on the server since the phone last saw it, the phone's version is
 //    stored as a separate "conflict" entry linked to the original. Staff see both and choose.
 const express = require('express');
-const db = require('../src/db');
+const { knex } = require('../src/db');
 const { audit } = require('../src/helpers');
 
 const router = express.Router();
@@ -21,7 +21,7 @@ router.use((req, res, next) => {
 });
 
 router.get('/projects', async (req, res) => {
-  res.json(await db.query('SELECT project_id, name FROM projects WHERE is_active ORDER BY name'));
+  res.json(await knex('projects').where('is_active', true).select('project_id', 'name').orderBy('name'));
 });
 
 // Receives one entry (with its photos) at a time, so a big upload can resume entry by entry.
@@ -32,37 +32,45 @@ router.post('/entries', async (req, res) => {
   }
   const userId = req.session.user.user_id;
 
-  const result = await db.transaction(async q => {
-    const [existing] = await q('SELECT entry_id, version FROM field_entries WHERE client_uuid = $1', [e.client_uuid]);
+  const result = await knex.transaction(async trx => {
+    const existing = await trx('field_entries').where('client_uuid', e.client_uuid).select('entry_id', 'version').first();
     let entryId;
     let status = 'created';
     if (existing && (e.base_version == null || Number(e.base_version) === existing.version)) {
       // Already have it (a retry). Nothing to add; report success so the phone can clear it.
       return { entry_id: existing.entry_id, status: 'already_saved', version: existing.version };
     }
-    const values = [e.project_id, e.entry_type, e.entry_date, num(e.latitude), num(e.longitude), String(e.note || '').slice(0, 2000), userId];
+    const entry = {
+      project_id: e.project_id, entry_type: e.entry_type, entry_date: e.entry_date,
+      latitude: num(e.latitude), longitude: num(e.longitude), note: String(e.note || '').slice(0, 2000), recorded_by: userId,
+    };
     if (existing) {
       // Edited on the phone, but someone changed the server copy too: keep both.
-      const [row] = await q(`INSERT INTO field_entries (client_uuid, project_id, entry_type, entry_date, latitude, longitude, note, recorded_by, conflict_of)
-        VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,$8) RETURNING entry_id`, [...values, existing.entry_id]);
+      const [row] = await trx('field_entries')
+        .insert({ ...entry, client_uuid: knex.raw('gen_random_uuid()'), conflict_of: existing.entry_id })
+        .returning('entry_id');
       entryId = row.entry_id;
       status = 'conflict';
     } else {
-      const [row] = await q(`INSERT INTO field_entries (client_uuid, project_id, entry_type, entry_date, latitude, longitude, note, recorded_by)
-        VALUES ($8,$1,$2,$3,$4,$5,$6,$7) RETURNING entry_id`, [...values, e.client_uuid]);
+      const [row] = await trx('field_entries').insert({ ...entry, client_uuid: e.client_uuid }).returning('entry_id');
       entryId = row.entry_id;
     }
     const m = e.metrics || {};
     if ([m.people_served, m.employees, m.hours_worked, m.monthly_revenue].some(x => num(x) != null)) {
-      await q('INSERT INTO entry_metrics VALUES ($1,$2,$3,$4,$5)', [entryId, num(m.people_served), num(m.employees), num(m.hours_worked), num(m.monthly_revenue)]);
+      await trx('entry_metrics').insert({
+        entry_id: entryId, people_served: num(m.people_served), employees: num(m.employees),
+        hours_worked: num(m.hours_worked), monthly_revenue: num(m.monthly_revenue),
+      });
     }
     // One consent record per named person; children need a guardian's name too.
     let consentId = null;
     if (e.consent && String(e.consent.person_name || '').trim()) {
       const minor = Boolean(e.consent.is_minor);
       if (minor && !String(e.consent.guardian_name || '').trim()) throw Object.assign(new Error('guardian_required'), { status: 422 });
-      const [c] = await q('INSERT INTO consents (person_name, is_minor, guardian_name, given_on, recorded_by) VALUES ($1,$2,$3,$4,$5) RETURNING consent_id',
-        [e.consent.person_name.trim().slice(0, 120), minor, minor ? e.consent.guardian_name.trim().slice(0, 120) : null, e.entry_date, userId]);
+      const [c] = await trx('consents').insert({
+        person_name: e.consent.person_name.trim().slice(0, 120), is_minor: minor,
+        guardian_name: minor ? e.consent.guardian_name.trim().slice(0, 120) : null, given_on: e.entry_date, recorded_by: userId,
+      }).returning('consent_id');
       consentId = c.consent_id;
     }
     return { entry_id: entryId, status, consentId };
@@ -84,12 +92,14 @@ router.post('/photos', async (req, res) => {
   if (!match) return res.status(422).json({ error: 'bad_image' });
   const bytes = Buffer.from(match[3], 'base64');
   if (bytes.length > 1.5 * 1024 * 1024) return res.status(413).json({ error: 'image_too_large' });
-  const [entry] = await db.query('SELECT entry_id FROM field_entries WHERE client_uuid = $1', [p.entry_uuid]);
+  const entry = await knex('field_entries').where('client_uuid', p.entry_uuid).select('entry_id').first();
   if (!entry) return res.status(409).json({ error: 'entry_not_synced_yet' });
   const consentId = /^\d+$/.test(String(p.consent_id || '')) ? Number(p.consent_id) : null;
-  await db.query(`INSERT INTO photos (client_uuid, entry_id, consent_id, mime_type, image_data, caption)
-    VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (client_uuid) DO NOTHING`,
-    [p.client_uuid, entry.entry_id, consentId, match[1], bytes, String(p.caption || '').slice(0, 300) || null]);
+  // ON CONFLICT ... DO NOTHING: a re-sent photo (same UUID) is ignored, never duplicated.
+  await knex('photos').insert({
+    client_uuid: p.client_uuid, entry_id: entry.entry_id, consent_id: consentId, mime_type: match[1],
+    image_data: bytes, caption: String(p.caption || '').slice(0, 300) || null,
+  }).onConflict('client_uuid').ignore();
   res.json({ status: 'saved' });
 });
 

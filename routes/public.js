@@ -1,41 +1,60 @@
 // Public site for donors, funders and partners. Every number shown comes from approved field data.
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const db = require('../src/db');
+const { knex } = require('../src/db');
 const { aiTriage } = require('../src/ai');
 const { sendEmail } = require('../src/services');
 
 const router = express.Router();
 
 // ---- shared data loaders ----
+// Headline numbers come from the public_results and business_latest views (db/schema.sql),
+// which only count approved field entries.
 async function results() {
-  const [r] = await db.query('SELECT * FROM public_results');
-  const [b] = await db.query('SELECT COALESCE(SUM(employees),0) AS employed FROM business_latest');
-  return { ...r, employed: Number(b.employed) };
+  const r = await knex('public_results').first();
+  const b = await knex('business_latest').sum({ employed: 'employees' }).first();
+  return { ...r, employed: Number(b.employed || 0) };
 }
-const pillars = () => db.query('SELECT * FROM pillars ORDER BY pillar_id');
+const pillars = () => knex('pillars').orderBy('pillar_id');
 async function pageText(slug) {
-  const [p] = await db.query("SELECT title, body FROM page_versions WHERE page_slug = $1 AND status = 'published'", [slug]);
+  const p = await knex('page_versions').where({ page_slug: slug, status: 'published' }).select('title', 'body').first();
   return p || { title: '', body: '' };
 }
+
 // Only stories whose consent is still in force are public.
-const publicStories = (where = 'TRUE', params = []) => db.query(`
-  SELECT s.story_id, s.title, s.body, s.published_at, p.name AS project, pv.name AS province, pl.slug AS pillar
-  FROM stories s JOIN consents c ON c.consent_id = s.consent_id
-  JOIN projects p ON p.project_id = s.project_id JOIN provinces pv ON pv.province_id = p.province_id
-  JOIN pillars pl ON pl.pillar_id = p.pillar_id
-  WHERE s.status = 'published' AND c.withdrawn_at IS NULL AND ${where}
-  ORDER BY s.published_at DESC`, params);
+// `filter` is an optional function that adds .where() clauses, e.g. q => q.where('pl.slug', slug).
+const publicStories = (filter = q => q) => filter(knex('stories as s')
+  .join('consents as c', 'c.consent_id', 's.consent_id')
+  .join('projects as p', 'p.project_id', 's.project_id')
+  .join('provinces as pv', 'pv.province_id', 'p.province_id')
+  .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+  .where('s.status', 'published')
+  .whereNull('c.withdrawn_at')
+  .select('s.story_id', 's.title', 's.body', 's.published_at', 'p.name as project', 'pv.name as province', 'pl.slug as pillar')
+  .orderBy('s.published_at', 'desc'));
 
 // Projects with their latest approved numbers (used by the map and pillar pages).
-const projectsWithResults = (where = 'TRUE', params = []) => db.query(`
-  SELECT p.project_id, p.name, p.summary, p.latitude, p.longitude, p.started_on, pv.name AS province, pl.slug AS pillar, pl.name AS pillar_name,
-    (SELECT m.people_served FROM field_entries e JOIN entry_metrics m ON m.entry_id = e.entry_id
-       WHERE e.project_id = p.project_id AND e.review_status = 'approved' AND m.people_served IS NOT NULL
-       ORDER BY e.entry_date DESC LIMIT 1) AS people_served,
-    (SELECT MAX(e.reviewed_at) FROM field_entries e WHERE e.project_id = p.project_id AND e.review_status = 'approved') AS last_report
-  FROM projects p JOIN provinces pv ON pv.province_id = p.province_id JOIN pillars pl ON pl.pillar_id = p.pillar_id
-  WHERE p.is_active AND ${where} ORDER BY p.name`, params);
+// The two sub-queries are written with knex too, so they stay parameter-safe.
+const projectsWithResults = (filter = q => q) => {
+  const latestPeople = knex('field_entries as e')
+    .join('entry_metrics as m', 'm.entry_id', 'e.entry_id')
+    .whereRaw('e.project_id = p.project_id')
+    .where('e.review_status', 'approved')
+    .whereNotNull('m.people_served')
+    .select('m.people_served').orderBy('e.entry_date', 'desc').limit(1);
+  const lastReport = knex('field_entries as e')
+    .whereRaw('e.project_id = p.project_id')
+    .where('e.review_status', 'approved')
+    .max('e.reviewed_at');
+  return filter(knex('projects as p')
+    .join('provinces as pv', 'pv.province_id', 'p.province_id')
+    .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+    .where('p.is_active', true)
+    .select('p.project_id', 'p.name', 'p.summary', 'p.latitude', 'p.longitude', 'p.started_on',
+      'pv.name as province', 'pl.slug as pillar', 'pl.name as pillar_name',
+      latestPeople.as('people_served'), lastReport.as('last_report'))
+    .orderBy('p.name'));
+};
 
 // ---- pages ----
 router.get('/', async (req, res) => {
@@ -46,7 +65,7 @@ router.get('/', async (req, res) => {
 router.get('/about', async (req, res) => {
   const [about, partners] = await Promise.all([
     pageText('about'),
-    db.query("SELECT organization, full_name FROM contacts WHERE list_as_partner AND status = 'Partner/Donor' ORDER BY organization"),
+    knex('contacts').where({ list_as_partner: true, status: 'Partner/Donor' }).select('organization', 'full_name').orderBy('organization'),
   ]);
   res.render('public/about', { title: 'About us', about, partners });
 });
@@ -56,11 +75,11 @@ router.get('/our-work', async (req, res) => {
 });
 
 router.get('/our-work/:slug', async (req, res, next) => {
-  const [pillar] = await db.query('SELECT * FROM pillars WHERE slug = $1', [req.params.slug]);
+  const pillar = await knex('pillars').where('slug', req.params.slug).first();
   if (!pillar) return next();
   const [projects, stories] = await Promise.all([
-    projectsWithResults('pl.slug = $1', [pillar.slug]),
-    publicStories('pl.slug = $1', [pillar.slug]),
+    projectsWithResults(q => q.where('pl.slug', pillar.slug)),
+    publicStories(q => q.where('pl.slug', pillar.slug)),
   ]);
   res.render('public/pillar', { title: pillar.name, pillar, projects, stories, r: await results() });
 });
@@ -68,24 +87,25 @@ router.get('/our-work/:slug', async (req, res, next) => {
 router.get('/stories/:id', async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
-  const [story] = await publicStories('s.story_id = $1', [id]);
+  const [story] = await publicStories(q => q.where('s.story_id', id));
   if (!story) return next();
   res.render('public/story', { title: story.title, story });
 });
 
 router.get('/impact-map', async (req, res) => {
   const filter = ['education', 'basic-needs', 'jobs'].includes(req.query.pillar) ? req.query.pillar : null;
-  const projects = await projectsWithResults(filter ? 'pl.slug = $1' : 'TRUE', filter ? [filter] : []);
+  const projects = await projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
   res.render('public/map', { title: 'Impact map', projects, filter, r: await results() });
 });
 
 router.get('/businesses', async (req, res) => {
-  const businesses = await db.query(`
-    SELECT p.project_id, p.name, p.started_on, pv.name AS province, b.what_it_does, b.monthly_cost_to_run,
-           bl.employees, bl.hours_worked, bl.monthly_revenue, bl.entry_date
-    FROM businesses b JOIN projects p ON p.project_id = b.project_id
-    JOIN provinces pv ON pv.province_id = p.province_id
-    LEFT JOIN business_latest bl ON bl.project_id = b.project_id ORDER BY p.started_on`);
+  const businesses = await knex('businesses as b')
+    .join('projects as p', 'p.project_id', 'b.project_id')
+    .join('provinces as pv', 'pv.province_id', 'p.province_id')
+    .leftJoin('business_latest as bl', 'bl.project_id', 'b.project_id')
+    .select('p.project_id', 'p.name', 'p.started_on', 'pv.name as province', 'b.what_it_does', 'b.monthly_cost_to_run',
+      'bl.employees', 'bl.hours_worked', 'bl.monthly_revenue', 'bl.entry_date')
+    .orderBy('p.started_on');
   res.render('public/businesses', { title: 'Our businesses', businesses });
 });
 
@@ -105,7 +125,11 @@ router.get('/get-involved/:path', (req, res, next) => {
 });
 
 router.get('/university-projects', async (req, res) => {
-  const problems = await db.query(`SELECT u.*, p.name AS pillar FROM university_problems u JOIN pillars p ON p.pillar_id = u.pillar_id WHERE u.status = 'open' ORDER BY u.problem_id`);
+  const problems = await knex('university_problems as u')
+    .join('pillars as p', 'p.pillar_id', 'u.pillar_id')
+    .where('u.status', 'open')
+    .select('u.*', 'p.name as pillar')
+    .orderBy('u.problem_id');
   res.render('public/university', { title: 'University project board', problems });
 });
 
@@ -151,23 +175,38 @@ router.post('/contact', formLimiter, async (req, res) => {
   const triage = await aiTriage({ inquiry_type: v.inquiry_type, message: v.message, giving_range: v.giving_range });
   const clean = s => (String(s || '').trim() || null);
 
-  const inquiryId = await db.transaction(async q => {
-    // Repeat submitters are matched by email to one contact record.
-    const [contact] = await q(`
-      INSERT INTO contacts (full_name, email, phone, organization, org_role, country, state_region, contact_type, newsletter_opt_in, owner_user_id)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-      ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, phone = COALESCE(EXCLUDED.phone, contacts.phone),
-        organization = COALESCE(EXCLUDED.organization, contacts.organization), newsletter_opt_in = contacts.newsletter_opt_in OR EXCLUDED.newsletter_opt_in
-      RETURNING contact_id`,
-      [clean(v.full_name), email, clean(v.phone), clean(v.organization), clean(v.org_role), clean(v.country), clean(v.state_region), v.inquiry_type, v.newsletter === 'yes', triage.isSpam ? null : triage.ownerId]);
-    const [inq] = await q(`
-      INSERT INTO inquiries (contact_id, inquiry_type, message, giving_range, university_program, source_page, consent_to_contact, is_spam, ai_value, ai_owner_user_id, ai_draft_reply)
-      VALUES ($1,$2,$3,$4,$5,$6,TRUE,$7,$8,$9,$10) RETURNING inquiry_id`,
-      [contact.contact_id, v.inquiry_type, String(v.message).trim().slice(0, 5000), clean(v.giving_range), clean(v.university_program),
-       String(v.source_page || '/contact').slice(0, 200), triage.isSpam, triage.value, triage.ownerId, triage.draft]);
-    for (const pid of v.pillars) await q('INSERT INTO inquiry_pillars VALUES ($1,$2) ON CONFLICT DO NOTHING', [inq.inquiry_id, pid]);
-    for (const s of v.support) {
-      await q(`INSERT INTO inquiry_support_types SELECT $1, support_type_id FROM support_types WHERE name = $2 ON CONFLICT DO NOTHING`, [inq.inquiry_id, s]);
+  // All-or-nothing: the contact, inquiry, pillars and support types save together or not at all.
+  const inquiryId = await knex.transaction(async trx => {
+    // Repeat submitters are matched by email to one contact record (upsert on the unique email).
+    const [contact] = await trx('contacts')
+      .insert({
+        full_name: clean(v.full_name), email, phone: clean(v.phone), organization: clean(v.organization), org_role: clean(v.org_role),
+        country: clean(v.country), state_region: clean(v.state_region), contact_type: v.inquiry_type,
+        newsletter_opt_in: v.newsletter === 'yes', owner_user_id: triage.isSpam ? null : triage.ownerId,
+      })
+      .onConflict('email')
+      .merge({
+        full_name: knex.raw('EXCLUDED.full_name'),
+        phone: knex.raw('COALESCE(EXCLUDED.phone, contacts.phone)'),
+        organization: knex.raw('COALESCE(EXCLUDED.organization, contacts.organization)'),
+        newsletter_opt_in: knex.raw('contacts.newsletter_opt_in OR EXCLUDED.newsletter_opt_in'),
+      })
+      .returning('contact_id');
+    const [inq] = await trx('inquiries')
+      .insert({
+        contact_id: contact.contact_id, inquiry_type: v.inquiry_type, message: String(v.message).trim().slice(0, 5000),
+        giving_range: clean(v.giving_range), university_program: clean(v.university_program),
+        source_page: String(v.source_page || '/contact').slice(0, 200), consent_to_contact: true,
+        is_spam: triage.isSpam, ai_value: triage.value, ai_owner_user_id: triage.ownerId, ai_draft_reply: triage.draft,
+      })
+      .returning('inquiry_id');
+    const pillarRows = v.pillars.filter(Number.isInteger).map(pillar_id => ({ inquiry_id: inq.inquiry_id, pillar_id }));
+    if (pillarRows.length) await trx('inquiry_pillars').insert(pillarRows).onConflict().ignore();
+    const supportIds = await trx('support_types').whereIn('name', v.support).pluck('support_type_id');
+    if (supportIds.length) {
+      await trx('inquiry_support_types')
+        .insert(supportIds.map(support_type_id => ({ inquiry_id: inq.inquiry_id, support_type_id })))
+        .onConflict().ignore();
     }
     return inq.inquiry_id;
   });
@@ -175,7 +214,7 @@ router.post('/contact', formLimiter, async (req, res) => {
   if (!triage.isSpam) {
     // Auto-reply to the person, and a heads-up to the suggested owner. Neither blocks the page.
     sendEmail({ to: email, subject: 'We received your message', text: `Hi ${v.full_name},\n\nThank you for contacting Solomon Rise & Care. A member of our team will reply within 5 business days.\n\nSolomon Rise & Care Association` });
-    const [owner] = await db.query('SELECT email FROM staff_users WHERE user_id = $1', [triage.ownerId]);
+    const owner = triage.ownerId ? await knex('staff_users').where('user_id', triage.ownerId).select('email').first() : null;
     if (owner) sendEmail({ to: owner.email, subject: `New ${v.inquiry_type} inquiry`, text: `A new inquiry was assigned to you. Open the admin inbox: /admin/inquiries/${inquiryId}` });
   }
   res.redirect('/thanks');
@@ -187,9 +226,14 @@ router.get('/thanks', (req, res) => res.render('public/thanks', { title: 'Messag
 router.get('/photos/:id', async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
-  const [p] = await db.query(`SELECT ph.mime_type, ph.image_data FROM photos ph
-    JOIN field_entries e ON e.entry_id = ph.entry_id LEFT JOIN consents c ON c.consent_id = ph.consent_id
-    WHERE ph.photo_id = $1 AND e.review_status = 'approved' AND ph.consent_id IS NOT NULL AND c.withdrawn_at IS NULL`, [id]);
+  const p = await knex('photos as ph')
+    .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
+    .leftJoin('consents as c', 'c.consent_id', 'ph.consent_id')
+    .where({ 'ph.photo_id': id, 'e.review_status': 'approved' })
+    .whereNotNull('ph.consent_id')
+    .whereNull('c.withdrawn_at')
+    .select('ph.mime_type', 'ph.image_data')
+    .first();
   if (!p) return next();
   res.type(p.mime_type).set('Cache-Control', 'public, max-age=3600').send(p.image_data);
 });
