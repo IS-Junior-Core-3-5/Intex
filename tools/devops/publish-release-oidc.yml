@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Register GitHub-tested INTEX releases for manual Beanstalk deployment
+Resources:
+  ReleasePublisher:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: srca-intex-release-publisher
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5@324248632/Intex@1478495718:ref:refs/heads/main
+      Policies:
+        - PolicyName: RegisterOnlyIntExReleases
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: elasticbeanstalk:CreateApplicationVersion
+                Resource:
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/srca-intex
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/git-*
+              - Effect: Allow
+                Action: elasticbeanstalk:DescribeApplicationVersions
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/git-*
+              - Effect: Allow
+                Action: s3:GetBucketLocation
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex/production/github-releases/*
+Outputs:
+  PublishRoleArn:
+    Value: !GetAtt ReleasePublisher.Arn
