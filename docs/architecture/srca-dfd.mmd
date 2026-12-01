@@ -1,0 +1,60 @@
+%% SRCA Level-1 data flow diagram
+%% Logical data movement, not the AWS deployment.
+%% Source: IS-Junior-Core-3-5/Intex origin/main 0723d17
+flowchart LR
+  subgraph EXT["External entities"]
+    E1["E1 Public visitor<br/>desktop / mobile"]
+    E2["E2 SRCA staff<br/>browser → /admin"]
+    E3["E3 Field staff<br/>installable PWA → /field"]
+    E4["E4 External services<br/>SES · Claude · Open-Meteo"]
+  end
+
+  subgraph PROC["Processes"]
+    P1["P1 Serve public content<br/>pages · map · stories · photos"]
+    P2["P2 Receive &amp; triage inquiry<br/>validate · AI · store · auto-reply"]
+    P3["P3 Authenticate staff<br/>password · roles · session"]
+    P4["P4 Manage CRM &amp; content<br/>notes · status · owner · export · pages"]
+    P5["P5 Sync field data<br/>UUID sync · photos · conflicts"]
+    P6["P6 Review &amp; publish<br/>approve · consent · publish"]
+  end
+
+  subgraph DATA["Data stores — one PostgreSQL database"]
+    D1[("D1 CRM data<br/>contacts · notes · inquiries<br/>pillars · support · AI overrides")]
+    D2[("D2 Identity<br/>staff_users · sessions")]
+    D3[("D3 Projects &amp; field data<br/>projects · entries · metrics<br/>photos")]
+    D4[("D4 Consent &amp; content<br/>consents · stories · pages")]
+    D5[("D5 Audit trail<br/>audit_log (append-only)")]
+    D6[("D6 Reporting views<br/>public_results · business_latest")]
+  end
+
+  E1 <-->|"page request / HTML"| P1
+  E1 <-->|"inquiry form / confirmation"| P2
+  E2 <-->|"credentials / session"| P3
+  E2 <-->|"CRM actions / records, CSV"| P4
+  E3 <-->|"queued entries / sync ack"| P5
+
+  D4 -->|"published pages,<br/>consented stories"| P1
+  D6 -->|"approved results"| P1
+  D3 -->|"projects / map"| P1
+
+  P2 -->|"contact + inquiry<br/>+ pillars / support"| D1
+  D2 -->|"owner email"| P2
+  P2 <-->|"message text /<br/>triage + auto-reply"| E4
+
+  P3 <-->|"verify staff /<br/>read-write session"| D2
+  P3 -->|"login audit"| D5
+  P3 -->|"authorized request"| P4
+
+  D1 <-->|"inquiry data /<br/>notes, status, owner"| P4
+  P4 <-->|"read / draft / publish"| D4
+  P4 <-->|"audit read / write"| D5
+  P4 <-->|"reply email / weather"| E4
+
+  P5 <-->|"UUID check /<br/>entries, metrics"| D3
+  P5 -->|"consent record"| D4
+
+  D3 <-->|"pending / review status"| P6
+  P6 <-->|"consent status /<br/>publish, withdraw"| D4
+  P6 -->|"review + publish audit"| D5
+
+  D3 -.->|"SQL view:<br/>approved rows only"| D6

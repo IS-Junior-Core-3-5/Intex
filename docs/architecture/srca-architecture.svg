@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000" role="img" aria-labelledby="title desc">
+<title id="title">SRCA system architecture</title>
+<desc id="desc">Clients connect over HTTPS through an AWS load balancer to a Node.js Express app on Elastic Beanstalk. The app uses PostgreSQL on RDS, an SMTP email service, Open-Meteo weather, optional Anthropic AI, and Secrets Manager.</desc>
+<defs>
+<marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1E4636"/></marker>
+<marker id="arrow-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4F565C"/></marker>
+</defs>
+<rect width="1500" height="1000" fill="#FAFAF7"/>
+<text x="40" y="45" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#1E4636" font-weight="800" text-anchor="start" opacity="1">SRCA system architecture</text>
+<text x="40" y="68" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">IS-Junior-Core-3-5/Intex · origin/main 0723d17 · public site, staff admin, offline field PWA · AWS target deployment from README (not yet deployed)</text>
+<line x1="40" y1="86" x2="1460" y2="86" stroke="#D9DAD2" stroke-width="1"/>
+<text x="40" y="118" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#7A4F08" font-weight="800" text-anchor="start" opacity="1">USERS · ALL TRAFFIC OVER HTTPS</text>
+<text x="380" y="118" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#7A4F08" font-weight="800" text-anchor="start" opacity="1">AWS COMPUTE</text>
+<text x="1020" y="118" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#7A4F08" font-weight="800" text-anchor="start" opacity="1">DATA &amp; EXTERNAL SERVICES</text>
+<rect x="40" y="132" width="300" height="96" rx="11" fill="#E8F1F7" stroke="#245F84" stroke-width="1.4"/>
+<text x="54" y="156" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Public visitors</text>
+<text x="54" y="177" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Desktop and mobile browsers</text>
+<text x="54" y="194.5" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Public site: /, /about, /our-work,</text>
+<text x="54" y="212.0" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">/impact-map, /businesses, /contact</text>
+<rect x="40" y="246" width="300" height="100" rx="11" fill="#E8F1F7" stroke="#245F84" stroke-width="1.4"/>
+<text x="54" y="270" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">SRCA staff</text>
+<text x="54" y="291" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Browser → /admin</text>
+<text x="54" y="308.5" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Email + password sign-in</text>
+<text x="54" y="326.0" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Roles: viewer · editor · admin</text>
+<rect x="40" y="364" width="300" height="150" rx="11" fill="#E8F1F7" stroke="#245F84" stroke-width="1.4"/>
+<text x="54" y="388" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Field staff</text>
+<text x="54" y="409" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Installable PWA → /field</text>
+<text x="54" y="426.5" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Service worker caches the shell</text>
+<text x="54" y="444.0" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">IndexedDB outbox for offline writes</text>
+<text x="54" y="461.5" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Photos resized on the phone</text>
+<text x="54" y="479.0" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Sync: /api/field/entries + /photos</text>
+<rect x="40" y="542" width="300" height="208" rx="11" fill="#F1F2EE" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="54" y="566" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Key design points</text>
+<text x="54" y="587" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• Public results come only from reviewed,</text>
+<text x="54" y="605" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• approved field entries (SQL views).</text>
+<text x="54" y="623" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• Admin changes and CSV exports are</text>
+<text x="54" y="641" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• written to an append-only audit log.</text>
+<text x="54" y="659" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• The app's DB role cannot update or</text>
+<text x="54" y="677" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• delete audit rows.</text>
+<text x="54" y="695" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• Forms are CSRF-protected and rate-limited.</text>
+<text x="54" y="713" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• Offline writes persist until the server</text>
+<text x="54" y="731" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• confirms each UUID.</text>
+<rect x="40" y="770" width="300" height="112" rx="11" fill="#F1F2EE" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="54" y="794" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Runtime protections</text>
+<text x="54" y="815" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• HTTPS redirect + HSTS in production</text>
+<text x="54" y="833" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• Session cookies: httpOnly, secure, sameSite</text>
+<text x="54" y="851" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• Photos served only for approved entries</text>
+<text x="54" y="869" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">• with live consent; no public bucket</text>
+<rect x="380" y="132" width="600" height="82" rx="11" fill="#FFFFFF" stroke="#C8891F" stroke-width="1.8"/>
+<text x="394" y="158" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#7A4F08" font-weight="700" text-anchor="start" opacity="1">AWS edge</text>
+<text x="394" y="178" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Route 53 DNS  →  ACM TLS certificate  →  Application Load Balancer</text>
+<text x="394" y="197" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">HTTPS listener · health check GET /health · forwards to Beanstalk</text>
+<rect x="380" y="238" width="600" height="652" rx="14" fill="#FCFDFB" stroke="#1E4636" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="396" y="264" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1E4636" font-weight="800" text-anchor="start" opacity="1">AWS Elastic Beanstalk · Node.js 20 · Express 5</text>
+<text x="396" y="282" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Procfile: web: npm start</text>
+<rect x="400" y="296" width="560" height="330" rx="11" fill="#FFFFFF" stroke="#2B5E49" stroke-width="1.6"/>
+<text x="414" y="321" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Express application  (index.js)</text>
+<rect x="414" y="334" width="532" height="34" rx="6" fill="#E6EEE9" stroke="#2B5E49" stroke-width="1.4"/>
+<text x="428" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1E4636" font-weight="600" text-anchor="start" opacity="1">helmet · compression · sessions · CSRF · static files · HTTP→HTTPS redirect</text>
+<rect x="414" y="384" width="262" height="52" rx="7" fill="#F7FAF8" stroke="#2B5E49" stroke-width="1.4"/>
+<text x="424" y="403" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Public routes</text>
+<text x="424" y="418" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">routes/public.js</text>
+<text x="424" y="431" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">pages, inquiry form, stories</text>
+<rect x="684" y="384" width="262" height="52" rx="7" fill="#F7FAF8" stroke="#2B5E49" stroke-width="1.4"/>
+<text x="694" y="403" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Admin routes</text>
+<text x="694" y="418" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">routes/admin.js</text>
+<text x="694" y="431" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">requireStaff · roles · audit · export</text>
+<rect x="414" y="446" width="262" height="52" rx="7" fill="#F7FAF8" stroke="#2B5E49" stroke-width="1.4"/>
+<text x="424" y="465" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Field app</text>
+<text x="424" y="480" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">routes/field.js</text>
+<text x="424" y="493" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">PWA shell (staff only)</text>
+<rect x="684" y="446" width="262" height="52" rx="7" fill="#F7FAF8" stroke="#2B5E49" stroke-width="1.4"/>
+<text x="694" y="465" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Sync API</text>
+<text x="694" y="480" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">routes/field-api.js</text>
+<text x="694" y="493" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">idempotent UUID sync</text>
+<rect x="414" y="514" width="532" height="94" rx="7" fill="#F7FAF8" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="426" y="534" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Shared modules</text>
+<text x="426" y="552" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">auth.js: bcrypt, role checks   ·   helpers.js: audit, CSRF, business days</text>
+<text x="426" y="570" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">ai.js: Claude triage + rule fallback   ·   services.js: SES email + weather</text>
+<text x="426" y="588" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">db.js: pg pool (RDS) or PGlite (local)   ·   views: EJS templates</text>
+<rect x="400" y="642" width="560" height="58" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="414" y="666" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">EJS views + /public assets</text>
+<text x="414" y="687" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Server-rendered pages · site.css · site.js · field.js · sw.js · manifest</text>
+<rect x="400" y="714" width="560" height="58" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="414" y="738" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">connect-pg-simple session store</text>
+<text x="414" y="759" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Sessions stored in PostgreSQL, shared across Beanstalk instances</text>
+<rect x="400" y="786" width="560" height="82" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="414" y="810" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Deployment and operations artifacts</text>
+<text x="414" y="831" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Procfile · .ebextensions/01-app.config · scripts/db-setup.js</text>
+<text x="414" y="849" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">db/schema.sql · db/seed.sql · db/roles.sql (least-privilege roles)</text>
+<rect x="1020" y="132" width="440" height="314" rx="11" fill="#F6E7C8" stroke="#C8891F" stroke-width="1.4"/>
+<text x="1034" y="156" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Amazon RDS for PostgreSQL</text>
+<text x="1034" y="177" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Private subnets · 2 AZs · TLS · daily backups</text>
+<text x="1034" y="196" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">People: contacts, inquiries, inquiry_pillars</text>
+<text x="1034" y="215" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Field: projects, field_entries, entry_metrics,</text>
+<text x="1034" y="234" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">          photos (BYTEA), field photo consent</text>
+<text x="1034" y="253" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Content: consents, stories, page_versions</text>
+<text x="1034" y="272" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Staff: staff_users, audit_log, sessions</text>
+<text x="1034" y="291" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Read-only views: public_results, business_latest</text>
+<text x="1034" y="310" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Roles: srca_app (no audit UPDATE/DELETE),</text>
+<text x="1034" y="329" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">          srca_readonly (reporting)</text>
+<text x="1034" y="348" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Constraints: PK/FK, CHECK, UNIQUE client_uuid</text>
+<text x="1034" y="367" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Indexes on inquiries.received_at, entries.review_status</text>
+<rect x="1020" y="476" width="440" height="64" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="1034" y="500" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Amazon SES (SMTP)</text>
+<text x="1034" y="521" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Auto-replies to inquiries + owner notification</text>
+<rect x="1020" y="556" width="440" height="64" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="1034" y="580" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Open-Meteo API</text>
+<text x="1034" y="601" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Field-travel weather · 30-minute cache · falls back gracefully</text>
+<rect x="1020" y="636" width="440" height="64" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="1034" y="660" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Anthropic Claude API (optional)</text>
+<text x="1034" y="681" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Triage + draft replies · keyword rules if unset or down</text>
+<rect x="1020" y="716" width="440" height="64" rx="11" fill="#FFFFFF" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="1034" y="740" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">AWS Secrets Manager</text>
+<text x="1034" y="761" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">RDS credentials · SESSION_SECRET · SMTP and AI keys</text>
+<rect x="1020" y="796" width="440" height="80" rx="11" fill="#F1F2EE" stroke="#D9DAD2" stroke-width="1.4"/>
+<text x="1034" y="820" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1E4636" font-weight="700" text-anchor="start" opacity="1">Local development fallback</text>
+<text x="1034" y="841" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">PGlite: in-memory PostgreSQL</text>
+<text x="1034" y="859" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Loads db/schema.sql + db/seed.sql</text>
+<line x1="340" y1="180" x2="380" y2="172" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<line x1="340" y1="296" x2="380" y2="192" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<line x1="340" y1="438" x2="380" y2="202" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<line x1="680" y1="214" x2="680" y2="296" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<rect x="658.0" y="249" width="44" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="680" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">proxy</text>
+<line x1="960" y1="430" x2="1020" y2="430" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<rect x="961.0" y="403" width="58" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="990" y="414" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">SQL / TLS</text>
+<line x1="960" y1="743" x2="1020" y2="444" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4" marker-end="url(#arrow-green)"/>
+<rect x="961.0" y="589" width="54" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="988" y="600" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">sessions</text>
+<line x1="960" y1="540" x2="1020" y2="508" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<rect x="967.0" y="494" width="42" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="988" y="505" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">SMTP</text>
+<line x1="960" y1="558" x2="1020" y2="588" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<rect x="970.0" y="549" width="44" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="992" y="560" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">HTTPS</text>
+<line x1="960" y1="576" x2="1020" y2="668" stroke="#1E4636" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4" marker-end="url(#arrow-green)"/>
+<rect x="967.0" y="629" width="50" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="992" y="640" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">optional</text>
+<line x1="1020" y1="748" x2="960" y2="600" stroke="#4F565C" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4" marker-end="url(#arrow-grey)"/>
+<rect x="959.0" y="663" width="66" height="16" rx="3" fill="#FAFAF7" opacity="0.96"/>
+<text x="992" y="674" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="600" text-anchor="middle" opacity="1">env secrets</text>
+<line x1="40" y1="900" x2="1460" y2="900" stroke="#D9DAD2" stroke-width="1"/>
+<text x="40" y="926" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Solid arrows: request/data path.  Dashed arrows: sessions, optional services, configuration.</text>
+<text x="40" y="946" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="400" text-anchor="start" opacity="1">Source: index.js, routes/{public,admin,field,field-api}.js, src/{auth,ai,services,helpers,db}.js, db/schema.sql, .ebextensions/01-app.config</text>
+<text x="1460" y="946" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#4F565C" font-weight="400" text-anchor="end" opacity="1">Rendered from origin/main · 30 Nov 2026</text>
+</svg>
