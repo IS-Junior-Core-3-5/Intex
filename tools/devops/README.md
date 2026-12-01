@@ -29,3 +29,7 @@ node tools/devops/verify.mjs public https://<public-hostname>
 Run inventory in a trusted shell, outside any application process. Only run packaging after a fresh main fetch, exact-SHA tests and approval. The packager checks the recorded origin, the fetched main SHA and the runtime path allowlist. Review the bundle before upload. Supply any additional runtime paths explicitly, keep the resulting ZIP checksum, and verify that the archived contents match what you tested. Handle account, DNS and rollback decisions in the release approval. Keep at least the previous known-good version and its source bundle.
 
 Report per candidate. Include base and candidate SHA, changed paths and categories, affected requirements, actual checks and results, security, Beanstalk compatibility, infrastructure and cost changes, readiness, and required decisions. Keep credentials, private course materials and client data out of the report and the repo.
+
+## Automatic team preview
+
+Successful pushes to `main` deploy to the existing view-only Beanstalk preview in `us-east-1`. The deploy job packages the tested SHA with the preview proxy and synthetic data, uses temporary GitHub OIDC credentials, and checks the live routes. It skips superseded commits and can restore the last verified preview version after a failed rollout. The deploy role is defined in `preview/oidc.yml`. The GitHub Actions repository variable `INTEX_PREVIEW_DEPLOY_ROLE_ARN` points to that role. Production deployment and database setup are separate.
