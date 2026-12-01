@@ -12,6 +12,9 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "db:setup": "node scripts/db-setup.js",
+    "db:create-admin": "node scripts/create-admin.js",
+    "check:site": "node scripts/check-site.js",
+    "check:db": "node scripts/check-db.js",
     "test": "node scripts/smoke-test.js"
   },
   "dependencies": {
