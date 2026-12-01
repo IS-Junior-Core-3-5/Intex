@@ -64,6 +64,8 @@ src/preview.js        Short-lived, session-scoped previews of unpublished page t
 src/helpers.js        Audit log, CSRF protection, business-day math, text formatting
 views/                EJS templates (public/, admin/, field/, partials/)
 public/css/site.css   All styles (design tokens at the top)
+public/img/           Brand assets: scra-logo.svg (full colour), scra-logo-black.svg,
+                      scra-logo-white.svg (monochrome), plus favicon and touch icon
 public/js/field.js    Field app: IndexedDB storage, photo resizing, sync
 public/sw.js          Service worker (keeps the field app working offline)
 db/schema.sql         Tables (3NF) + views that calculate public results
@@ -87,6 +89,7 @@ Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/)
 - Change the built-in default text or add a new editable section: edit `src/site-content.js`, then use the matching key in `routes/public.js` and the view.
 - Add a page: add a route in `routes/public.js` and a view in `views/public/`, then a link in `views/partials/site-header.ejs`.
 - Change colors or fonts: the `:root` block at the top of `public/css/site.css`.
+- Change the brand logo or favicon: replace `public/img/scra-logo.svg`, then regenerate `favicon-32.png` and `apple-touch-icon.png` from it. The black and white versions sit next to it in `public/img/` and are served at `/img/scra-logo-black.svg` and `/img/scra-logo-white.svg`.
 - Change the database: edit `db/schema.sql` and `db/seed.sql`, then run `npm start` locally to check they load.
 
 ## Deploy to AWS (Elastic Beanstalk + RDS)
