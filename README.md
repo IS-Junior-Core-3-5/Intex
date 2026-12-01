@@ -68,7 +68,10 @@ db/seed.sql           Sample data
 db/roles.sql          Least-privilege database roles for RDS
 scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
+docs/architecture/    System architecture and data-flow diagrams
 ```
+
+Architecture and data-flow diagrams: [docs/architecture](docs/architecture/).
 
 **Common updates**
 - Change page text staff can't edit yet: the matching file in `views/public/`.
