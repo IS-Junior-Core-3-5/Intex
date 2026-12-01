@@ -77,10 +77,9 @@ img { max-width: 100%; height: auto; }
   .site-head .bar { flex-wrap: nowrap; }
   .menu-toggle { display: none; }
   .brand { margin-right: 0; }
-  .site-nav { display: block; flex: 1; min-width: 0; width: auto; padding: 0; overflow-x: auto; scrollbar-width: none; }
-  .site-nav::-webkit-scrollbar { display: none; }
-  .site-nav > ul { flex-direction: row; flex-wrap: nowrap; gap: clamp(8px, 1vw, 16px); width: max-content; min-width: 100%; }
-  .site-nav a { padding: var(--s5) 0; font-size: clamp(14px, 1.25vw, 16px); white-space: nowrap; }
+  .site-nav { display: block; flex: 1; min-width: 0; width: auto; padding: 0; overflow: visible; }
+  .site-nav > ul { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; gap: clamp(6px, 0.7vw, 12px); width: 100%; min-width: 0; }
+  .site-nav a { padding: var(--s5) 0; font-size: clamp(13px, 1.15vw, 15px); white-space: nowrap; }
   .head-cta { display: inline-flex; flex: none; margin-left: var(--s2); }
 }
 .weave { height: 18px; background:
