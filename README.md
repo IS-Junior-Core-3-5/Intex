@@ -66,7 +66,8 @@ public/sw.js          Service worker (keeps the field app working offline)
 db/schema.sql         Tables (3NF) + views that calculate public results
 db/seed.sql           Sample data
 db/roles.sql          Least-privilege database roles for RDS
-scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
+scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test),
+                      create-admin.js, check-db.js, check-site.js (see "Checking a deployment")
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
 docs/architecture/    System architecture and data-flow diagrams
 ```
@@ -89,6 +90,26 @@ Architecture and data-flow diagrams: [docs/architecture](docs/architecture/).
 5. **HTTPS**: ACM certificate for the custom domain, HTTPS listener on the load balancer, Route 53 record. The app also redirects HTTP to HTTPS.
 6. **Deploy**: `eb deploy` (or upload a zip of the repo without `node_modules`).
 7. **Check**: `https://your-domain/health` returns `{"status":"ok","database":"rds"}`.
+
+## Checking a deployment
+
+Three scripts check that RDS and the live site are set up right. Each prints one line per check: **PASS** (fine), **FAIL** (broken; the line says what to fix) or **WARN** (works, but should be fixed before launch). The last line counts them, and the script exits with code 1 if anything failed.
+
+Do these in order the first time:
+
+1. `npm run db:setup` with the RDS master user (creates the tables; a new database only, it drops tables).
+2. Run `db/roles.sql` as the master user (creates `srca_app` and `srca_readonly`). Also load the lookup rows (`INSERT INTO pillars`, `provinces`, `support_types`) from `db/seed.sql`; the site and contact form need them.
+3. Create the first staff login (a fresh database has none):
+   `ADMIN_PASSWORD='at least 12 characters' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... npm run db:create-admin -- you@srca.org "Your Name"`
+   The password is read from `ADMIN_PASSWORD`, never printed, and stored only as a bcrypt hash. Running it again for the same email resets that account's password.
+4. Deploy to Beanstalk.
+5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
+6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
+   - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
+   - It never changes data unless you add `--write`, which sends **one** test inquiry (name "Deploy Check", `deploy-check@example.com`). Mark it as spam afterwards.
+   - Also run `node tools/devops/verify.mjs public https://your-domain` for the certificate and HTTP-to-HTTPS redirect.
+
+**"nginx ... request never reached the app"**: on Beanstalk, nginx sits in front of Node. An nginx error page (it says "nginx" at the bottom) means nginx answered, not our app. **502** = the Node app is not running or crashed (check the Beanstalk logs; often a missing `SESSION_SECRET` or `RDS_*` setting). **504** = the app is stuck, often waiting on the database. **404** from nginx = the request is not being passed to the app.
 
 Sessions are stored in the `sessions` table through Knex (connect-session-knex), so every server behind the load balancer shares them. The bundled AWS trust certificates verify the RDS server in us-east-1. Database setup leaves sample data out by default. Use `npm run db:setup -- --seed` only for a disposable test database.
 
