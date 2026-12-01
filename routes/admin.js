@@ -1,4 +1,4 @@
-// Staff admin site: login + MFA, inquiry inbox (Lite CRM), field entry review, stories and
+// Staff admin site: login, inquiry inbox (Lite CRM), field entry review, stories and
 // consent, page drafts with version history, users and the audit log.
 // Roles: viewer = read only; editor = change records, review entries, publish; admin = everything + CSV export + users.
 const express = require('express');
@@ -13,7 +13,8 @@ const { requireStaff, requireRole } = auth;
 const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
 const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
 
-// ---------- login and MFA ----------
+// ---------- login ----------
+// Email + password only (the team decided two-step sign-in isn't needed for this site).
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
   handler: (req, res) => res.status(429).render('admin/login', { title: 'Staff sign in', error: 'Too many attempts. Wait 15 minutes and try again.' }) });
 
@@ -26,63 +27,11 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
   // Regenerate the session on login so an old session id can't be reused (session fixation).
   const returnTo = req.session.returnTo;
-  req.session.regenerate(() => {
-    req.session.pendingUserId = user.user_id;
-    req.session.returnTo = returnTo;
-    res.redirect(user.mfa_enabled ? '/admin/mfa' : '/admin/mfa/setup');
+  req.session.regenerate(async () => {
+    req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
+    await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
+    res.redirect(returnTo && returnTo.startsWith('/') ? returnTo : '/admin');
   });
-});
-
-async function pendingUser(req) {
-  if (!req.session.pendingUserId) return null;
-  const [u] = await db.query('SELECT * FROM staff_users WHERE user_id = $1 AND is_active', [req.session.pendingUserId]);
-  return u || null;
-}
-
-function finishLogin(req, res, user) {
-  req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
-  req.session.mfaPassed = true;
-  delete req.session.pendingUserId;
-  const to = req.session.returnTo && req.session.returnTo.startsWith('/') ? req.session.returnTo : '/admin';
-  delete req.session.returnTo;
-  res.redirect(to);
-}
-
-router.get('/mfa', async (req, res) => {
-  if (!(await pendingUser(req))) return res.redirect('/admin/login');
-  res.render('admin/mfa', { title: 'Enter your code', error: null });
-});
-
-router.post('/mfa', loginLimiter, async (req, res) => {
-  const user = await pendingUser(req);
-  if (!user || !user.mfa_enabled) return res.redirect('/admin/login');
-  if (!auth.verifyCode(user.mfa_secret, req.body.code || '')) {
-    return res.status(401).render('admin/mfa', { title: 'Enter your code', error: 'That code didn\'t work. Use the newest 6-digit code from your authenticator app.' });
-  }
-  await audit({ session: { user } }, 'login', 'staff_user', user.user_id, 'Signed in with MFA');
-  finishLogin(req, res, user);
-});
-
-// First sign-in: every staff member must set up an authenticator app before they get in.
-router.get('/mfa/setup', async (req, res) => {
-  const user = await pendingUser(req);
-  if (!user) return res.redirect('/admin/login');
-  if (user.mfa_enabled) return res.redirect('/admin/mfa');
-  if (!req.session.mfaSetup) req.session.mfaSetup = await auth.newMfaSetup(user);
-  res.render('admin/mfa-setup', { title: 'Set up two-step sign in', qr: req.session.mfaSetup.qr, secret: req.session.mfaSetup.secret, error: null });
-});
-
-router.post('/mfa/setup', loginLimiter, async (req, res) => {
-  const user = await pendingUser(req);
-  const setup = req.session.mfaSetup;
-  if (!user || !setup) return res.redirect('/admin/login');
-  if (!auth.verifyCode(setup.secret, req.body.code || '')) {
-    return res.status(401).render('admin/mfa-setup', { title: 'Set up two-step sign in', qr: setup.qr, secret: setup.secret, error: 'That code didn\'t match. Scan the QR code again and enter the newest code.' });
-  }
-  await db.query('UPDATE staff_users SET mfa_secret = $1, mfa_enabled = TRUE WHERE user_id = $2', [setup.secret, user.user_id]);
-  delete req.session.mfaSetup;
-  await audit({ session: { user } }, 'enable_mfa', 'staff_user', user.user_id, 'Set up authenticator app');
-  finishLogin(req, res, user);
 });
 
 router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
@@ -359,7 +308,7 @@ router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, re
 
 // ---------- users and audit log (admins) ----------
 router.get('/users', requireRole('admin'), async (req, res) => {
-  const users = await db.query('SELECT user_id, full_name, email, role, mfa_enabled, is_active FROM staff_users ORDER BY full_name');
+  const users = await db.query('SELECT user_id, full_name, email, role, is_active FROM staff_users ORDER BY full_name');
   res.render('admin/users', { title: 'Users and roles', users });
 });
 
