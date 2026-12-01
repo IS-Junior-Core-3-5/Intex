@@ -2,59 +2,72 @@
 <section class="page-head"><div class="wrap"><p class="kicker">Our work</p><h1><%= pillar.name %></h1><p><%= pillar.goal %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
-  <section aria-labelledby="pillar-projects-heading">
-    <h2 id="pillar-projects-heading">Projects and results</h2>
+  <p class="notice"><b>Illustrative sample content.</b> The goals, project ideas, targets, and stories below are examples for this site draft, not verified program commitments or results.</p>
+
+  <section aria-labelledby="pillar-goals-heading">
+    <h2 id="pillar-goals-heading">Goals</h2>
+    <ul class="list-rows"><% demo.goals.forEach(goal => { %><li><span><%= goal %></span></li><% }) %></ul>
+  </section>
+
+  <section class="section" aria-labelledby="pillar-projects-heading">
+    <h2 id="pillar-projects-heading">Project ideas</h2>
+    <div class="pillar-list">
+      <% demo.projects.forEach(project => { %>
+        <article class="pillar"><h3><%= project.name %></h3><p class="muted small"><%= project.place %></p><p><%= project.detail %></p><span class="tag">Sample project</span></article>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="pillar-results-heading">
+    <h2 id="pillar-results-heading">Results and measures</h2>
+    <ul class="list-rows"><% demo.results.forEach(result => { %><li><span><%= result %></span></li><% }) %></ul>
     <% if (projects.length) { %>
+      <h3 style="margin-top:24px">Approved field reports</h3>
       <ul class="list-rows">
         <% projects.forEach(p => {
-          const result = pillar.slug === 'jobs' ? p.employees : p.people_served;
-          const resultLabel = pillar.slug === 'jobs' ? 'people employed' : (pillar.slug === 'education' ? 'students' : 'people served');
+          const value = pillar.slug === 'jobs' ? p.employees : p.people_served;
+          const label = pillar.slug === 'jobs' ? 'people employed' : (pillar.slug === 'education' ? 'students' : 'people served');
         %>
           <li>
             <span><b><%= p.name %></b><br><span class="muted small"><%= p.province %> Province. <%= p.summary %></span></span>
-            <span class="num"><%= result != null ? fmtNum(result) : '' %><br><span class="muted small"><%= result != null ? resultLabel : (p.last_report ? 'No matching result in latest report' : 'First report pending') %></span>
-              <% if (pillar.slug === 'jobs' && p.monthly_revenue != null) { %><br><span class="muted small">$<%= fmtNum(p.monthly_revenue) %> monthly revenue</span><% } %>
-            </span>
+            <span class="num"><%= value != null ? fmtNum(value) : '' %><br><span class="muted small"><%= value != null ? label : (p.last_report ? 'No matching result in latest report' : 'First report pending') %></span></span>
           </li>
         <% }) %>
       </ul>
-      <p class="asof" style="margin-top:12px">Results are from approved field reports, as of <%= fmtDate(r.as_of) %>.</p>
+      <% if (r && r.as_of) { %><p class="asof" style="margin-top:12px">Approved field report totals are current as of <%= fmtDate(r.as_of) %>.</p><% } %>
     <% } else { %>
-      <p class="muted">Project results will appear here as approved field reports are added.</p>
+      <p class="muted">Approved project results will appear here when field reports are available.</p>
     <% } %>
   </section>
 
   <div class="pillar-media two-col section">
     <section aria-labelledby="pillar-photos-heading">
       <h2 id="pillar-photos-heading">Photos</h2>
+      <figure class="card pillar-photo">
+        <div role="img" aria-label="Illustrative photo placeholder" style="min-height:220px;border-radius:var(--radius);background:linear-gradient(140deg,var(--forest-tint),var(--white) 55%,var(--ochre-lt))"></div>
+        <figcaption><%= demo.photoCaption %> Replace with an approved photo after consent is recorded.</figcaption>
+      </figure>
       <% if (photos.length) { %>
+        <h3 style="margin-top:24px">Approved community photos</h3>
         <div class="pillar-photo-grid">
           <% photos.forEach(photo => { %>
-            <figure class="pillar-photo card">
-              <img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy">
-              <figcaption><%= photo.caption || photo.project %></figcaption>
-            </figure>
+            <figure class="pillar-photo card"><img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
           <% }) %>
         </div>
-      <% } else { %>
-        <p class="muted">Photos will appear here when approved and consented images are available.</p>
       <% } %>
     </section>
 
     <section aria-labelledby="pillar-stories-heading">
       <h2 id="pillar-stories-heading">Success stories</h2>
-      <% if (stories.length) { stories.forEach(s => { %>
-        <article class="card pillar-story">
-          <h3><a href="/stories/<%= s.story_id %>"><%= s.title %></a></h3>
-          <p class="muted small"><%= s.project %>, <%= fmtDate(s.published_at) %></p>
-          <p><%= s.body %></p>
-          <a class="btn btn-small" href="/stories/<%= s.story_id %>">Read story</a>
-        </article>
-      <% }) } else { %>
-        <p class="muted">Success stories will appear here when approved stories with current consent are available.</p>
+      <article class="card pillar-story"><span class="tag">Sample story</span><h3><%= demo.story.title %></h3><p><%= demo.story.body %></p></article>
+      <% if (stories.length) { %>
+        <h3 style="margin-top:24px">Published stories</h3>
+        <% stories.forEach(story => { %>
+          <article class="card pillar-story"><h4><a href="/stories/<%= story.story_id %>"><%= story.title %></a></h4><p class="muted small"><%= story.project %>, <%= fmtDate(story.published_at) %></p><p><%= story.body %></p></article>
+        <% }) %>
       <% } %>
     </section>
   </div>
-  <p><a class="btn btn-primary" href="/contact?type=donor">Support <%= pillar.name.toLowerCase() %></a></p>
+  <p><a class="btn btn-primary" href="/get-involved">Get involved with <%= pillar.name.toLowerCase() %></a></p>
 </div>
 <%- include('../partials/site-footer') %>

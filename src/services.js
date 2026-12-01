@@ -12,14 +12,14 @@ if (process.env.SMTP_HOST) {
   });
 }
 
-async function sendEmail({ to, subject, text }) {
+async function sendEmail({ to, subject, text, replyTo }) {
   const from = process.env.MAIL_FROM || 'Solomon Rise & Care <hello@srca.org>';
   if (!transport) {
     console.log(`[email not sent: SMTP not configured] to=${to} subject="${subject}"`);
     return;
   }
   try {
-    await transport.sendMail({ from, to, subject, text });
+    await transport.sendMail({ from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
   } catch (err) {
     console.error('Email failed:', err.message); // a failed email must never break the form
   }
