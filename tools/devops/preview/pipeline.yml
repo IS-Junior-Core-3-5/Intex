@@ -130,16 +130,14 @@ Resources:
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: elasticbeanstalk.amazonaws.com
+              # Beanstalk lists the regional bucket without a preview prefix during deploy.
+              # This grant belongs only to the AWS service role and does not read objects.
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: elasticbeanstalk.amazonaws.com
-                  StringLike:
-                    s3:prefix:
-                      - resources/_runtime/_embedded_extensions/srca-intex/*
-                      - resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
               - Effect: Allow
                 Action:
                   - s3:GetObject
