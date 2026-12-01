@@ -22,8 +22,6 @@ CREATE TABLE staff_users (
   full_name      VARCHAR(120) NOT NULL,
   role           VARCHAR(10)  NOT NULL CHECK (role IN ('admin','editor','viewer')),
   password_hash  VARCHAR(100) NOT NULL,
-  mfa_secret     VARCHAR(64),
-  mfa_enabled    BOOLEAN      NOT NULL DEFAULT FALSE,
   is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
