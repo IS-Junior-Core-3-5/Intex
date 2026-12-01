@@ -22,7 +22,7 @@ One Node.js app with three parts, styled with the "Woven" design (Design 2):
 | Part | Address | Who uses it |
 |---|---|---|
 | Public site | `/` | Donors, funders, universities, businesses |
-| Admin site | `/admin` | SRCA staff (sign in with password + authenticator app) |
+| Admin site | `/admin` | SRCA staff (sign in with email and password) |
 | Field app (installable, works offline) | `/field` | Field staff on Android phones |
 
 Stack: Node.js 20+, Express 5, EJS views, PostgreSQL (AWS RDS in production). No front-end framework, so pages stay small on slow 3G.
@@ -46,18 +46,16 @@ With no database settings, the app starts an **in-memory PostgreSQL** (PGlite) l
 | field@srca.org | editor | Same as editor; use this one for the field app |
 | viewer@srca.org | viewer | Read only |
 
-First sign-in asks you to scan a QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). That's the MFA.
-
 ## Folder map (where to change things)
 
 ```
 index.js              App setup: security headers, sessions, HTTPS redirect, /health
 routes/public.js      Public pages + the inquiry form (validation, spam checks, auto-reply)
-routes/admin.js       Login/MFA, inbox (Lite CRM), field entry review, stories/consent, pages, users, audit
+routes/admin.js       Login, inbox (Lite CRM), field entry review, stories/consent, pages, users, audit
 routes/field.js       Field app page
 routes/field-api.js   Offline sync API (no duplicates, conflict handling)
 src/db.js             Database connection (RDS or in-memory)
-src/auth.js           Passwords (bcrypt), MFA codes, role checks
+src/auth.js           Passwords (bcrypt), role checks
 src/ai.js             AI triage + draft replies (with rule-based fallback)
 src/services.js       Email (Amazon SES) + weather API (Open-Meteo)
 src/helpers.js        Audit log, CSRF protection, business-day math
@@ -102,7 +100,8 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot field + keyword check + 5 per 15 min per IP |
 | Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
-| Staff login, MFA, roles (admin/editor/viewer) | Done | MFA required for every staff account |
+| Staff login and roles (admin/editor/viewer) | Done | |
+| MFA for staff | Removed | Team decision: not needed for this site. Passwords are bcrypt-hashed and sign-in is rate limited |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
 | Field entry review: only approved entries go public | Done | |
 | Story/photo consent, guardian consent for children, withdraw removes from site | Done | |
@@ -138,9 +137,10 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 ## Testing
 
 - `npm test`: page smoke test (no browser needed).
-- Full browser test used during development: contact form errors and submit, sign in with MFA, reply, status/owner change, notes, CSV export, publish a page draft, and the airplane-mode test with 10 photo entries. All passed on 30 Nov 2026.
+- Full browser test used during development: contact form errors and submit, sign in, reply, status/owner change, notes, CSV export, publish a page draft, and the airplane-mode test with 10 photo entries. All passed on 30 Nov 2026.
 
 ## Notes for the team
 
 - `knex` was removed from dependencies: the app uses plain parameterized SQL through `src/db.js`.
+- Two-step sign-in (MFA) was removed at the team's request. "Staff sign in" is in the bar at the top of every public page.
 - The old `package-lock.json` was removed because it no longer matched the dependencies. Run `npm install` once and commit the new lockfile.

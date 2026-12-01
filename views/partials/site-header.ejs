@@ -1,6 +1,7 @@
 <%- include('head') %>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="utility"><div class="wrap"><a href="<%= user ? '/admin' : '/admin/login' %>"><%= user ? 'Staff site' : 'Staff sign in' %></a></div></div>
 <header class="site-head">
   <div class="wrap bar">
     <a class="brand" href="/"><%- include('logo') %>Solomon Rise &amp; Care</a>

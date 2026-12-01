@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const num = v => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Number(v)));
 
 router.use((req, res, next) => {
-  if (!req.session.user || !req.session.mfaPassed) return res.status(401).json({ error: 'signed_out' });
+  if (!req.session.user) return res.status(401).json({ error: 'signed_out' });
   if (req.session.user.role === 'viewer') return res.status(403).json({ error: 'viewer_cannot_record' });
   next();
 });
