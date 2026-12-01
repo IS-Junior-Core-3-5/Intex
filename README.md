@@ -1,16 +1,146 @@
 # Intex
 Repository for intex fall 2026
 
-Solomon Rise & Care Association — BYU Fall 2026 INTEX project.
+Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 
 ## Team (Section 3, Group 5)
-- Jason Marks — Product Owner
-- Brinley Gregory — Scrum Master
-- Andrew Gardner — Developer
-- Jack Mair — Developer
+- Jason Marks: Product Owner
+- Brinley Gregory: Scrum Master
+- Andrew Gardner: Developer
+- Jack Mair: Developer
 
 ## Project links
 - Trello: https://trello.com/b/Mx27rQ4D/intex
 - FigJam: https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD
 
-testing123 testing123
+---
+
+## What this is
+
+One Node.js app with three parts, styled with the "Woven" design (Design 2):
+
+| Part | Address | Who uses it |
+|---|---|---|
+| Public site | `/` | Donors, funders, universities, businesses |
+| Admin site | `/admin` | SRCA staff (sign in with password + authenticator app) |
+| Field app (installable, works offline) | `/field` | Field staff on Android phones |
+
+Stack: Node.js 20+, Express 5, EJS views, PostgreSQL (AWS RDS in production). No front-end framework, so pages stay small on slow 3G.
+
+## Run it on your laptop (2 minutes)
+
+```bash
+npm install
+npm start          # http://localhost:8080
+npm test           # checks every public page loads
+```
+
+With no database settings, the app starts an **in-memory PostgreSQL** (PGlite) loaded with `db/schema.sql` and `db/seed.sql`. Data resets every restart. Nothing else to install.
+
+**Demo staff accounts** (password `ChangeMe!2026` for all; change before going live):
+
+| Email | Role | Can do |
+|---|---|---|
+| admin@srca.org | admin | Everything, CSV export, users, audit log |
+| editor@srca.org | editor | Reply, update records, approve field entries, publish |
+| field@srca.org | editor | Same as editor; use this one for the field app |
+| viewer@srca.org | viewer | Read only |
+
+First sign-in asks you to scan a QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). That's the MFA.
+
+## Folder map (where to change things)
+
+```
+index.js              App setup: security headers, sessions, HTTPS redirect, /health
+routes/public.js      Public pages + the inquiry form (validation, spam checks, auto-reply)
+routes/admin.js       Login/MFA, inbox (Lite CRM), field entry review, stories/consent, pages, users, audit
+routes/field.js       Field app page
+routes/field-api.js   Offline sync API (no duplicates, conflict handling)
+src/db.js             Database connection (RDS or in-memory)
+src/auth.js           Passwords (bcrypt), MFA codes, role checks
+src/ai.js             AI triage + draft replies (with rule-based fallback)
+src/services.js       Email (Amazon SES) + weather API (Open-Meteo)
+src/helpers.js        Audit log, CSRF protection, business-day math
+views/                EJS templates (public/, admin/, field/, partials/)
+public/css/site.css   All styles (design tokens at the top)
+public/js/field.js    Field app: IndexedDB storage, photo resizing, sync
+public/sw.js          Service worker (keeps the field app working offline)
+db/schema.sql         Tables (3NF) + views that calculate public results
+db/seed.sql           Sample data
+db/roles.sql          Least-privilege database roles for RDS
+scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
+.ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
+```
+
+**Common updates**
+- Change page text staff can't edit yet: the matching file in `views/public/`.
+- Add a page: add a route in `routes/public.js` and a view in `views/public/`, then a link in `views/partials/site-header.ejs`.
+- Change colors or fonts: the `:root` block at the top of `public/css/site.css`.
+- Change the database: edit `db/schema.sql` and `db/seed.sql`, then run `npm start` locally to check they load.
+
+## Deploy to AWS (Elastic Beanstalk + RDS)
+
+1. **RDS PostgreSQL** (db.t4g.micro is enough): private subnets in 2 AZs, security group that only allows the Beanstalk instances, automated daily backups on.
+2. **Load the database** from CloudShell or a laptop that can reach RDS:
+   `RDS_HOSTNAME=... RDS_USERNAME=postgres RDS_PASSWORD=... npm run db:setup`, then run `db/roles.sql` (replace its passwords with ones stored in Secrets Manager).
+3. **Secrets Manager**: store `RDS_USERNAME` (`srca_app`), `RDS_PASSWORD` and `SESSION_SECRET`.
+4. **Beanstalk** (Node.js platform, load balanced, 2+ AZs, min 1 instance): add environment secrets that reference those Secrets Manager values, plus `RDS_HOSTNAME`. `.ebextensions/01-app.config` sets the health check to `/health`.
+5. **HTTPS**: ACM certificate for the custom domain, HTTPS listener on the load balancer, Route 53 record. The app also redirects HTTP to HTTPS.
+6. **Deploy**: `eb deploy` (or upload a zip of the repo without `node_modules`).
+7. **Check**: `https://your-domain/health` returns `{"status":"ok","database":"rds"}`.
+
+Sessions are stored in PostgreSQL so every server behind the load balancer shares them.
+
+## Requirements status
+
+Done = built and tested locally. Partial = works but not everything asked. Not yet = still to do.
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Public pages: home, about, our work (per pillar), impact map, businesses, accountability, get involved (3 paths), contact | Done | |
+| Results calculated from approved field data, with as-of date | Done | `public_results` and `business_latest` views in `db/schema.sql` |
+| Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
+| Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot field + keyword check + 5 per 15 min per IP |
+| Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
+| Staff login, MFA, roles (admin/editor/viewer) | Done | MFA required for every staff account |
+| Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
+| Field entry review: only approved entries go public | Done | |
+| Story/photo consent, guardian consent for children, withdraw removes from site | Done | |
+| Page drafts, publish by editor/admin, version history | Done | Home intro and About text |
+| Audit log of changes and exports | Done | App DB role cannot edit or delete it |
+| Field app: offline, GPS, metrics, photos resized on phone, auto sync, resume | Done | |
+| Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
+| Conflicts: both versions kept, staff choose | Done | Approving one rejects the other |
+| AI triage (value, spam, owner) + draft replies, staff approve, overrides logged | Done | See AI section |
+| AI donor update from field data | Not yet | |
+| AI accuracy test on 30+ inquiries | Not yet | Override log is in place to measure it |
+| University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
+| CRUD on all tables | Partial | Inquiries, contacts, notes, entries, stories, consents, pages, user roles. Not yet: projects, businesses, new users |
+| Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
+| WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. Needs a full Lighthouse/axe pass |
+| HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
+| Daily backups + tested restore | Not yet | Turn on RDS automated backups; restore once before launch |
+| SPF/DKIM/DMARC | Not yet | DNS records when SES is set up |
+| Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; full logo files not made |
+| Threat model, admin guide, runbook | Not yet | |
+| IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
+| IS 402: 3NF schema, SQL create + populate script | Done | ERD and normalization workbook are separate deliverables |
+| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Not yet | Steps above |
+
+## AI features
+
+- **Service:** Claude (Anthropic API), model `claude-haiku-4-5`, turned on by setting `AI_API_KEY`.
+- **Data sent:** only the inquiry's type, giving range and message text. Never beneficiary information or photos.
+- **Human review:** AI only suggests a value, an owner and a draft reply. Staff edit and click Send. Nothing is sent automatically. When staff change the suggested owner or edit the draft, it is logged in `ai_overrides`.
+- **If the service is down or no key is set:** keyword rules give the same fields, so the inbox keeps working.
+- **Cost:** about $0.001 per inquiry at Haiku pricing; under $1/month at SRCA's volume (check current pricing).
+
+## Testing
+
+- `npm test`: page smoke test (no browser needed).
+- Full browser test used during development: contact form errors and submit, sign in with MFA, reply, status/owner change, notes, CSV export, publish a page draft, and the airplane-mode test with 10 photo entries. All passed on 30 Nov 2026.
+
+## Notes for the team
+
+- `knex` was removed from dependencies: the app uses plain parameterized SQL through `src/db.js`.
+- The old `package-lock.json` was removed because it no longer matched the dependencies. Run `npm install` once and commit the new lockfile.
