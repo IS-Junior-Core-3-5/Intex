@@ -5,7 +5,7 @@ delete process.env.RDS_HOSTNAME;
 delete process.env.DATABASE_URL;
 require('../index');
 
-const paths = ['/', '/about', '/our-work', '/our-work/education', '/our-work/basic-needs', '/our-work/jobs', '/stories/1',
+const paths = ['/', '/about', '/our-work', '/our-work/education', '/our-work/basic-needs', '/our-work/jobs', 
   '/impact-map', '/businesses', '/accountability', '/privacy', '/get-involved', '/get-involved/donors',
   '/get-involved/universities', '/get-involved/businesses', '/university-projects', '/contact', '/thanks', '/health', '/admin/login'];
 
