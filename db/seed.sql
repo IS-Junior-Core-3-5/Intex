@@ -89,6 +89,10 @@ INSERT INTO entry_metrics (entry_id, people_served, employees, hours_worked, mon
  (4, 212, NULL, NULL, NULL), (5, 88, NULL, NULL, NULL), (6, 64, NULL, NULL, NULL),
  (7, NULL, 6, 720, 11400), (8, NULL, 4, 560, 5900), (10, NULL, 5, 300, 3100);
 
+-- One small sample photo (a 64x48 green placeholder PNG) on an approved entry, with consent recorded.
+INSERT INTO photos (client_uuid, entry_id, consent_id, mime_type, image_data, caption) VALUES
+ ('22222222-0000-4000-8000-000000000001', 1, 1, 'image/png', decode('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAARklEQVR42u3PAQkAMAgAMH0QYxjB/pHeQhC2BsuajsteHCcgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICCw5wOyaAD6+BqqIwAAAABJRU5ErkJggg==', 'base64'), 'Water station opening day');
+
 INSERT INTO stories (entry_id, project_id, consent_id, title, body, status, published_at) VALUES
  (1, 1, 1, 'When the water station opened, 46 families stopped walking to the river',
   'Before the station opened, families near Auki walked to the river twice a day for water. Grace Tanaboe, our field officer, recorded the first day: 46 families filled their containers in under an hour. The village water committee now keeps the station clean and reports problems to our crew.', 'published', '2026-10-20'),
@@ -102,3 +106,7 @@ INSERT INTO page_versions (page_slug, title, body, status, created_by, published
 INSERT INTO audit_log (user_id, action, entity, entity_id, detail, created_at) VALUES
  (1, 'approve', 'field_entry', '7', 'Approved October numbers for Honiara shave ice cafe', NOW() - INTERVAL '2 days'),
  (1, 'publish', 'story', '2', 'Published story: Mary is back in school in Gizo', NOW() - INTERVAL '2 days');
+
+-- Staff changed one AI suggestion (logged to measure AI accuracy).
+INSERT INTO ai_overrides (inquiry_id, field_name, ai_value, staff_value, user_id, created_at) VALUES
+ (5, 'owner', '3', '2', 1, NOW() - INTERVAL '9 days');
