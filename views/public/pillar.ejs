@@ -1,4 +1,5 @@
 <%- include('../partials/site-header') %>
+<% const pillarPhoto = { education: 'kids', 'basic-needs': 'water', jobs: 'build' }[pillar.slug] || 'team'; %>
 <section class="page-head"><div class="wrap"><p class="kicker">Our work</p><h1><%= pillar.name %></h1><p><%= pillar.goal %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
@@ -43,9 +44,9 @@
   <div class="pillar-media two-col section">
     <section aria-labelledby="pillar-photos-heading">
       <h2 id="pillar-photos-heading">Photos</h2>
-      <figure class="card pillar-photo">
-        <div role="img" aria-label="Illustrative photo placeholder" style="min-height:220px;border-radius:var(--radius);background:linear-gradient(140deg,var(--forest-tint),var(--white) 55%,var(--ochre-lt))"></div>
-        <figcaption><%= demo.photoCaption %> Replace with an approved photo after consent is recorded.</figcaption>
+      <figure class="pillar-photo">
+        <img src="/img/photos/<%= pillarPhoto %>.jpg" alt="<%= pillar.name %> work in the Solomon Islands" loading="lazy">
+        <figcaption>SR&amp;C <%= pillar.name.toLowerCase() %> work, Solomon Islands</figcaption>
       </figure>
       <% if (photos.length) { %>
         <h3 style="margin-top:24px">Approved community photos</h3>

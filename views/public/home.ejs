@@ -1,56 +1,64 @@
 <%- include('../partials/site-header') %>
-<section class="hero" aria-labelledby="hero-title">
-  <div class="wrap">
-    <div>
-      <% if (story) { %>
-        <p class="kicker"><%= story.project %>, <%= story.province %> Province</p>
-        <h1 id="hero-title"><%= story.title %>.</h1>
-      <% } else { %>
-        <h1 id="hero-title">Helping Solomon Island families learn, earn and stay well.</h1>
-      <% } %>
-      <p><%= intro.body %></p>
-      <div class="ctas">
-        <% if (story) { %><a class="btn btn-light" href="/stories/<%= story.story_id %>">Read the story</a><% } %>
-        <a class="textlink" href="/get-involved">Partner with us</a>
-      </div>
+<%
+  // Design 01 ("Cover"): full-bleed photo, short headline, horizontal stats bar, pillar bars.
+  // Every number comes from approved field entries (public_results / business_latest views).
+  const photo = { education: 'kids', 'basic-needs': 'water', jobs: 'build' };
+  const figure = {
+    education: [r.students_supported, 'students'],
+    'basic-needs': [r.people_with_water, 'people with clean water'],
+    jobs: [r.employed, 'people employed'],
+  };
+%>
+<section class="cover" aria-labelledby="hero-title">
+  <img src="/img/photos/kids.jpg" alt="Children outside their homes in a Solomon Islands village" fetchpriority="high">
+  <div class="cover-body">
+    <h1 id="hero-title">School. Water. Work.</h1>
+    <% if (intro.body) { %><p><%= intro.body %></p><% } %>
+    <div class="cover-ctas">
+      <a class="btn btn-light" href="/get-involved/donors">Give</a>
+      <a class="btn btn-outline-light" href="/get-involved">Partner with us</a>
     </div>
-    <figure class="arch" style="margin:0">
-      <svg viewBox="0 0 400 460" aria-hidden="true"><circle cx="200" cy="170" r="64" fill="#1E4636" opacity=".55"/><path d="M80 460c10-110 70-170 120-170s110 60 120 170z" fill="#1E4636" opacity=".55"/><path d="M0 330h400v130H0z" fill="#C8891F" opacity=".25"/></svg>
-      <figcaption>Field photos appear here once they are approved and consent is recorded.</figcaption>
-    </figure>
+  </div>
+  <div class="stats-bar" aria-label="Results so far">
+    <div><b><%= fmtNum(r.students_supported) %></b><span>students supported</span></div>
+    <div><b><%= fmtNum(r.people_with_water) %></b><span>people with clean water</span></div>
+    <div><b><%= fmtNum(r.water_shelter_sites) %></b><span>water and shelter sites</span></div>
+    <div><b><%= fmtNum(r.employed) %></b><span>people employed</span></div>
   </div>
 </section>
-<div class="weave" role="presentation"></div>
-
-<section class="wrap section" aria-labelledby="results-title">
-  <h2 id="results-title" class="sr">Our results</h2>
-  <p class="since">So far we have supported <b><%= fmtNum(r.students_supported) %> students</b> with school fees, brought clean water to <b><%= fmtNum(r.people_with_water) %> people</b> at <%= r.water_shelter_sites %> sites, and employ <b><%= fmtNum(r.employed) %> people</b> in our businesses.</p>
-  <p class="asof">Calculated from field reports our staff have approved, as of <%= fmtDate(r.as_of) %>. <a href="/accountability#how-we-count">How we count</a></p>
-</section>
+<p class="asof-bar">From approved field entries, as of <%= fmtDate(r.as_of) %>. <a href="/accountability#how-we-count">How we count</a></p>
 
 <section class="wrap section" aria-labelledby="pillars-title">
-  <h2 id="pillars-title">What we work on</h2>
-  <div class="pillar-list">
-    <% pillars.forEach(p => { %>
-      <article class="pillar">
-        <h3><%= p.name %></h3>
-        <p><%= p.goal %></p>
-        <a href="/our-work/<%= p.slug %>">See <%= p.name.toLowerCase() %> projects</a>
-      </article>
+  <h2 id="pillars-title">Three pillars</h2>
+  <div class="bar-rows">
+    <% pillars.forEach(p => { const f = figure[p.slug]; %>
+      <a class="bar-row" href="/our-work/<%= p.slug %>">
+        <img src="/img/photos/<%= photo[p.slug] || 'team' %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
+        <span class="t"><%= p.name %></span>
+        <% if (f) { %><span class="n"><%= fmtNum(f[0]) %> <%= f[1] %></span><% } %>
+        <span class="go" aria-hidden="true">→</span>
+      </a>
     <% }) %>
   </div>
 </section>
 
-<section class="wrap section" aria-labelledby="involve-title">
+<% if (story) { %>
+<section class="wrap section" aria-labelledby="story-title">
   <div class="story-band">
     <div>
-      <h2 id="involve-title">Every gift goes to work in a village you can see on our map.</h2>
-      <p>Funders can review our governance documents and annual report, and talk to a named person about results.</p>
+      <p class="kicker" style="color:var(--ink-2)"><%= story.project %>, <%= story.province %></p>
+      <h2 id="story-title"><%= story.title %></h2>
     </div>
-    <div class="row-actions">
-      <a class="btn btn-primary" href="/get-involved/donors">Give to SRCA</a>
-      <a class="btn" href="/impact-map">Open the impact map</a>
-    </div>
+    <div class="row-actions"><a class="btn" href="/stories/<%= story.story_id %>">Read the story</a><a class="btn" href="/impact-map">Open the map</a></div>
+  </div>
+</section>
+<% } %>
+
+<section class="paths" aria-label="Get involved">
+  <div class="wrap">
+    <a href="/get-involved/donors">Donors →</a>
+    <a href="/get-involved/universities">Universities →</a>
+    <a href="/get-involved/businesses">Businesses →</a>
   </div>
 </section>
 <%- include('../partials/site-footer') %>
