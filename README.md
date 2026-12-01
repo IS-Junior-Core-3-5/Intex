@@ -52,7 +52,7 @@ With no database settings, Knex uses an **in-memory PostgreSQL** (PGlite) loaded
 ```
 index.js              App setup: security headers, sessions, HTTPS redirect, /health
 routes/public.js      Public pages + the inquiry form (validation, spam checks, auto-reply)
-routes/admin.js       Login, inbox (Lite CRM), field entry review, stories/consent, pages, users, audit
+routes/admin.js       Login, inbox (Lite CRM), field entry review, projects/businesses, stories/consent, pages, users, audit
 routes/field.js       Field app page
 routes/field-api.js   Offline sync API (no duplicates, conflict handling)
 src/db.js             Knex setup: `pg` driver for RDS, PGlite for local in-memory
@@ -78,6 +78,7 @@ intex_erd.png         ERD, matches db/schema.sql
 Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/).
 
 **Common updates**
+- Add or edit a project, business or province: staff admin → **Projects** (`/admin/projects`). Deactivating a project hides it from the public site and field app but keeps its records.
 - Change page text staff can't edit yet: the matching file in `views/public/`.
 - Add a page: add a route in `routes/public.js` and a view in `views/public/`, then a link in `views/partials/site-header.ejs`.
 - Change colors or fonts: the `:root` block at the top of `public/css/site.css`.

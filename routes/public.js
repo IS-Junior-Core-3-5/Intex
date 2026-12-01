@@ -30,6 +30,7 @@ const publicStories = (filter = q => q) => filter(knex('stories as s')
   .join('provinces as pv', 'pv.province_id', 'p.province_id')
   .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
   .where('s.status', 'published')
+  .where('p.is_active', true)
   .whereNull('c.withdrawn_at')
   .select('s.story_id', 's.title', 's.body', 's.published_at', 'p.name as project', 'pv.name as province', 'pl.slug as pillar')
   .orderBy('s.published_at', 'desc'));
@@ -97,7 +98,7 @@ router.get('/our-work/:slug', async (req, res, next) => {
         .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
         .join('projects as p', 'p.project_id', 'e.project_id')
         .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
-        .where({ 'pl.slug': pillar.slug, 'e.review_status': 'approved' })
+        .where({ 'pl.slug': pillar.slug, 'e.review_status': 'approved', 'p.is_active': true })
         .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
         .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
           .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at'))
@@ -131,6 +132,7 @@ router.get('/businesses', async (req, res) => {
     .join('projects as p', 'p.project_id', 'b.project_id')
     .join('provinces as pv', 'pv.province_id', 'p.province_id')
     .leftJoin('business_latest as bl', 'bl.project_id', 'b.project_id')
+    .where('p.is_active', true)
     .select('p.project_id', 'p.name', 'p.started_on', 'pv.name as province', 'b.what_it_does', 'b.monthly_cost_to_run',
       'bl.employees', 'bl.hours_worked', 'bl.monthly_revenue', 'bl.entry_date')
     .orderBy('p.started_on');
@@ -298,7 +300,8 @@ router.get('/photos/:id', async (req, res, next) => {
   if (!Number.isInteger(id)) return next();
   const p = await knex('photos as ph')
     .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
-    .where({ 'ph.photo_id': id, 'e.review_status': 'approved' })
+    .join('projects as p', 'p.project_id', 'e.project_id')
+    .where({ 'ph.photo_id': id, 'e.review_status': 'approved', 'p.is_active': true })
     // Needs at least one consent, and no person in the photo may have withdrawn.
     .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
     .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')

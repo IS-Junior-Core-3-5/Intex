@@ -1,0 +1,146 @@
+<%- include('../partials/admin-header') %>
+<%
+  const canEdit = user.role !== 'viewer';
+  const isNew = mode === 'new';
+  const action = isNew ? '/admin/projects' : `/admin/projects/${project.project_id}`;
+  const ro = canEdit ? '' : 'disabled';
+  const err = k => errors[k] ? `<span class="error-text" id="${k}-error">${errors[k]}</span>` : '';
+  const cls = k => errors[k] ? 'field has-error' : 'field';
+  const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
+  const projectErrors = ['name', 'pillar_id', 'province_id', 'latitude', 'longitude', 'summary', 'started_on'].filter(k => errors[k]);
+%>
+<p><a href="/admin/projects">← All projects</a></p>
+<div class="toolbar">
+  <h1 style="font-size:32px;margin:0"><%= isNew ? 'Add a project' : (project.name || 'Edit project') %></h1>
+  <% if (!isNew) { %>
+    <span class="status-dot s-<%= project.is_active ? 'approved' : 'rejected' %>"><%= project.is_active ? 'Active' : 'Inactive' %></span>
+  <% } %>
+</div>
+<% if (!canEdit) { %><p class="notice">Viewers can read projects but not change them.</p><% } %>
+
+<% if (Object.keys(errors).length) { %>
+<div class="error-summary" role="alert">
+  <h2 style="font-size:20px">Check <%= Object.keys(errors).length === 1 ? 'one thing' : Object.keys(errors).length + ' things' %> before saving</h2>
+  <ul><% Object.keys(errors).forEach(k => { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
+</div>
+<% } %>
+
+<section class="card">
+  <h2 style="font-size:22px">Project details</h2>
+  <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="<%= cls('name') %>">
+      <label for="name">Project name</label>
+      <input type="text" id="name" name="name" maxlength="120" required value="<%= values.name %>" <%- desc('name') %> <%- ro %>>
+      <%- err('name') %>
+    </div>
+
+    <div class="form-grid">
+      <div class="<%= cls('pillar_id') %>">
+        <label for="pillar_id">Pillar</label>
+        <select id="pillar_id" name="pillar_id" required <%- desc('pillar_id') %> <%- ro %>>
+          <option value="">Choose a pillar</option>
+          <% pillars.forEach(p => { %><option value="<%= p.pillar_id %>" <%= String(values.pillar_id) === String(p.pillar_id) ? 'selected' : '' %>><%= p.name %></option><% }) %>
+        </select>
+        <%- err('pillar_id') %>
+      </div>
+      <div class="<%= cls('province_id') %>">
+        <label for="province_id">Province</label>
+        <select id="province_id" name="province_id" required <%- desc('province_id') %> <%- ro %>>
+          <option value="">Choose a province</option>
+          <% provinces.forEach(pv => { %><option value="<%= pv.province_id %>" <%= String(values.province_id) === String(pv.province_id) ? 'selected' : '' %>><%= pv.name %></option><% }) %>
+        </select>
+        <%- err('province_id') %>
+      </div>
+      <div class="<%= cls('started_on') %>">
+        <label for="started_on">Start date</label>
+        <input type="date" id="started_on" name="started_on" required value="<%= values.started_on %>" <%- desc('started_on') %> <%- ro %>>
+        <%- err('started_on') %>
+      </div>
+      <div class="<%= cls('latitude') %>">
+        <label for="latitude">Latitude <span class="hint">-90 to 90</span></label>
+        <input type="number" id="latitude" name="latitude" step="any" min="-90" max="90" required value="<%= values.latitude %>" <%- desc('latitude') %> <%- ro %>>
+        <%- err('latitude') %>
+      </div>
+      <div class="<%= cls('longitude') %>">
+        <label for="longitude">Longitude <span class="hint">-180 to 180</span></label>
+        <input type="number" id="longitude" name="longitude" step="any" min="-180" max="180" required value="<%= values.longitude %>" <%- desc('longitude') %> <%- ro %>>
+        <%- err('longitude') %>
+      </div>
+    </div>
+
+    <div class="<%= cls('summary') %>">
+      <label for="summary">Summary</label>
+      <textarea id="summary" name="summary" required <%- desc('summary') %> <%- ro %>><%= values.summary %></textarea>
+      <%- err('summary') %>
+    </div>
+
+    <div class="<%= cls('is_active') %>">
+      <label class="check"><input type="checkbox" name="is_active" <%= values.is_active ? 'checked' : '' %> <%- ro %>>Active. Show this project on the public site and in the field app.</label>
+    </div>
+
+    <% if (canEdit) { %>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit"><%= isNew ? 'Create project' : 'Save project' %></button>
+      <a class="btn" href="/admin/projects">Cancel</a>
+    </div>
+    <% } %>
+  </form>
+</section>
+
+<% if (!isNew) { %>
+<section class="card" style="margin-top:24px">
+  <h2 style="font-size:22px">Business profile</h2>
+  <p class="muted small">Optional. Projects with a business profile appear on the public <a href="/businesses">business profiles</a> page. Monthly costs are shown in Solomon Islands dollars (SBD).</p>
+  <% if (canEdit) { %>
+  <form method="post" action="/admin/projects/<%= project.project_id %>/business">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="<%= cls('what_it_does') %>">
+      <label for="what_it_does">What the business does</label>
+      <textarea id="what_it_does" name="what_it_does" <%- desc('what_it_does') %>><%= business ? business.what_it_does : '' %></textarea>
+      <%- err('what_it_does') %>
+    </div>
+    <div class="<%= cls('monthly_cost_to_run') %>">
+      <label for="monthly_cost_to_run">Monthly cost to run (SBD)</label>
+      <input type="number" id="monthly_cost_to_run" name="monthly_cost_to_run" min="0" step="0.01" value="<%= business && business.monthly_cost_to_run != null ? business.monthly_cost_to_run : '' %>" <%- desc('monthly_cost_to_run') %>>
+      <%- err('monthly_cost_to_run') %>
+    </div>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit"><%= business ? 'Save business profile' : 'Add business profile' %></button>
+    </div>
+  </form>
+  <% if (business) { %>
+  <form method="post" action="/admin/projects/<%= project.project_id %>/business/remove" style="margin-top:12px" data-confirm="Remove the business profile for <%= project.name %>? The project and its field entries are kept.">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn btn-small btn-danger" type="submit">Remove business profile</button>
+  </form>
+  <% } %>
+  <% } else if (business) { %>
+    <p><%= business.what_it_does %></p>
+    <p class="muted small">Monthly cost to run: <%= fmtNum(business.monthly_cost_to_run) %> SBD</p>
+  <% } else { %>
+    <p class="muted">No business profile yet.</p>
+  <% } %>
+</section>
+
+<section class="card" style="margin-top:24px">
+  <h2 style="font-size:22px">Records</h2>
+  <% if (stats) { %>
+  <div class="facts">
+    <div><dt>Field entries</dt><dd><%= fmtNum(stats.entries) %></dd></div>
+    <div><dt>Approved</dt><dd><%= fmtNum(stats.approved) %></dd></div>
+    <div><dt>Waiting for review</dt><dd><%= fmtNum(stats.pending) %></dd></div>
+    <div><dt>Stories</dt><dd><%= fmtNum(stories) %></dd></div>
+  </div>
+  <% } %>
+  <p class="muted small">Only approved field entries count toward the public results. Review them in <a href="/admin/field-entries">field entries</a>.</p>
+  <% if (canEdit) { %>
+  <form method="post" action="/admin/projects/<%= project.project_id %>/active">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="active" value="<%= project.is_active ? 'false' : 'true' %>">
+    <button class="btn btn-small <%= project.is_active ? 'btn-danger' : '' %>" type="submit" <% if (project.is_active) { %>data-confirm="Deactivate <%= project.name %>? It will disappear from the public site and field app. Its records are kept."<% } %>><%= project.is_active ? 'Deactivate project' : 'Activate project' %></button>
+  </form>
+  <% } %>
+</section>
+<% } %>
+<%- include('../partials/admin-footer') %>

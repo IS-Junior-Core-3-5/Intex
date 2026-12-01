@@ -1,0 +1,76 @@
+<%- include('../partials/admin-header') %>
+<% const canEdit = user.role !== 'viewer'; %>
+<div class="toolbar">
+  <h1 style="font-size:32px;margin:0">Projects and businesses</h1>
+  <% if (canEdit) { %><a class="btn btn-primary btn-small" href="/admin/projects/new">Add a project</a><% } %>
+</div>
+<p class="muted">Projects feed the public impact map, pillar pages and business profiles. Only active projects are public and appear in the field app.</p>
+
+<% if (!projects.length) { %>
+  <p class="card empty">No projects yet. Add the first one to put it on the public site.</p>
+<% } else { %>
+<div class="scroll"><table class="data">
+  <thead><tr><th>Project</th><th>Pillar</th><th>Province</th><th>Status</th><th>Records</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody><% projects.forEach(p => { %>
+    <tr>
+      <td><a href="/admin/projects/<%= p.project_id %>"><b><%= p.name %></b></a><br><span class="muted small">Started <%= fmtDate(p.started_on) %></span></td>
+      <td><%= p.pillar %></td>
+      <td><%= p.province %></td>
+      <td><span class="status-dot s-<%= p.is_active ? 'approved' : 'rejected' %>"><%= p.is_active ? 'Active' : 'Inactive' %></span><% if (p.what_it_does) { %><br><span class="muted small">Business profile</span><% } %></td>
+      <td><%= fmtNum(p.entry_count) %> entries<br><%= fmtNum(p.story_count) %> stories</td>
+      <td class="row-actions">
+        <a class="btn btn-small" href="/admin/projects/<%= p.project_id %>">Edit</a>
+        <% if (canEdit) { %>
+          <form method="post" action="/admin/projects/<%= p.project_id %>/active">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="active" value="<%= p.is_active ? 'false' : 'true' %>">
+            <button class="btn btn-small <%= p.is_active ? 'btn-danger' : '' %>" type="submit" <% if (p.is_active) { %>data-confirm="Deactivate <%= p.name %>? It will disappear from the public site and field app. Its records are kept."<% } %>><%= p.is_active ? 'Deactivate' : 'Activate' %></button>
+          </form>
+        <% } %>
+      </td>
+    </tr>
+  <% }) %></tbody>
+</table></div>
+<% } %>
+
+<section class="card" style="margin-top:32px">
+  <h2 style="font-size:22px">Provinces</h2>
+  <p class="muted small">Provinces are used on the impact map and in the project form. A province with projects cannot be deleted.</p>
+  <% if (canEdit) { %>
+  <form method="post" action="/admin/provinces" class="row-actions" style="margin-bottom:16px">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label class="sr" for="province-name">New province name</label>
+    <input type="text" id="province-name" name="name" maxlength="60" placeholder="Add a province" required>
+    <button class="btn btn-small btn-primary" type="submit">Add province</button>
+  </form>
+  <% } %>
+  <% if (!provinces.length) { %>
+    <p class="muted">No provinces yet. Add one so projects can be created.</p>
+  <% } else { %>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Province</th><th>Projects</th><th><span class="sr">Actions</span></th></tr></thead>
+    <tbody><% provinces.forEach(pv => { %>
+      <tr>
+        <td>
+          <form method="post" action="/admin/provinces/<%= pv.province_id %>/rename" class="row-actions">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <label class="sr" for="province-<%= pv.province_id %>">Name for <%= pv.name %></label>
+            <input type="text" id="province-<%= pv.province_id %>" name="name" value="<%= pv.name %>" maxlength="60" <%= canEdit ? '' : 'disabled' %>>
+            <% if (canEdit) { %><button class="btn btn-small" type="submit">Rename</button><% } %>
+          </form>
+        </td>
+        <td><%= fmtNum(pv.project_count) %></td>
+        <td>
+          <% if (canEdit && !pv.project_count) { %>
+          <form method="post" action="/admin/provinces/<%= pv.province_id %>/delete" data-confirm="Delete the province <%= pv.name %>?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn btn-small btn-danger" type="submit">Delete</button>
+          </form>
+          <% } else { %><span class="muted small"><%= pv.project_count ? 'In use' : 'Unused' %></span><% } %>
+        </td>
+      </tr>
+    <% }) %></tbody>
+  </table></div>
+  <% } %>
+</section>
+<%- include('../partials/admin-footer') %>

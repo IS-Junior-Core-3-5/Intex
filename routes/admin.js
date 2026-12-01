@@ -13,6 +13,11 @@ const { requireStaff, requireRole } = auth;
 const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
 const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
 
+// A real calendar date in YYYY-MM-DD form (the regex alone would let 2026-13-45 reach the database).
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+// PostgreSQL reports a duplicate unique value (e.g. two projects with one name) as 23505.
+const isUniqueViolation = err => err && (err.code === '23505' || /unique/i.test(err.message || ''));
+
 // ---------- login ----------
 // Email + password only (the team decided two-step sign-in isn't needed for this site).
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
@@ -365,6 +370,298 @@ router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, re
   await audit(req, 'publish', 'page', v.page_slug, `Published version ${id}`);
   req.session.flash = 'Published. The public page now shows this version.';
   res.redirect(`/admin/pages?page=${v.page_slug}`);
+});
+
+// ---------- projects and businesses ----------
+// Projects are what appear on the public impact map, pillar pages and business profiles.
+// Staff build them here; the field app picks up new active projects automatically.
+const blankProject = () => ({
+  name: '', pillar_id: '', province_id: '', latitude: '', longitude: '', summary: '',
+  started_on: new Date().toISOString().slice(0, 10), is_active: true,
+});
+const projectValues = p => ({
+  ...p,
+  latitude: p.latitude == null ? '' : String(p.latitude),
+  longitude: p.longitude == null ? '' : String(p.longitude),
+  started_on: p.started_on ? new Date(p.started_on).toISOString().slice(0, 10) : '',
+});
+
+function parseProject(body) {
+  const values = {
+    name: String(body.name || '').trim(),
+    pillar_id: String(body.pillar_id || '').trim(),
+    province_id: String(body.province_id || '').trim(),
+    latitude: String(body.latitude ?? '').trim(),
+    longitude: String(body.longitude ?? '').trim(),
+    summary: String(body.summary || '').trim(),
+    started_on: String(body.started_on || '').trim(),
+    is_active: body.is_active === 'on',
+  };
+  const errors = {};
+  if (!values.name) errors.name = 'Enter a project name.';
+  else if (values.name.length > 120) errors.name = 'Use 120 characters or fewer.';
+  if (!/^\d+$/.test(values.pillar_id)) errors.pillar_id = 'Choose a pillar.';
+  if (!/^\d+$/.test(values.province_id)) errors.province_id = 'Choose a province.';
+  const lat = Number(values.latitude);
+  const lon = Number(values.longitude);
+  if (values.latitude === '' || !Number.isFinite(lat) || lat < -90 || lat > 90) errors.latitude = 'Latitude must be a number from -90 to 90.';
+  if (values.longitude === '' || !Number.isFinite(lon) || lon < -180 || lon > 180) errors.longitude = 'Longitude must be a number from -180 to 180.';
+  if (!values.summary) errors.summary = 'Write a short summary.';
+  if (!isDate(values.started_on)) errors.started_on = 'Choose a start date.';
+  return { values, errors };
+}
+
+function parseBusiness(body) {
+  const values = {
+    what_it_does: String(body.what_it_does || '').trim(),
+    monthly_cost_to_run: String(body.monthly_cost_to_run ?? '').trim(),
+  };
+  const errors = {};
+  const cost = Number(values.monthly_cost_to_run);
+  if (!values.what_it_does) errors.what_it_does = 'Describe what the business does.';
+  if (values.monthly_cost_to_run === '' || !Number.isFinite(cost) || cost < 0 || cost > 99999999.99) {
+    errors.monthly_cost_to_run = 'Enter a monthly cost from 0 to 99,999,999.99.';
+  }
+  return { values, errors };
+}
+
+async function projectOptions() {
+  const [pillars, provinces] = await Promise.all([
+    knex('pillars').select('pillar_id', 'name').orderBy('pillar_id'),
+    knex('provinces').select('province_id', 'name').orderBy('name'),
+  ]);
+  return { pillars, provinces };
+}
+
+async function projectDetail(projectId) {
+  const [business, stats, stories] = await Promise.all([
+    knex('businesses').where('project_id', projectId).first(),
+    knex('field_entries').where('project_id', projectId)
+      .select(
+        knex.raw('COUNT(*)::int AS entries'),
+        knex.raw("COUNT(*) FILTER (WHERE review_status = 'approved')::int AS approved"),
+        knex.raw("COUNT(*) FILTER (WHERE review_status = 'pending')::int AS pending"),
+      ).first(),
+    knex('stories').where('project_id', projectId).count({ n: '*' }).first(),
+  ]);
+  return { business: business || null, stats, stories: Number(stories.n) };
+}
+
+router.get('/projects', async (req, res) => {
+  const [projects, provinces] = await Promise.all([
+    knex('projects as p')
+      .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+      .join('provinces as pv', 'pv.province_id', 'p.province_id')
+      .leftJoin('businesses as b', 'b.project_id', 'p.project_id')
+      .select('p.project_id', 'p.name', 'p.started_on', 'p.is_active',
+        'pl.name as pillar', 'pv.name as province', 'b.what_it_does',
+        knex('field_entries as e').whereRaw('e.project_id = p.project_id').select(knex.raw('COUNT(*)::int')).as('entry_count'),
+        knex('stories as s').whereRaw('s.project_id = p.project_id').select(knex.raw('COUNT(*)::int')).as('story_count'))
+      .orderBy([{ column: 'p.is_active', order: 'desc' }, { column: 'p.name' }]),
+    knex('provinces as pv')
+      .select('pv.province_id', 'pv.name',
+        knex('projects as p').whereRaw('p.province_id = pv.province_id').select(knex.raw('COUNT(*)::int')).as('project_count'))
+      .orderBy('pv.name'),
+  ]);
+  res.render('admin/projects', { title: 'Projects', projects, provinces });
+});
+
+router.get('/projects/new', async (req, res) => {
+  const { pillars, provinces } = await projectOptions();
+  res.render('admin/project-form', {
+    title: 'Add a project', mode: 'new', project: null, values: blankProject(), errors: {},
+    pillars, provinces, business: null, stats: null, stories: 0,
+  });
+});
+
+router.post('/projects', requireRole('editor'), async (req, res) => {
+  const { values, errors } = parseProject(req.body);
+  const { pillars, provinces } = await projectOptions();
+  if (!errors.pillar_id && !(await knex('pillars').where('pillar_id', Number(values.pillar_id)).first('pillar_id'))) {
+    errors.pillar_id = 'Choose a pillar.';
+  }
+  if (!errors.province_id && !(await knex('provinces').where('province_id', Number(values.province_id)).first('province_id'))) {
+    errors.province_id = 'Choose a province.';
+  }
+  const renderErrors = () => res.status(422).render('admin/project-form', {
+    title: 'Add a project', mode: 'new', project: null, values, errors,
+    pillars, provinces, business: null, stats: null, stories: 0,
+  });
+  if (Object.keys(errors).length) return renderErrors();
+
+  let projectId;
+  try {
+    const [row] = await knex('projects').insert({
+      name: values.name.slice(0, 120),
+      pillar_id: Number(values.pillar_id),
+      province_id: Number(values.province_id),
+      latitude: Number(values.latitude),
+      longitude: Number(values.longitude),
+      summary: values.summary,
+      started_on: values.started_on,
+      is_active: values.is_active,
+    }).returning('project_id');
+    projectId = row.project_id;
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    errors.name = 'Another project already uses that name.';
+    return renderErrors();
+  }
+  await audit(req, 'create', 'project', projectId, values.name);
+  req.session.flash = 'Project created.';
+  res.redirect(`/admin/projects/${projectId}`);
+});
+
+router.get('/projects/:id', async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  const project = await knex('projects as p')
+    .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+    .join('provinces as pv', 'pv.province_id', 'p.province_id')
+    .where('p.project_id', id)
+    .select('p.*', 'pl.name as pillar', 'pv.name as province')
+    .first();
+  if (!project) return next();
+  const [options, detail] = await Promise.all([projectOptions(), projectDetail(id)]);
+  res.render('admin/project-form', {
+    title: project.name, mode: 'edit', project, values: projectValues(project), errors: {},
+    ...options, ...detail,
+  });
+});
+
+router.post('/projects/:id', requireRole('editor'), async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  const project = await knex('projects').where('project_id', id).first();
+  if (!project) return next();
+
+  const { values, errors } = parseProject(req.body);
+  const [options, detail] = await Promise.all([projectOptions(), projectDetail(id)]);
+  if (!errors.pillar_id && !(await knex('pillars').where('pillar_id', Number(values.pillar_id)).first('pillar_id'))) {
+    errors.pillar_id = 'Choose a pillar.';
+  }
+  if (!errors.province_id && !(await knex('provinces').where('province_id', Number(values.province_id)).first('province_id'))) {
+    errors.province_id = 'Choose a province.';
+  }
+  const renderErrors = () => res.status(422).render('admin/project-form', {
+    title: project.name, mode: 'edit', project: { ...project, ...values }, values, errors,
+    ...options, ...detail,
+  });
+  if (Object.keys(errors).length) return renderErrors();
+
+  try {
+    await knex('projects').where('project_id', id).update({
+      name: values.name.slice(0, 120),
+      pillar_id: Number(values.pillar_id),
+      province_id: Number(values.province_id),
+      latitude: Number(values.latitude),
+      longitude: Number(values.longitude),
+      summary: values.summary,
+      started_on: values.started_on,
+      is_active: values.is_active,
+    });
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    errors.name = 'Another project already uses that name.';
+    return renderErrors();
+  }
+  await audit(req, 'update', 'project', id, values.name);
+  req.session.flash = 'Project saved.';
+  res.redirect(`/admin/projects/${id}`);
+});
+
+// Deactivate instead of delete: entries, photos and stories keep pointing at the project.
+router.post('/projects/:id/active', requireRole('editor'), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.redirect('/admin/projects');
+  const active = req.body.active !== 'false';
+  const changed = await knex('projects').where('project_id', id).update({ is_active: active });
+  if (changed) await audit(req, active ? 'activate' : 'deactivate', 'project', id);
+  req.session.flash = active ? 'Project is active and public again.' : 'Project deactivated. It is hidden from the public site and field app.';
+  res.redirect(active ? `/admin/projects/${id}` : '/admin/projects');
+});
+
+router.post('/projects/:id/business', requireRole('editor'), async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  const project = await knex('projects').where('project_id', id).first();
+  if (!project) return next();
+
+  const { values, errors } = parseBusiness(req.body);
+  if (Object.keys(errors).length) {
+    const [options, detail] = await Promise.all([projectOptions(), projectDetail(id)]);
+    return res.status(422).render('admin/project-form', {
+      title: project.name, mode: 'edit', project, values: projectValues(project), errors,
+      ...options, business: { ...detail.business, ...values }, stats: detail.stats, stories: detail.stories,
+    });
+  }
+  await knex('businesses')
+    .insert({ project_id: id, what_it_does: values.what_it_does, monthly_cost_to_run: Number(values.monthly_cost_to_run) })
+    .onConflict('project_id')
+    .merge({ what_it_does: values.what_it_does, monthly_cost_to_run: Number(values.monthly_cost_to_run) });
+  await audit(req, 'save_business', 'project', id);
+  req.session.flash = 'Business profile saved. It now appears on the public business profiles page.';
+  res.redirect(`/admin/projects/${id}`);
+});
+
+router.post('/projects/:id/business/remove', requireRole('editor'), async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  await knex('businesses').where('project_id', id).del();
+  await audit(req, 'remove_business', 'project', id);
+  req.session.flash = 'Business profile removed. Field entries and results are unchanged.';
+  res.redirect(`/admin/projects/${id}`);
+});
+
+// Provinces are a lookup used by project forms and the public map.
+router.post('/provinces', requireRole('editor'), async (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  if (!name) {
+    req.session.flash = 'Enter a province name.';
+  } else {
+    try {
+      const [row] = await knex('provinces').insert({ name }).returning('province_id');
+      await audit(req, 'create', 'province', row.province_id, name);
+      req.session.flash = 'Province added.';
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      req.session.flash = 'That province already exists.';
+    }
+  }
+  res.redirect('/admin/projects');
+});
+
+router.post('/provinces/:id/rename', requireRole('editor'), async (req, res) => {
+  const id = Number(req.params.id);
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  if (name && Number.isInteger(id)) {
+    try {
+      const changed = await knex('provinces').where('province_id', id).update({ name });
+      if (changed) {
+        await audit(req, 'update', 'province', id, name);
+        req.session.flash = 'Province renamed.';
+      }
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      req.session.flash = 'Another province already uses that name.';
+    }
+  }
+  res.redirect('/admin/projects');
+});
+
+router.post('/provinces/:id/delete', requireRole('editor'), async (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isInteger(id)) {
+    const used = await knex('projects').where('province_id', id).first('project_id');
+    if (used) {
+      req.session.flash = 'That province still has projects. Move or deactivate them first.';
+    } else {
+      await knex('provinces').where('province_id', id).del();
+      await audit(req, 'delete', 'province', id);
+      req.session.flash = 'Province deleted.';
+    }
+  }
+  res.redirect('/admin/projects');
 });
 
 // ---------- users and audit log (admins) ----------
