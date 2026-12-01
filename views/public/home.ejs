@@ -30,7 +30,7 @@
     <div><b><%= fmtNum(r.employed) %></b><span>people employed</span></div>
   </div>
 </section>
-<p class="asof-bar">From approved field entries, as of <%= fmtDate(r.as_of) %>. <a href="/accountability#how-we-count">How we count</a></p>
+<p class="asof-bar">From approved field entries, as of <%= fmtDate(r.as_of) %>. <a href="/impact">See all impact</a> · <a href="/impact#how-we-count">How we count</a></p>
 
 <section class="wrap section" aria-labelledby="pillars-title">
   <h2 id="pillars-title">Three pillars</h2>
@@ -53,7 +53,7 @@
       <h2 id="involve-title"><%= copy.involvementHeading || 'Get involved' %></h2>
       <% if (copy.involvementText) { %><p><%= copy.involvementText %></p><% } %>
     </div>
-    <div class="row-actions"><a class="btn" href="/accountability">Accountability</a></div>
+    <div class="row-actions"><a class="btn" href="/impact">See our impact</a></div>
   </div>
 </section>
 <% } %>

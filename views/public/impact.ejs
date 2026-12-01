@@ -1,0 +1,81 @@
+<%- include('../partials/site-header') %>
+<%# Impact: one page with the key indicators, the project map and where the money goes (formerly /impact-map and /accountability). %>
+<section class="page-head"><div class="wrap"><h1>Impact</h1><p><%= mapCopy.introduction %></p></div></section>
+
+<section class="wrap section" aria-labelledby="indicators-title">
+  <h2 id="indicators-title">Key indicators</h2>
+  <div class="stat-row">
+    <div class="stat"><b><%= fmtNum(r.students_supported) %></b><span>students supported</span></div>
+    <div class="stat"><b><%= fmtNum(r.people_with_water) %></b><span>people with clean water</span></div>
+    <div class="stat"><b><%= fmtNum(r.water_shelter_sites) %></b><span>water and shelter sites</span></div>
+    <div class="stat"><b><%= fmtNum(r.employed) %></b><span>people employed</span></div>
+  </div>
+  <p class="asof">From approved field reports, as of <%= fmtDate(r.as_of) %>. <a href="#how-we-count">How we count</a></p>
+</section>
+
+<section id="map" class="wrap section" aria-labelledby="map-title">
+  <h2 id="map-title">Where we work</h2>
+  <nav id="impact-map-filters" class="path-tabs" aria-label="Filter by pillar">
+    <a href="/impact#map" <%- !filter ? 'aria-current="page"' : '' %>>All projects</a>
+    <% Object.entries(pillarPages).forEach(([slug, pillar]) => { if (!pillar.name) return; %>
+      <a href="/impact?pillar=<%= slug %>#map" <%- filter === slug ? 'aria-current="page"' : '' %>><%= pillar.name %></a>
+    <% }) %>
+  </nav>
+  <div class="map-wrap">
+    <figure style="margin:0">
+      <div id="impact-map" class="map impact-map" role="region" aria-label="Interactive map of projects in the Solomon Islands"
+        data-source="/api/impact-map" hidden></div>
+      <p id="impact-map-status" class="small muted" role="status" hidden></p>
+      <noscript><p class="small muted">Enable JavaScript to use the interactive map. You can browse all projects in the list.</p></noscript>
+      <figcaption class="legend">
+        <% Object.entries(pillarPages).forEach(([slug, pillar]) => { if (!pillar.name) return; %>
+          <span><i class="dot d-<%= slug %>"></i><%= pillar.name %></span>
+        <% }) %>
+      </figcaption>
+    </figure>
+    <div id="impact-map-results">
+      <h3 id="impact-project-count" aria-live="polite" style="font-size:28px">Projects (<%= projects.length %>)</h3>
+      <p id="impact-project-empty" <%= projects.length ? 'hidden' : '' %>>No projects are listed for this filter.</p>
+      <ul id="impact-project-list" class="list-rows">
+        <% projects.forEach(p => {
+          const value = p.pillar === 'jobs' ? p.employees : p.people_served;
+          const label = p.pillar === 'jobs' ? 'people employed' : p.pillar === 'education' ? 'students' : 'people served';
+        %>
+          <li id="project-<%= p.project_id %>">
+            <div>
+              <i class="dot d-<%= p.pillar %>"></i><b><%= p.name %></b><br>
+              <span class="muted small"><%= p.province %>. <%= p.last_report ? 'Last approved report ' + fmtDate(p.last_report) : 'No approved report yet' %></span>
+              <% if (p.summary) { %><p class="small"><%= p.summary %></p><% } %>
+              <% if (p.photo) { %>
+                <figure class="pillar-photo impact-project-photo">
+                  <img src="/photos/<%= p.photo.photo_id %>" alt="<%= p.photo.caption || ('Photo from ' + p.name) %>" loading="lazy">
+                  <% if (p.photo.caption) { %><figcaption><%= p.photo.caption %></figcaption><% } %>
+                </figure>
+              <% } %>
+              <% if (p.business_project_id != null) { %><a href="/businesses#business-<%= p.business_project_id %>">View business profile</a><% } %>
+            </div>
+            <% if (value != null) { %><span class="num"><%= fmtNum(value) %><br><span class="muted small"><%= label %></span></span><% } %>
+          </li>
+        <% }) %>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="money" class="wrap section two-col" aria-labelledby="money-title">
+  <div>
+    <h2 id="money-title">Where the money goes</h2>
+    <p><%= moneyCopy.spending %></p>
+    <% if (breakdown.length && moneyCopy.sampleSpendingNote) { %><p class="muted small"><%= moneyCopy.sampleSpendingNote %></p><% } %>
+    <% breakdown.forEach(([label, pct]) => { %>
+      <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px"><span><%= label %></span><b><%= pct %>%</b></div><div class="progress"><i style="width:<%= pct %>%"></i></div></div>
+    <% }) %>
+    <h2 id="how-we-count" style="margin-top:40px">How we count results</h2>
+    <p><%= moneyCopy.methodology %></p>
+  </div>
+  <aside>
+    <div class="card"><h3>Annual reports</h3><p><%= moneyCopy.annualReports %> <a href="<%= moneyCopy.annualReportUrl || '/contact' %>"><%= moneyCopy.annualReportUrl ? 'Open annual report' : 'Contact us' %></a></p></div>
+    <div class="card"><h3>Governance documents</h3><p><%= moneyCopy.governance %> <a href="<%= moneyCopy.governanceUrl || '/contact' %>"><%= moneyCopy.governanceUrl ? 'Open governance document' : 'Contact us' %></a></p></div>
+  </aside>
+</section>
+<%- include('../partials/site-footer') %>
