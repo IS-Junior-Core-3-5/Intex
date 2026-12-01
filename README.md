@@ -69,10 +69,12 @@ db/roles.sql          Least-privilege database roles for RDS
 scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test),
                       create-admin.js, check-db.js, check-site.js (see "Checking a deployment")
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
-docs/architecture/    System architecture and data-flow diagrams
+docs/architecture/    System architecture and data-flow diagrams (final FigJam exports)
+docs/database/        Normalization workbook (UNF → 3NF → surrogate keys)
+intex_erd.png         ERD, matches db/schema.sql
 ```
 
-Architecture and data-flow diagrams: [docs/architecture](docs/architecture/).
+Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/).
 
 **Common updates**
 - Change page text staff can't edit yet: the matching file in `views/public/`.
@@ -147,7 +149,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; full logo files not made |
 | Threat model, admin guide, runbook | Not yet | |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
-| IS 402: 3NF schema, SQL create + populate script | Done | ERD and normalization workbook are separate deliverables |
+| IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables, matches `db/schema.sql`). Normalization steps: `docs/database/intex_database.xlsx` |
 | IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Not yet | Steps above |
 
 ## AI features
