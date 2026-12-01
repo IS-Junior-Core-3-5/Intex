@@ -138,14 +138,6 @@ router.get('/our-work/:slug', async (req, res, next) => {
   res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r, demo });
 });
 
-router.get('/stories/:id', async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return next();
-  const [story] = await publicStories(q => q.where('s.story_id', id));
-  if (!story) return next();
-  res.render('public/story', { title: story.title, story });
-});
-
 async function impactMapProjects(filter) {
   const projectsQuery = projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
   const photosQuery = publicFieldPhotos().where('p.is_active', true).distinctOn('p.project_id')
