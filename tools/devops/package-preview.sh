@@ -25,6 +25,10 @@ mtime=$(TZ=UTC git show -s --format=%cd --date=format:%Y%m%d%H%M.%S "$sha")
 TZ=UTC touch -t "$mtime" "$temp/$proxy" "$temp/$hook"
 (
   cd "$temp"
+  # Preview options live on the preview environment. Keep production settings out.
+  if [[ -n "$(git ls-tree "$sha" -- .ebextensions)" ]]; then
+    zip -q -d "git-$sha.zip" '.ebextensions' '.ebextensions/*'
+  fi
   # The instance hook runs locally before Beanstalk marks a deployment successful.
   export TZ=UTC
   zip -q -X "git-$sha.zip" "$proxy" "$hook"
