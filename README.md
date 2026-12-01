@@ -1,6 +1,4 @@
 # Intex
-Repository for intex fall 2026
-
 Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 
 ## Team (Section 3, Group 5)
@@ -8,6 +6,9 @@ Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 - Brinley Gregory: Scrum Master
 - Andrew Gardner: Developer
 - Jack Mair: Developer
+
+## Live Site Deployed on AWS
+- https://solomonrise.3-05.is404.net/
 
 ## Project links
 - Trello: https://trello.com/b/Mx27rQ4D/intex
@@ -104,6 +105,14 @@ Do these in order the first time:
 3. Create the first staff login (a fresh database has none):
    `ADMIN_PASSWORD='at least 12 characters' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... npm run db:create-admin -- you@srca.org "Your Name"`
    The password is read from `ADMIN_PASSWORD`, never printed, and stored only as a bcrypt hash. Running it again for the same email resets that account's password.
+   An optional third argument sets the role (`admin`, `editor` or `viewer`; default `admin`). To recreate the four test accounts on RDS:
+   ```bash
+   export ADMIN_PASSWORD='ChangeMe!2026' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=...
+   npm run db:create-admin -- admin@srca.org  "Mere Tafe"     admin
+   npm run db:create-admin -- editor@srca.org "John Kiriau"   editor
+   npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
+   npm run db:create-admin -- viewer@srca.org "Ruth Aleve"    viewer
+   ```
 4. Deploy to Beanstalk.
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
@@ -112,6 +121,8 @@ Do these in order the first time:
    - Also run `node tools/devops/verify.mjs public https://your-domain` for the certificate and HTTP-to-HTTPS redirect.
 
 **"nginx ... request never reached the app"**: on Beanstalk, nginx sits in front of Node. An nginx error page (it says "nginx" at the bottom) means nginx answered, not our app. **502** = the Node app is not running or crashed (check the Beanstalk logs; often a missing `SESSION_SECRET` or `RDS_*` setting). **504** = the app is stuck, often waiting on the database. **404** from nginx = the request is not being passed to the app.
+
+`TRUST_PROXY_HOPS` (default 2 in production: ALB + nginx) tells Express how many proxies to trust so rate limits use the visitor's real IP.
 
 Sessions are stored in the `sessions` table through Knex (connect-session-knex), so every server behind the load balancer shares them. The bundled AWS trust certificates verify the RDS server in us-east-1. Database setup leaves sample data out by default. Use `npm run db:setup -- --seed` only for a disposable test database.
 
@@ -135,7 +146,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Audit log of changes and exports | Done | App DB role cannot edit or delete it |
 | Field app: offline, GPS, metrics, photos resized on phone, auto sync, resume | Done | |
 | Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
-| Conflicts: both versions kept, staff choose | Done | Approving one rejects the other |
+| Conflicts: both versions kept, staff choose | Partial | Server side works and re-sends no longer duplicate; the phone does not yet send `base_version` and `version` is never incremented |
 | AI triage (value, spam, owner) + draft replies, staff approve, overrides logged | Done | See AI section |
 | AI donor update from field data | Not yet | |
 | AI accuracy test on 30+ inquiries | Not yet | Override log is in place to measure it |
@@ -150,7 +161,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Threat model, admin guide, runbook | Not yet | |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
 | IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables, matches `db/schema.sql`). Normalization steps: `docs/database/intex_database.xlsx` |
-| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Not yet | Steps above |
+| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
 
 ## AI features
 

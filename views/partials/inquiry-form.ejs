@@ -1,0 +1,62 @@
+<%
+  const err = k => errors[k] ? `<span class="error-text" id="${k}-error">${errors[k]}</span>` : '';
+  const cls = k => errors[k] ? 'field has-error' : 'field';
+  const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
+  const val = k => values[k] == null ? '' : values[k];
+  const labels = { donor: 'I want to give (individual donor)', funder: 'I represent a foundation or funder', university: 'I am from a university', business: 'I am from a business', volunteer: 'I want to volunteer or mentor', other: 'Something else' };
+%>
+<div class="wrap section" style="max-width:860px">
+  <h2>Tell us how you would like to get involved</h2>
+  <% if (Object.keys(errors).length) { %>
+    <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
+      <h2 style="font-size:20px">Check <%= Object.keys(errors).length === 1 ? 'one thing' : Object.keys(errors).length + ' things' %> before sending</h2>
+      <ul><% Object.keys(errors).forEach(k => { %><li><a href="#<%= k === 'pillars' || k === 'support' ? k + '-group' : k %>"><%= errors[k] %></a></li><% }) %></ul>
+    </div>
+  <% } %>
+  <form id="inquiry-form" method="post" action="/get-involved" novalidate data-inquiry-form>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="source_page" value="<%= val('source_page') %>">
+    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+
+    <div class="<%= cls('inquiry_type') %>">
+      <label for="inquiry_type">What best describes you?</label>
+      <select id="inquiry_type" name="inquiry_type" required <%- desc('inquiry_type') %>>
+        <option value="">Choose one</option>
+        <% TYPES.forEach(t => { %><option value="<%= t %>" <%= val('inquiry_type') === t ? 'selected' : '' %>><%= labels[t] %></option><% }) %>
+      </select><%- err('inquiry_type') %>
+    </div>
+
+    <div class="form-grid">
+      <div class="<%= cls('full_name') %>"><label for="full_name">Your name</label><input type="text" id="full_name" name="full_name" autocomplete="name" required value="<%= val('full_name') %>" <%- desc('full_name') %>><%- err('full_name') %></div>
+      <div class="<%= cls('email') %>"><label for="email">Email</label><input type="email" id="email" name="email" autocomplete="email" required value="<%= val('email') %>" <%- desc('email') %>><%- err('email') %></div>
+      <div class="field"><label for="phone">Phone <span class="hint">Optional</span></label><input type="tel" id="phone" name="phone" autocomplete="tel" value="<%= val('phone') %>"></div>
+      <div class="<%= cls('country') %>"><label for="country">Country</label><input type="text" id="country" name="country" autocomplete="country-name" required value="<%= val('country') %>" <%- desc('country') %>><%- err('country') %></div>
+      <div class="field"><label for="state_region">State or region <span class="hint">Optional</span></label><input type="text" id="state_region" name="state_region" autocomplete="address-level1" value="<%= val('state_region') %>"></div>
+      <div class="<%= cls('organization') %>" data-show-for="funder university business volunteer other"><label for="organization">Organization <span class="hint">Needed for funders, universities and businesses</span></label><input type="text" id="organization" name="organization" autocomplete="organization" value="<%= val('organization') %>" <%- desc('organization') %>><%- err('organization') %></div>
+      <div class="field" data-show-for="funder university business volunteer other"><label for="org_role">Your role <span class="hint">Optional</span></label><input type="text" id="org_role" name="org_role" autocomplete="organization-title" value="<%= val('org_role') %>"></div>
+      <div class="<%= cls('giving_range') %>" data-show-for="donor funder"><label for="giving_range">Giving range <span class="hint">Donors and funders</span></label>
+        <select id="giving_range" name="giving_range" <%- desc('giving_range') %>><option value="">Choose a range</option><% RANGES.forEach(r => { %><option <%= val('giving_range') === r ? 'selected' : '' %>><%= r %></option><% }) %></select><%- err('giving_range') %></div>
+      <div class="<%= cls('university_program') %>" data-show-for="university"><label for="university_program">University and program <span class="hint">Universities</span></label><input type="text" id="university_program" name="university_program" value="<%= val('university_program') %>" <%- desc('university_program') %>><%- err('university_program') %></div>
+    </div>
+
+    <fieldset class="<%= errors.pillars ? 'has-error' : '' %>" id="pillars-group">
+      <legend>Which areas interest you?</legend>
+      <div class="checks"><% pillars.forEach(p => { %><label class="check"><input type="checkbox" name="pillars" value="<%= p.pillar_id %>" <%= (values.pillars || []).map(Number).includes(p.pillar_id) ? 'checked' : '' %>><%= p.name %></label><% }) %></div>
+      <%- err('pillars') %>
+    </fieldset>
+    <fieldset class="<%= errors.support ? 'has-error' : '' %>" id="support-group">
+      <legend>How would you like to help?</legend>
+      <div class="checks"><% SUPPORT.forEach(s => { %><label class="check"><input type="checkbox" name="support" value="<%= s %>" <%= (values.support || []).includes(s) ? 'checked' : '' %>><%= s.charAt(0).toUpperCase() + s.slice(1) %></label><% }) %></div>
+      <%- err('support') %>
+    </fieldset>
+
+    <div class="<%= cls('message') %>"><label for="message">Message</label><textarea id="message" name="message" required <%- desc('message') %>><%= val('message') %></textarea><%- err('message') %></div>
+
+    <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter === 'yes' ? 'checked' : '' %>>Send me SRCA's newsletter (about 4 a year)</label>
+    <div class="<%= errors.consent ? 'has-error' : '' %>" id="consent">
+      <label class="check"><input type="checkbox" name="consent" value="yes" required <%- desc('consent') %> <%= values.consent === 'yes' ? 'checked' : '' %>><span>I agree that SRCA may contact me about this message. See our <a href="/privacy">privacy policy</a>.</span></label>
+      <%- err('consent') %>
+    </div>
+    <p style="margin-top:24px"><button class="btn btn-primary" type="submit">Send message</button></p>
+  </form>
+</div>

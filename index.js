@@ -19,7 +19,9 @@ const { csrf, fmtDate, fmtNum } = require('./src/helpers');
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
-app.set('trust proxy', 1); // the load balancer terminates HTTPS and tells us via X-Forwarded-Proto
+// Beanstalk has two proxies in front of Node: the ALB and nginx on the instance. Trusting only 1 hop
+// makes req.ip the ALB's address, so every visitor shares one rate-limit bucket.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || (isProd ? 2 : 1)));
 
 // Health check for the load balancer and Beanstalk. Must stay fast and not need a login.
 app.get('/health', async (req, res) => {
@@ -53,6 +55,8 @@ app.use(helmet({
     },
   },
   hsts: isProd,
+  // Send the Referer to our own pages only, so the contact form can record its source page.
+  referrerPolicy: { policy: 'same-origin' },
 }));
 app.use(compression()); // gzip keeps pages small on slow 3G
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
@@ -73,6 +77,16 @@ if (db.usingRds) {
 }
 app.use(session(sessionOptions));
 
+// Re-check the signed-in staff member on every request, so a role change or a deactivated
+// account takes effect at once instead of when the 8-hour session runs out.
+app.use(async (req, res, next) => {
+  if (!req.session.user) return next();
+  const fresh = await knex('staff_users').where({ user_id: req.session.user.user_id, is_active: true }).first('role');
+  if (!fresh) delete req.session.user;
+  else req.session.user.role = fresh.role;
+  next();
+});
+
 // Values every view can use.
 app.use((req, res, next) => {
   res.locals.user = req.session.user || null;
@@ -92,8 +106,15 @@ app.use('/api/field', require('./routes/field-api'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Page not found', message: 'That page does not exist. Check the address or go back to the home page.' }));
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).render('error', { title: 'Something went wrong', message: 'The page could not load. Try again in a minute. If it keeps happening, tell an admin.' });
+  // Body-parser errors (bad JSON, body too large) happen before the middleware that sets
+  // res.locals.user, so the error page itself crashed and Express showed a raw stack trace.
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error(err);
+  // The field app reads JSON from /api, so answer it in JSON.
+  if (req.path.startsWith('/api/')) return res.status(status).json({ error: status === 500 ? 'server_error' : 'bad_request' });
+  res.locals.user ??= null;
+  res.locals.path ??= req.path;
+  res.status(status).render('error', { title: 'Something went wrong', message: 'The page could not load. Try again in a minute. If it keeps happening, tell an admin.' });
 });
 
 db.ready()

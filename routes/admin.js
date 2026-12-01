@@ -20,17 +20,21 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHe
 
 router.get('/login', (req, res) => res.render('admin/login', { title: 'Staff sign in', error: null }));
 
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', loginLimiter, async (req, res, next) => {
   const user = await auth.findUserByEmail(req.body.email || '');
   if (!(await auth.checkPassword(user, req.body.password || ''))) {
     return res.status(401).render('admin/login', { title: 'Staff sign in', error: 'That email and password don\'t match. Check both and try again.' });
   }
   // Regenerate the session on login so an old session id can't be reused (session fixation).
   const returnTo = req.session.returnTo;
-  req.session.regenerate(async () => {
-    req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
-    await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
-    res.redirect(returnTo && returnTo.startsWith('/') ? returnTo : '/admin');
+  // Errors inside this callback are outside Express's promise handling, so pass them to next().
+  req.session.regenerate(async err => {
+    if (err) return next(err);
+    try {
+      req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
+      await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
+      res.redirect(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/admin');
+    } catch (e) { next(e); }
   });
 });
 
@@ -98,6 +102,7 @@ function readFilters(req, res) {
   } else {
     const raw = (req.headers.cookie || '').match(/(?:^|;\s*)inbox_filters=([^;]+)/);
     try { f = JSON.parse(decodeURIComponent(raw ? raw[1] : '{}')); } catch { f = {}; }
+    if (!f || typeof f !== 'object') f = {}; // a cookie of "null" used to crash the inbox with a 500
   }
   f.tab = f.tab || 'needs-reply';
   return f;
@@ -156,7 +161,9 @@ router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => 
     .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_owner_user_id', 'c.status', 'c.owner_user_id').first();
   if (!row) return res.redirect('/admin/inquiries');
   const status = STATUSES.includes(req.body.status) ? req.body.status : row.status;
-  const owner = /^\d+$/.test(req.body.owner || '') ? Number(req.body.owner) : null;
+  let owner = /^\d+$/.test(req.body.owner || '') ? Number(req.body.owner) : null;
+  // An id that is not an active staff member used to fail the foreign key with a 500; keep the current owner instead.
+  if (owner !== null && !(await knex('staff_users').where({ user_id: owner, is_active: true }).first('user_id'))) owner = row.owner_user_id;
   await knex('contacts').where('contact_id', row.contact_id).update({ status, owner_user_id: owner });
   if (owner !== row.ai_owner_user_id && owner !== row.owner_user_id) {
     await knex('ai_overrides').insert({
@@ -199,7 +206,8 @@ router.post('/inquiries/:id/reply', requireRole('editor'), async (req, res) => {
 router.post('/contacts/:id/notes', requireRole('editor'), async (req, res) => {
   const contactId = Number(req.params.id);
   const body = String(req.body.note || '').trim();
-  if (body) {
+  // Unknown contact id used to fail the foreign key with a 500.
+  if (body && await knex('contacts').where('contact_id', contactId).first('contact_id')) {
     await knex('contact_notes').insert({ contact_id: contactId, user_id: req.session.user.user_id, body: body.slice(0, 4000) });
     await audit(req, 'add_note', 'contact', contactId);
   }
@@ -208,10 +216,13 @@ router.post('/contacts/:id/notes', requireRole('editor'), async (req, res) => {
 
 router.post('/contacts/:id/people', requireRole('editor'), async (req, res) => {
   const contactId = Number(req.params.id);
-  if (String(req.body.full_name || '').trim()) {
+  // Text is cut to the column widths in db/schema.sql (longer values used to fail with a 500),
+  // and an unknown contact id is ignored instead of failing the foreign key.
+  const cut = (v, max) => String(v || '').trim().slice(0, max) || null;
+  if (cut(req.body.full_name, 120) && await knex('contacts').where('contact_id', contactId).first('contact_id')) {
     await knex('contact_people').insert({
-      contact_id: contactId, full_name: req.body.full_name.trim(),
-      email: req.body.email || null, phone: req.body.phone || null, org_role: req.body.org_role || null,
+      contact_id: contactId, full_name: cut(req.body.full_name, 120),
+      email: cut(req.body.email, 255), phone: cut(req.body.phone, 40), org_role: cut(req.body.org_role, 120),
     });
     await audit(req, 'add_person', 'contact', contactId);
   }
@@ -226,7 +237,7 @@ router.get('/export.csv', requireRole('admin'), async (req, res) => {
     .orderBy('c.contact_id');
   const cols = Object.keys(rows[0] || { contact_id: '' });
   // Prefix cells starting with = + - @ so spreadsheets don't run them as formulas (CSV injection).
-  const cell = v => { let s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
+  const cell = v => { let s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
   const csv = [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
   await audit(req, 'export', 'contacts', null, `Exported ${rows.length} contacts to CSV`);
   res.attachment(`srca-contacts-${new Date().toISOString().slice(0, 10)}.csv`).type('text/csv').send(csv);
