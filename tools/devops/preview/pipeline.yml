@@ -60,7 +60,7 @@ Resources:
               - s3:GetObjectVersion
               - s3:GetObjectAcl
               - s3:GetObjectVersionAcl
-            Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/CheckedPre/*
+            Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex-team-roll/CheckedPre/*
   RolloutRole:
     Type: AWS::IAM::Role
     Properties:
@@ -86,7 +86,9 @@ Resources:
                   - s3:GetBucketLocation
                   - s3:GetBucketVersioning
                   - s3:GetBucketAcl
-                Resource: !GetAtt ReleaseBucket.Arn
+                Resource:
+                  - !GetAtt ReleaseBucket.Arn
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
               - Effect: Allow
                 Action:
                   - s3:GetObject
@@ -103,10 +105,10 @@ Resources:
                   - s3:GetObjectAcl
                   - s3:GetObjectVersionAcl
                 # CodePipeline truncates long pipeline names in its private artifact keys.
-                Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex-team-roll/CheckedPre/*
               - Effect: Allow
                 Action: s3:PutObjectAcl
-                Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-roll/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex-team-roll/CheckedPre/*
                 Condition:
                   StringEquals:
                     s3:x-amz-acl: bucket-owner-full-control
@@ -190,7 +192,7 @@ Resources:
       RoleArn: !GetAtt RolloutRole.Arn
       ArtifactStore:
         Type: S3
-        Location: !Ref ReleaseBucket
+        Location: !Sub elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
       Stages:
         - Name: Source
           Actions:
