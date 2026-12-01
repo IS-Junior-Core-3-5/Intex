@@ -49,10 +49,12 @@ const projectsWithResults = (filter = q => q) => {
   return filter(knex('projects as p')
     .join('provinces as pv', 'pv.province_id', 'p.province_id')
     .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+    .leftJoin('business_latest as bl', 'bl.project_id', 'p.project_id')
     .where('p.is_active', true)
     .select('p.project_id', 'p.name', 'p.summary', 'p.latitude', 'p.longitude', 'p.started_on',
       'pv.name as province', 'pl.slug as pillar', 'pl.name as pillar_name',
-      latestPeople.as('people_served'), lastReport.as('last_report'))
+      latestPeople.as('people_served'), lastReport.as('last_report'),
+      'bl.employees', 'bl.monthly_revenue')
     .orderBy('p.name'));
 };
 
@@ -77,11 +79,23 @@ router.get('/our-work', async (req, res) => {
 router.get('/our-work/:slug', async (req, res, next) => {
   const pillar = await knex('pillars').where('slug', req.params.slug).first();
   if (!pillar) return next();
-  const [projects, stories] = await Promise.all([
+  const [projects, stories, photos] = await Promise.all([
     projectsWithResults(q => q.where('pl.slug', pillar.slug)),
     publicStories(q => q.where('pl.slug', pillar.slug)),
+    knex('photos as ph')
+      .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
+      .join('projects as p', 'p.project_id', 'e.project_id')
+      .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+      .where({ 'pl.slug': pillar.slug, 'e.review_status': 'approved' })
+      // A public photo needs at least one consent, and none of its subjects may have withdrawn.
+      .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
+      .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
+        .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at'))
+      .select('ph.photo_id', 'ph.caption', 'p.name as project')
+      .orderBy('ph.created_at', 'desc')
+      .limit(12),
   ]);
-  res.render('public/pillar', { title: pillar.name, pillar, projects, stories, r: await results() });
+  res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r: await results() });
 });
 
 router.get('/stories/:id', async (req, res, next) => {

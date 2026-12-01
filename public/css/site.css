@@ -130,6 +130,11 @@ img { max-width: 100%; height: auto; }
 @media (min-width: 900px) { .two-col { grid-template-columns: 1.4fr 1fr; } }
 .card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s5); }
 .card + .card { margin-top: var(--s4); }
+.pillar-photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s4); }
+.pillar-photo { margin: 0; padding: var(--s3); }
+.pillar-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.pillar-photo figcaption { margin-top: var(--s2); color: var(--ink-2); font-size: 15px; }
+.pillar-story + .pillar-story { margin-top: var(--s4); }
 .progress { height: 12px; background: var(--forest-tint); border-radius: var(--pill); overflow: hidden; margin: var(--s2) 0; }
 .progress i { display: block; height: 100%; background: var(--forest-2); }
 .path-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s5) 0; }

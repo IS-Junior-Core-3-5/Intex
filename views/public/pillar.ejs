@@ -1,23 +1,60 @@
 <%- include('../partials/site-header') %>
 <section class="page-head"><div class="wrap"><p class="kicker">Our work</p><h1><%= pillar.name %></h1><p><%= pillar.goal %></p></div></section>
 <div class="weave" role="presentation"></div>
-<div class="wrap section two-col">
-  <div>
-    <h2>Projects</h2>
-    <ul class="list-rows">
-      <% projects.forEach(p => { %>
-        <li><span><b><%= p.name %></b><br><span class="muted small"><%= p.province %> Province. <%= p.summary %></span></span>
-          <span class="num"><%= p.people_served != null ? fmtNum(p.people_served) : '' %><br><span class="muted small"><%= p.people_served != null ? (pillar.slug === 'education' ? 'students' : 'people served') : (p.last_report ? '' : 'First report pending') %></span></span></li>
-      <% }) %>
-    </ul>
-    <p class="asof" style="margin-top:12px">From approved field reports, as of <%= fmtDate(r.as_of) %>.</p>
+<div class="wrap section">
+  <section aria-labelledby="pillar-projects-heading">
+    <h2 id="pillar-projects-heading">Projects and results</h2>
+    <% if (projects.length) { %>
+      <ul class="list-rows">
+        <% projects.forEach(p => {
+          const result = pillar.slug === 'jobs' ? p.employees : p.people_served;
+          const resultLabel = pillar.slug === 'jobs' ? 'people employed' : (pillar.slug === 'education' ? 'students' : 'people served');
+        %>
+          <li>
+            <span><b><%= p.name %></b><br><span class="muted small"><%= p.province %> Province. <%= p.summary %></span></span>
+            <span class="num"><%= result != null ? fmtNum(result) : '' %><br><span class="muted small"><%= result != null ? resultLabel : (p.last_report ? 'No matching result in latest report' : 'First report pending') %></span>
+              <% if (pillar.slug === 'jobs' && p.monthly_revenue != null) { %><br><span class="muted small">$<%= fmtNum(p.monthly_revenue) %> monthly revenue</span><% } %>
+            </span>
+          </li>
+        <% }) %>
+      </ul>
+      <p class="asof" style="margin-top:12px">Results are from approved field reports, as of <%= fmtDate(r.as_of) %>.</p>
+    <% } else { %>
+      <p class="muted">Project results will appear here as approved field reports are added.</p>
+    <% } %>
+  </section>
+
+  <div class="pillar-media two-col section">
+    <section aria-labelledby="pillar-photos-heading">
+      <h2 id="pillar-photos-heading">Photos</h2>
+      <% if (photos.length) { %>
+        <div class="pillar-photo-grid">
+          <% photos.forEach(photo => { %>
+            <figure class="pillar-photo card">
+              <img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy">
+              <figcaption><%= photo.caption || photo.project %></figcaption>
+            </figure>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="muted">Photos will appear here when approved and consented images are available.</p>
+      <% } %>
+    </section>
+
+    <section aria-labelledby="pillar-stories-heading">
+      <h2 id="pillar-stories-heading">Success stories</h2>
+      <% if (stories.length) { stories.forEach(s => { %>
+        <article class="card pillar-story">
+          <h3><a href="/stories/<%= s.story_id %>"><%= s.title %></a></h3>
+          <p class="muted small"><%= s.project %>, <%= fmtDate(s.published_at) %></p>
+          <p><%= s.body %></p>
+          <a class="btn btn-small" href="/stories/<%= s.story_id %>">Read story</a>
+        </article>
+      <% }) } else { %>
+        <p class="muted">Success stories will appear here when approved stories with current consent are available.</p>
+      <% } %>
+    </section>
   </div>
-  <aside>
-    <h2>Stories</h2>
-    <% if (stories.length) { stories.forEach(s => { %>
-      <article class="card"><h3><a href="/stories/<%= s.story_id %>"><%= s.title %></a></h3><p class="muted small"><%= s.project %>, <%= fmtDate(s.published_at) %></p></article>
-    <% }) } else { %><p class="muted">No stories yet for this pillar. Our field team adds them with each person's consent.</p><% } %>
-    <a class="btn btn-primary" href="/contact?type=donor">Support <%= pillar.name.toLowerCase() %></a>
-  </aside>
+  <p><a class="btn btn-primary" href="/contact?type=donor">Support <%= pillar.name.toLowerCase() %></a></p>
 </div>
 <%- include('../partials/site-footer') %>
