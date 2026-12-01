@@ -1,19 +1,33 @@
 {
-  "name": "intex1",
+  "name": "srca-intex",
   "version": "1.0.0",
-  "description": "",
+  "description": "Solomon Rise & Care Association: public site, staff admin site and offline field app (BYU INTEX Fall 2026, Section 3 Group 5)",
   "license": "ISC",
-  "author": "",
   "type": "commonjs",
   "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "db:setup": "node scripts/db-setup.js",
+    "test": "node scripts/smoke-test.js"
   },
   "dependencies": {
-    "ejs": "^7.0.2",
-    "express": "^5.3.0",
-    "express-session": "^1.19.0",
-    "knex": "^3.3.0",
-    "pg": "^8.23.1"
+    "@electric-sql/pglite": "^0.3.0",
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.4",
+    "connect-pg-simple": "^10.0.0",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.4.0",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "multer": "^2.0.0",
+    "nodemailer": "^6.9.16",
+    "otplib": "^12.0.1",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4"
   }
 }
