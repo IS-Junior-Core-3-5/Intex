@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private PostgreSQL for the INTEX production application
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  PrivateSubnetACidr:
+    Type: String
+    Default: 10.20.10.0/24
+  PrivateSubnetBCidr:
+    Type: String
+    Default: 10.20.11.0/24
+  AvailabilityZoneA:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1a
+  AvailabilityZoneB:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1b
+  PostgresVersion:
+    Type: String
+    Default: '17.12'
+Resources:
+  DatabaseSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VpcId
+      AvailabilityZone: !Ref AvailabilityZoneA
+      CidrBlock: !Ref PrivateSubnetACidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: srca-intex-db-private-a
+  DatabaseSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VpcId
+      AvailabilityZone: !Ref AvailabilityZoneB
+      CidrBlock: !Ref PrivateSubnetBCidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: srca-intex-db-private-b
+  DatabaseRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VpcId
+  DatabaseSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref DatabaseRoutes
+      SubnetId: !Ref DatabaseSubnetA
+  DatabaseSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref DatabaseRoutes
+      SubnetId: !Ref DatabaseSubnetB
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    DependsOn:
+      - DatabaseSubnetARoutes
+      - DatabaseSubnetBRoutes
+    Properties:
+      DBSubnetGroupDescription: INTEX private database subnets in two availability zones
+      SubnetIds:
+        - !Ref DatabaseSubnetA
+        - !Ref DatabaseSubnetB
+  ProductionApplicationSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Dedicated network identity for INTEX production Beanstalk instances
+      VpcId: !Ref VpcId
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL ingress from INTEX production application instances
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !GetAtt ProductionApplicationSecurityGroup.GroupId
+  AppDatabaseSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: srca-intex/production/database-app
+      Description: Credentials for the restricted PostgreSQL application login
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"srca_app"}'
+        GenerateStringKey: password
+        PasswordLength: 48
+        ExcludePunctuation: true
+  AppSessionSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: srca-intex/production/session
+      Description: Express session signing key for the production application
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Retain
+    Properties:
+      DBInstanceIdentifier: srca-intex-production
+      DBName: srca
+      Engine: postgres
+      EngineVersion: !Ref PostgresVersion
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 7
+      AutoMinorVersionUpgrade: true
+      DeletionProtection: true
+      CopyTagsToSnapshot: true
+      ManageMasterUserPassword: true
+      MasterUsername: postgres
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups:
+        - !GetAtt DatabaseSecurityGroup.GroupId
+Outputs:
+  DatabaseHost:
+    Value: !GetAtt Database.Endpoint.Address
+  MasterSecretArn:
+    Value: !GetAtt Database.MasterUserSecret.SecretArn
+  AppDatabaseSecretArn:
+    Value: !Ref AppDatabaseSecret
+  AppSessionSecretArn:
+    Value: !Ref AppSessionSecret
+  ProductionApplicationSecurityGroupId:
+    Value: !GetAtt ProductionApplicationSecurityGroup.GroupId
+  DatabaseSecurityGroupId:
+    Value: !GetAtt DatabaseSecurityGroup.GroupId
+  DatabaseSubnetAId:
+    Value: !Ref DatabaseSubnetA
+  DatabaseSubnetBId:
+    Value: !Ref DatabaseSubnetB
