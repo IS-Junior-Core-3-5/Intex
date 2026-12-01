@@ -46,6 +46,15 @@ Resources:
                     aws:ResourceTag/Environment: team-preview
                   ArnLike:
                     elasticbeanstalk:FromApplicationVersion: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
+              # Beanstalk checks its existing regional bucket before using it.
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:GetBucketPolicy
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
               - Effect: Allow
                 Action:
                   - s3:GetObject
