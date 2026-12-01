@@ -8,6 +8,31 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.setAttribute('aria-expanded', String(open));
   });
 
+  // Our work submenu: support touch, keyboard, and pointer users.
+  document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
+    const toggle = dropdown.querySelector('.nav-dropdown-button');
+    if (!toggle) return;
+    toggle.addEventListener('click', () => {
+      const open = dropdown.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+    dropdown.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        dropdown.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      }
+    });
+  });
+  document.addEventListener('click', event => {
+    document.querySelectorAll('.nav-dropdown.open').forEach(dropdown => {
+      if (!dropdown.contains(event.target)) {
+        dropdown.classList.remove('open');
+        dropdown.querySelector('.nav-dropdown-button')?.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+
   // Inquiry form: only show fields that apply to the chosen inquiry type.
   const form = document.querySelector('[data-inquiry-form]');
   if (form) {
