@@ -21,16 +21,14 @@ Resources:
             Condition:
               StringEquals:
                 'token.actions.githubusercontent.com:aud': sts.amazonaws.com
-                'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5/Intex:ref:refs/heads/main
+                'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5@324248632/Intex@1478495718:ref:refs/heads/main
       Policies:
         - PolicyName: DeployOnlyToTeamPreview
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action:
-                  - elasticbeanstalk:DescribeEnvironments
-                  - elasticbeanstalk:DescribeConfigurationSettings
+                Action: elasticbeanstalk:DescribeEnvironments
                 Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
               - Effect: Allow
                 Action: elasticbeanstalk:DescribeApplicationVersions
