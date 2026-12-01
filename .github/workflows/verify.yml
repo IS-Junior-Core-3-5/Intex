@@ -78,8 +78,9 @@ jobs:
         with:
           role-to-assume: ${{ vars.INTEX_PREVIEW_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
+          allowed-account-ids: '305740358700'
           role-session-name: intex-preview-${{ github.run_id }}
           role-duration-seconds: 1500
-      - name: Deploy and verify the team preview
+      - name: Hand off the tested bundle to CodePipeline and verify the preview
         if: steps.package.outputs.current == 'true'
         run: bash tools/devops/deploy-preview.sh "$GITHUB_SHA" "$RUNNER_TEMP/intex-preview/preview-$GITHUB_SHA.zip"

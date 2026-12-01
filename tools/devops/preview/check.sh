@@ -2,6 +2,7 @@
 set -euo pipefail
 
 origin=${1:-http://127.0.0.1}
+expected_sha=${2:-}
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 
@@ -37,4 +38,9 @@ for path in /admin/login /contact /field /api/field; do
   [[ $(status "$origin$path") == 404 ]] || { printf 'Route must be disabled: %s\n' "$path" >&2; exit 1; }
 done
 [[ $(status -X POST "$origin/") == 405 ]] || { printf 'Preview accepted a write request.\n' >&2; exit 1; }
+if [[ -n "$expected_sha" ]]; then
+  [[ "$expected_sha" =~ ^[0-9a-f]{40}$ ]]
+  served_sha=$(curl --fail --silent --show-error --max-time 6 "$origin/preview-commit.txt")
+  [[ "$served_sha" == "$expected_sha" ]] || { printf 'The preview is serving a different commit.\n' >&2; exit 1; }
+fi
 printf 'Preview pages, synthetic database, and read-only restrictions verified.\n'

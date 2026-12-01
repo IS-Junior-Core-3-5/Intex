@@ -32,4 +32,8 @@ Report per candidate. Include base and candidate SHA, changed paths and categori
 
 ## Automatic team preview
 
-Successful pushes to `main` deploy to the existing view-only Beanstalk preview in `us-east-1`. The deploy job packages the tested SHA with the preview proxy and synthetic data, uses temporary GitHub OIDC credentials, and checks the live routes. It skips superseded commits and can restore the last verified preview version after a failed rollout. The deploy role is defined in `preview/oidc.yml`. The GitHub Actions repository variable `INTEX_PREVIEW_DEPLOY_ROLE_ARN` points to that role. Production deployment and database setup are separate.
+Successful pushes to `main` package the tested SHA with synthetic data and the preview proxy. The GitHub OIDC role can upload only the versioned preview input and start the preview CodePipeline execution. The pipeline deploys only to the existing view-only Beanstalk preview in `us-east-1`. The workflow checks the live SHA and public routes. Production deploys and RDS use separate credentials.
+
+Deploy `preview/pipeline.yml` with `EnableRollout=false`, seed the source from an already-tested preview ZIP, and redeploy that stack with `EnableRollout=true`. Reconcile `preview/oidc.yml` before enabling the GitHub job. The existing GitHub Actions variable `INTEX_PREVIEW_DEPLOY_ROLE_ARN` points to the OIDC role.
+
+Keep the previous verified Beanstalk version and its source. To roll back, pause new deploys, redeploy the previous known-good version in the Beanstalk console, then verify environment health and the public routes with `bash tools/devops/preview/check.sh <preview-url>`. The workflow records the previous version label before submitting a release.

@@ -31,44 +31,13 @@ Resources:
                 Action: elasticbeanstalk:DescribeEnvironments
                 Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
               - Effect: Allow
-                Action: elasticbeanstalk:DescribeApplicationVersions
-                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
-              - Effect: Allow
-                Action: elasticbeanstalk:CreateApplicationVersion
-                Resource:
-                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/srca-intex
-                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
-              - Effect: Allow
-                Action: elasticbeanstalk:UpdateEnvironment
-                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
-                Condition:
-                  StringEquals:
-                    aws:ResourceTag/Environment: team-preview
-                  ArnLike:
-                    elasticbeanstalk:FromApplicationVersion: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/preview-*
-              # Beanstalk checks its existing regional bucket before using it.
-              - Effect: Allow
                 Action:
-                  - s3:GetBucketLocation
-                  - s3:GetBucketPolicy
-                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
-                Condition:
-                  ForAnyValue:StringEquals:
-                    aws:CalledVia: elasticbeanstalk.amazonaws.com
-              # Only Beanstalk can cache the extensions of an application version.
+                  - codepipeline:StartPipelineExecution
+                  - codepipeline:GetPipelineExecution
+                Resource: !Sub arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:srca-intex-team-rollout
               - Effect: Allow
-                Action:
-                  - s3:GetObject
-                  - s3:PutObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
-                Condition:
-                  ForAnyValue:StringEquals:
-                    aws:CalledVia: elasticbeanstalk.amazonaws.com
-              - Effect: Allow
-                Action:
-                  - s3:GetObject
-                  - s3:PutObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex/team-preview/*
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::srca-intex-preview-rollout-${AWS::AccountId}-${AWS::Region}/incoming/team-preview.zip
       Tags:
         - Key: Project
           Value: srca-intex

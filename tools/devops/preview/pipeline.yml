@@ -1,0 +1,176 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Deploy GitHub-tested INTEX team preview bundles
+Parameters:
+  EnableRollout:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+Conditions:
+  HasSource: !Equals [!Ref EnableRollout, 'true']
+Resources:
+  ReleaseBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub srca-intex-preview-rollout-${AWS::AccountId}-${AWS::Region}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+  RequireTLS:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReleaseBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ReleaseBucket.Arn
+              - !Sub ${ReleaseBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  RolloutRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codepipeline.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEqualsIfExists:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEqualsIfExists:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:srca-intex-team-rollout
+      Policies:
+        - PolicyName: RollOutOnlyTeamPreview
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:GetBucketVersioning
+                  - s3:GetBucketAcl
+                Resource: !GetAtt ReleaseBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:GetObjectTagging
+                  - s3:GetObjectVersionTagging
+                Resource: !Sub ${ReleaseBucket.Arn}/incoming/team-preview.zip
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                  - s3:PutObjectTagging
+                Resource: !Sub ${ReleaseBucket.Arn}/srca-intex-team-rollout/*
+              - Effect: Allow
+                Action:
+                  - elasticbeanstalk:DescribeApplications
+                  - elasticbeanstalk:CreateApplicationVersion
+                  - elasticbeanstalk:DescribeApplicationVersions
+                  - elasticbeanstalk:DescribeEvents
+                Resource:
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/srca-intex
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/*
+              - Effect: Allow
+                Action:
+                  - elasticbeanstalk:DescribeEnvironments
+                  - elasticbeanstalk:DescribeEnvironmentHealth
+                  - elasticbeanstalk:DescribeEvents
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
+              - Effect: Allow
+                Action: elasticbeanstalk:UpdateEnvironment
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-team
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Environment: team-preview
+                  ArnLike:
+                    elasticbeanstalk:FromApplicationVersion: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/srca-intex/*
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:GetBucketPolicy
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+                  StringLike:
+                    s3:prefix:
+                      - resources/_runtime/_embedded_extensions/srca-intex/*
+                      - resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+  PreviewRollout:
+    Type: AWS::CodePipeline::Pipeline
+    Condition: HasSource
+    Properties:
+      Name: srca-intex-team-rollout
+      PipelineType: V2
+      ExecutionMode: QUEUED
+      RestartExecutionOnUpdate: false
+      RoleArn: !GetAtt RolloutRole.Arn
+      ArtifactStore:
+        Type: S3
+        Location: !Ref ReleaseBucket
+      Stages:
+        - Name: Source
+          Actions:
+            - Name: PreviewBundle
+              ActionTypeId: {Category: Source, Owner: AWS, Provider: S3, Version: '1'}
+              Configuration:
+                S3Bucket: !Ref ReleaseBucket
+                S3ObjectKey: incoming/team-preview.zip
+                PollForSourceChanges: 'false'
+              OutputArtifacts:
+                - Name: CheckedPreview
+        - Name: Deploy
+          Actions:
+            - Name: TeamPreview
+              ActionTypeId: {Category: Deploy, Owner: AWS, Provider: ElasticBeanstalk, Version: '1'}
+              Configuration:
+                ApplicationName: srca-intex
+                EnvironmentName: srca-intex-team
+              InputArtifacts:
+                - Name: CheckedPreview
+Outputs:
+  ReleaseBucket:
+    Value: !Ref ReleaseBucket
+  Pipeline:
+    Condition: HasSource
+    Value: !Ref PreviewRollout
