@@ -89,13 +89,6 @@ INSERT INTO entry_metrics (entry_id, people_served, employees, hours_worked, mon
  (4, 212, NULL, NULL, NULL), (5, 88, NULL, NULL, NULL), (6, 64, NULL, NULL, NULL),
  (7, NULL, 6, 720, 11400), (8, NULL, 4, 560, 5900), (10, NULL, 5, 300, 3100);
 
--- One small sample photo (a 64x48 green placeholder PNG) on an approved entry, with consent recorded.
-INSERT INTO photos (client_uuid, entry_id, mime_type, image_data, caption) VALUES
- ('22222222-0000-4000-8000-000000000001', 1, 'image/png', decode('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAARklEQVR42u3PAQkAMAgAMH0QYxjB/pHeQhC2BsuajsteHCcgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICCw5wOyaAD6+BqqIwAAAABJRU5ErkJggg==', 'base64'), 'Water station opening day');
-
--- The sample photo shows two people; both gave consent.
-INSERT INTO photo_consents (photo_id, consent_id) VALUES (1, 1), (1, 2);
-
 INSERT INTO stories (entry_id, project_id, consent_id, title, body, status, published_at) VALUES
  (1, 1, 1, 'When the water station opened, 46 families stopped walking to the river',
   'Before the station opened, families near Auki walked to the river twice a day for water. Grace Tanaboe, our field officer, recorded the first day: 46 families filled their containers in under an hour. The village water committee now keeps the station clean and reports problems to our crew.', 'published', '2026-10-20'),
