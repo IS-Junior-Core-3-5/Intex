@@ -60,6 +60,7 @@ src/auth.js           Passwords (bcrypt), role checks
 src/ai.js             AI triage + draft replies (with rule-based fallback)
 src/services.js       Email (Amazon SES) + weather API (Open-Meteo)
 src/site-content.js   Defaults and field rules for every editable public page section
+src/preview.js        Short-lived, session-scoped previews of unpublished page text
 src/helpers.js        Audit log, CSRF protection, business-day math, text formatting
 views/                EJS templates (public/, admin/, field/, partials/)
 public/css/site.css   All styles (design tokens at the top)
@@ -80,7 +81,7 @@ Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/)
 
 **Common updates**
 - Add or edit a project, business or province: staff admin → **Projects** (`/admin/projects`). Deactivating a project hides it from the public site and field app but keeps its records.
-- Change the words on a public page: staff admin → **Site content** (`/admin/pages`). This covers the home headline and intro, About, Our work, Impact map, Businesses, Accountability, Privacy, Get involved paths, the University board heading, Contact and the thank-you page. Saving creates a draft; an editor or admin publishes it from the version history.
+- Change the words on a public page: staff admin → **Site content** (`/admin/pages`). This covers the home headline and intro, About, Our work, Impact map, Businesses, Accountability, Privacy, Get involved paths, the University board heading, Contact and the thank-you page. Saving creates a draft; an editor or admin publishes it from the version history. **Preview** shows the text currently in the editor on the real page without saving, **Preview page** shows all saved drafts for that page, and every version in the history also has its own Preview link. Previews are private to the signed-in session and marked `noindex`.
 - Change a pillar name or goal: staff admin → **Pillars** (`/admin/pillars`). Names update the main menu, home page and project form; goals appear on the Our work and pillar pages.
 - Add or edit an open problem for student teams: staff admin → **University board** (`/admin/university-problems`). Only problems with status **open** are public.
 - Change the built-in default text or add a new editable section: edit `src/site-content.js`, then use the matching key in `routes/public.js` and the view.

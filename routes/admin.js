@@ -8,6 +8,7 @@ const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
 const siteContent = require('../src/site-content');
+const { createPreview } = require('../src/preview');
 
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
@@ -409,6 +410,58 @@ router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, re
   req.session.flash = 'Published. The public page now shows this version.';
   const sectionDef = siteContent.section(v.page_slug);
   res.redirect(`/admin/pages?page=${sectionDef ? sectionDef.group : 'home'}`);
+});
+
+// Preview the text currently in the editor without saving or publishing it.
+function previewValues(sectionDef, body) {
+  const base = siteContent.pageContent(sectionDef.slug);
+  return {
+    title: sectionDef.fields.includes('title') ? String(body.title || '').trim().slice(0, 160) : base.title,
+    body: sectionDef.fields.includes('body') ? String(body.body || '').trim().slice(0, 20000) : base.body,
+  };
+}
+
+function startPreview(req, res, groupId, overrides, label) {
+  const token = createPreview(req, groupId, overrides, label);
+  res.redirect(`${siteContent.previewPath(groupId)}?preview=${token}`);
+}
+
+router.post('/pages/:slug/preview', async (req, res) => {
+  const sectionDef = siteContent.section(req.params.slug);
+  if (!sectionDef) return res.redirect('/admin/pages');
+  const group = siteContent.group(sectionDef.group);
+  startPreview(req, res, group.id, { [sectionDef.slug]: previewValues(sectionDef, req.body) },
+    `Unsaved changes to ${sectionDef.label}`);
+});
+
+// Preview a saved draft or an archived version from the version history.
+router.get('/pages/versions/:id/preview', async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  const version = await knex('page_versions').where('version_id', id).first();
+  if (!version) return next();
+  const sectionDef = siteContent.section(version.page_slug);
+  if (!sectionDef) return res.redirect('/admin/pages');
+  const group = siteContent.group(sectionDef.group);
+  startPreview(req, res, group.id, { [version.page_slug]: { title: version.title, body: version.body } },
+    `${sectionDef.label}, version ${version.version_id}`);
+});
+
+// Preview every saved draft in a group together, showing how the page will look once
+// each draft has been published.
+router.get('/pages/group/:id/preview', async (req, res, next) => {
+  const group = siteContent.GROUPS.find(g => g.id === req.params.id);
+  if (!group) return next();
+  const rows = await knex('page_versions')
+    .whereIn('page_slug', group.sections.map(s => s.slug))
+    .where('status', 'draft')
+    .orderBy('version_id', 'desc');
+  const overrides = {};
+  for (const row of rows) {
+    if (!overrides[row.page_slug]) overrides[row.page_slug] = { title: row.title, body: row.body };
+  }
+  const label = Object.keys(overrides).length ? `Saved drafts for ${group.label}` : `${group.label} page`;
+  startPreview(req, res, group.id, overrides, label);
 });
 
 // ---------- pillars ----------

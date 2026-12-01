@@ -6,6 +6,7 @@ const { aiTriage } = require('../src/ai');
 const { sendEmail } = require('../src/services');
 const pillarDemos = require('../src/pillar-demos');
 const siteContent = require('../src/site-content');
+const { getPreview } = require('../src/preview');
 
 const router = express.Router();
 
@@ -21,7 +22,8 @@ const pillars = () => knex('pillars').orderBy('pillar_id');
 
 // Published staff copy for a set of sections, with the built-in defaults as a fallback.
 // A database problem must not take the public page down, so we log it and use the defaults.
-async function pageTexts(slugs) {
+// Preview overrides (from the admin) win over both the published row and the default.
+async function pageTexts(req, slugs) {
   const found = Object.fromEntries(slugs.map(slug => [slug, siteContent.pageContent(slug)]));
   try {
     const rows = await knex('page_versions')
@@ -32,12 +34,26 @@ async function pageTexts(slugs) {
   } catch (err) {
     console.error('Page text unavailable:', err.message);
   }
+  const overrides = req.preview ? req.preview.overrides : null;
+  if (overrides) {
+    for (const slug of slugs) {
+      if (overrides[slug]) found[slug] = siteContent.pageContent(slug, overrides[slug]);
+    }
+  }
   return found;
 }
 
 // The shared header lists the three pillars. Keep those labels in step with staff edits.
+// A valid preview token also marks the page so the views can show a preview banner and
+// keep search engines away.
 router.use(async (req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/admin') || req.path.startsWith('/field') || req.path.startsWith('/api')) return next();
+  const preview = getPreview(req, req.query.preview);
+  if (preview) {
+    req.preview = preview;
+    res.set('Cache-Control', 'no-store');
+    res.locals.preview = { label: preview.label, back: `/admin/pages?page=${preview.groupId}` };
+  }
   try {
     res.locals.navPillars = await knex('pillars').select('slug', 'name').orderBy('pillar_id');
   } catch {
@@ -87,21 +103,21 @@ const projectsWithResults = (filter = q => q) => {
 // ---- pages ----
 router.get('/', async (req, res) => {
   const [r, ps, stories, content] = await Promise.all([
-    results(), pillars(), publicStories(), pageTexts(['home-headline', 'home-intro']),
+    results(), pillars(), publicStories(), pageTexts(req, ['home-headline', 'home-intro']),
   ]);
   res.render('public/home', { title: 'Solomon Rise & Care', r, pillars: ps, story: stories[0], content });
 });
 
 router.get('/about', async (req, res) => {
   const [content, partners] = await Promise.all([
-    pageTexts(['about-head', 'about', 'about-board', 'about-legal']),
+    pageTexts(req, ['about-head', 'about', 'about-board', 'about-legal']),
     knex('contacts').where({ list_as_partner: true, status: 'Partner/Donor' }).select('organization', 'full_name').orderBy('organization'),
   ]);
   res.render('public/about', { title: 'About us', content, partners });
 });
 
 router.get('/our-work', async (req, res) => {
-  const [content, ps, r] = await Promise.all([pageTexts(['work-head']), pillars(), results()]);
+  const [content, ps, r] = await Promise.all([pageTexts(req, ['work-head']), pillars(), results()]);
   res.render('public/work', { title: content['work-head'].title || 'Our work', content, pillars: ps, r });
 });
 
@@ -151,7 +167,7 @@ router.get('/stories/:id', async (req, res, next) => {
 router.get('/impact-map', async (req, res) => {
   const filter = ['education', 'basic-needs', 'jobs'].includes(req.query.pillar) ? req.query.pillar : null;
   const [content, projects, r] = await Promise.all([
-    pageTexts(['map-head']),
+    pageTexts(req, ['map-head']),
     projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q)),
     results(),
   ]);
@@ -160,7 +176,7 @@ router.get('/impact-map', async (req, res) => {
 
 router.get('/businesses', async (req, res) => {
   const [content, businesses] = await Promise.all([
-    pageTexts(['businesses-head']),
+    pageTexts(req, ['businesses-head']),
     knex('businesses as b')
       .join('projects as p', 'p.project_id', 'b.project_id')
       .join('provinces as pv', 'pv.province_id', 'p.province_id')
@@ -174,12 +190,12 @@ router.get('/businesses', async (req, res) => {
 });
 
 router.get('/accountability', async (req, res) => {
-  const content = await pageTexts(['accountability-head', 'accountability-money', 'accountability-count', 'accountability-reports', 'accountability-governance']);
+  const content = await pageTexts(req, ['accountability-head', 'accountability-money', 'accountability-count', 'accountability-reports', 'accountability-governance']);
   res.render('public/accountability', { title: content['accountability-head'].title || 'Accountability', content });
 });
 
 router.get('/privacy', async (req, res) => {
-  const content = await pageTexts(['privacy-head', 'privacy']);
+  const content = await pageTexts(req, ['privacy-head', 'privacy']);
   res.render('public/privacy', { title: content['privacy-head'].title || 'Privacy policy', content });
 });
 
@@ -194,7 +210,7 @@ function involvedPaths(content) {
 
 router.get('/get-involved', async (req, res) => {
   const type = TYPES.includes(req.query.type) ? req.query.type : '';
-  const [content, allPillars] = await Promise.all([pageTexts(INVOLVED_SLUGS), pillars()]);
+  const [content, allPillars] = await Promise.all([pageTexts(req, INVOLVED_SLUGS), pillars()]);
   res.render('public/involved', {
     title: content['involved-head'].title || 'Get involved', paths: involvedPaths(content), active: null,
     head: content['involved-head'], note: content['involved-note'],
@@ -203,7 +219,7 @@ router.get('/get-involved', async (req, res) => {
   });
 });
 router.get('/get-involved/:path', async (req, res, next) => {
-  const content = await pageTexts(INVOLVED_SLUGS);
+  const content = await pageTexts(req, INVOLVED_SLUGS);
   const paths = involvedPaths(content);
   const p = paths[req.params.path];
   if (!p) return next();
@@ -216,7 +232,7 @@ router.get('/get-involved/:path', async (req, res, next) => {
 
 router.get('/university-projects', async (req, res) => {
   const [content, problems] = await Promise.all([
-    pageTexts(['university-head', 'university-note']),
+    pageTexts(req, ['university-head', 'university-note']),
     knex('university_problems as u')
       .join('pillars as p', 'p.pillar_id', 'u.pillar_id')
       .where('u.status', 'open')
@@ -233,7 +249,7 @@ const SUPPORT = ['funding', 'student projects', 'mentoring', 'expertise', 'in-ki
 const formMeta = { TYPES, RANGES, SUPPORT };
 
 router.get('/contact', async (req, res) => {
-  const content = await pageTexts(['contact-head']);
+  const content = await pageTexts(req, ['contact-head']);
   res.render('public/contact', { title: content['contact-head'].title || 'Contact us', content, values: {}, errors: {} });
 });
 
@@ -268,7 +284,7 @@ router.post('/get-involved', formLimiter, async (req, res) => {
   if (String(v.message || '').trim().length < 10) errors.message = 'Tell us a little more (at least 10 characters).';
   if (v.consent !== 'yes') errors.consent = 'Check this box so we are allowed to contact you.';
   if (Object.keys(errors).length) {
-    const content = await pageTexts(INVOLVED_SLUGS);
+    const content = await pageTexts(req, INVOLVED_SLUGS);
     const paths = involvedPaths(content);
     const sourceParts = String(v.source_page || '/get-involved').split('/').filter(Boolean);
     const active = sourceParts[0] === 'get-involved' && Object.prototype.hasOwnProperty.call(paths, sourceParts[1]) ? sourceParts[1] : null;
@@ -341,7 +357,7 @@ router.post('/contact', formLimiter, async (req, res) => {
   if (values.email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Enter an email address like name@example.com.';
   if (values.message.length < 10 || values.message.length > 5000) errors.message = 'Write a message between 10 and 5,000 characters.';
   if (Object.keys(errors).length) {
-    const content = await pageTexts(['contact-head']);
+    const content = await pageTexts(req, ['contact-head']);
     return res.status(422).render('public/contact', { title: content['contact-head'].title || 'Contact us', content, values, errors });
   }
   await sendEmail({
@@ -354,7 +370,7 @@ router.post('/contact', formLimiter, async (req, res) => {
 });
 
 router.get('/thanks', async (req, res) => {
-  const content = await pageTexts(['thanks-head']);
+  const content = await pageTexts(req, ['thanks-head']);
   res.render('public/thanks', { title: content['thanks-head'].title || 'Message sent', content });
 });
 

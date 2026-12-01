@@ -340,6 +340,17 @@ function group(id) {
   return GROUPS.find(g => g.id === id) || GROUPS[0];
 }
 
+// Public page that shows each group's sections, used when previewing unpublished drafts.
+const PREVIEW_PATHS = {
+  home: '/', about: '/about', work: '/our-work', map: '/impact-map', businesses: '/businesses',
+  accountability: '/accountability', privacy: '/privacy', involved: '/get-involved',
+  university: '/university-projects', contact: '/contact', thanks: '/thanks',
+};
+
+function previewPath(id) {
+  return PREVIEW_PATHS[id] || '/';
+}
+
 // A published row overrides the defaults. An empty stored value falls back to the default,
 // so a blank save can never make a public page lose its words.
 function pageContent(slug, row) {
@@ -382,4 +393,4 @@ function validate(sectionDef, values) {
   return errors;
 }
 
-module.exports = { GROUPS, SECTIONS, section, group, pageContent, validate };
+module.exports = { GROUPS, SECTIONS, section, group, previewPath, pageContent, validate };

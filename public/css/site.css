@@ -28,6 +28,15 @@ img { max-width: 100%; height: auto; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 .skip { position: absolute; left: -999px; top: 8px; background: var(--white); padding: var(--s2) var(--s4); z-index: 30; }
 .skip:focus { left: 8px; }
+/* Staff-only preview bar. Fixed to the bottom so it does not disturb the full-bleed home hero. */
+.preview-bar { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px clamp(16px, 3vw, 28px); background: var(--blue); color: var(--white); border-top: 2px solid var(--ink); font-size: 15px; }
+.preview-bar b { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+.preview-bar a { color: var(--white); font-weight: 700; margin-left: auto; }
+body.preview { padding-bottom: 72px; }
+@media (max-width: 720px) {
+  body.preview { padding-bottom: 112px; }
+  .preview-bar { font-size: 14px; }
+}
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wrap { max-width: 1200px; margin: 0 auto; padding-inline: clamp(16px, 5vw, 48px); }
 .muted { color: var(--ink-2); }

@@ -81,6 +81,23 @@ setTimeout(async () => {
   const token = csrfFrom(html);
   check(Boolean(token), 'site content editor has a CSRF token');
 
+  // Unsaved preview: shows the editor text on the real page but must not touch the live page.
+  const previewTitle = 'Smoke test preview heading';
+  const previewBody = 'This preview text must never be published by the smoke test.';
+  res = await postForm('/admin/pages/thanks-head/preview', { _csrf: token, title: previewTitle, body: previewBody });
+  check(res.status === 302, 'editor can preview unsaved site content');
+  const previewUrl = res.headers.get('location') || '';
+  check(previewUrl.startsWith('/thanks?preview='), 'preview opens the public page with a token');
+  if (previewUrl.startsWith('/thanks?preview=')) {
+    res = await request(previewUrl);
+    html = await res.text();
+    check(html.includes(previewTitle) && html.includes(previewBody), 'preview shows unsaved changes');
+    check(html.includes('This preview is not public'), 'preview page is marked as not public');
+    res = await request('/thanks');
+    html = await res.text();
+    check(!html.includes(previewTitle), 'preview does not change the public page');
+  }
+
   const thanksTitle = 'Smoke test thank-you';
   const thanksBody = 'This thank-you message was published by the automated smoke test.';
   res = await postForm('/admin/pages/thanks-head/draft', { _csrf: token, title: thanksTitle, body: thanksBody });
@@ -90,6 +107,28 @@ setTimeout(async () => {
   html = await res.text();
   const versionId = (html.match(/action="\/admin\/pages\/versions\/(\d+)\/publish"/) || [])[1];
   check(Boolean(versionId), 'draft appears in the site content version history');
+
+  // Saved draft preview and page-level preview of all drafts in the group.
+  if (versionId) {
+    res = await request('/admin/pages/versions/' + versionId + '/preview');
+    check(res.status === 302, 'editor can preview a saved draft');
+    const draftPreviewUrl = res.headers.get('location') || '';
+    if (draftPreviewUrl.startsWith('/thanks?preview=')) {
+      res = await request(draftPreviewUrl);
+      html = await res.text();
+      check(html.includes(thanksTitle) && html.includes(thanksBody), 'saved draft preview shows the draft text');
+    }
+
+    res = await request('/admin/pages/group/thanks/preview');
+    check(res.status === 302, 'editor can preview all saved drafts for a page');
+    const groupPreviewUrl = res.headers.get('location') || '';
+    if (groupPreviewUrl.startsWith('/thanks?preview=')) {
+      res = await request(groupPreviewUrl);
+      html = await res.text();
+      check(html.includes(thanksTitle), 'page preview shows saved draft text');
+    }
+  }
+
   if (versionId) {
     res = await postForm(`/admin/pages/versions/${versionId}/publish`, { _csrf: token });
     check(res.status === 302, 'editor can publish a site content draft');

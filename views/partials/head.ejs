@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= title %> | Solomon Rise &amp; Care</title>
+<title><%= title %><%= typeof preview !== 'undefined' && preview ? ' (preview)' : '' %> | Solomon Rise &amp; Care</title>
 <meta name="description" content="Solomon Rise & Care Association helps families in the Solomon Islands with education, clean water and shelter, and local jobs.">
+<% if (typeof preview !== 'undefined' && preview) { %><meta name="robots" content="noindex, nofollow"><% } %>
 <link rel="icon" href="/img/srca-logo.png" type="image/png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#111111">

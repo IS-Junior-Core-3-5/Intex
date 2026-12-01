@@ -1,7 +1,12 @@
 <%- include('../partials/admin-header') %>
 <% const canEdit = user.role !== 'viewer'; %>
-<h1 style="font-size:32px">Site content</h1>
-<p class="muted">Edit the words on the public site. Saving creates a draft; publishing puts it live. Pillars and the university board have their own menu items.</p>
+<div class="toolbar">
+  <div>
+    <h1 style="font-size:32px;margin:0">Site content</h1>
+    <p class="muted" style="margin:8px 0 0">Edit the words on the public site. Saving creates a draft; publishing puts it live. Previewing opens the real page with your changes, without saving or publishing them.</p>
+  </div>
+  <a class="btn btn-small" href="/admin/pages/group/<%= group.id %>/preview" target="_blank" rel="noopener" title="Preview this page with all of its saved drafts applied">Preview page</a>
+</div>
 <nav class="path-tabs" aria-label="Content groups">
   <% groups.forEach(g => { %><a href="/admin/pages?page=<%= g.id %>" <%- group.id === g.id ? 'aria-current="page"' : '' %>><%= g.label %></a><% }) %>
 </nav>
@@ -47,7 +52,11 @@
         <%- err('body') %>
       </div>
     <% } %>
-    <button class="btn btn-primary" type="submit">Save draft</button>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit">Save draft</button>
+      <button class="btn" type="submit" formaction="/admin/pages/<%= section.slug %>/preview" formtarget="_blank">Preview</button>
+    </div>
+    <p class="muted small" style="margin-top:8px">Preview opens the public page with the text above. It does not save or publish anything.</p>
   </form>
   <% } else { %>
     <% if (section.fields.includes('title')) { %><h3><%= section.values.title %></h3><% } %>
@@ -62,7 +71,10 @@
       <% section.versions.forEach(v => { %>
         <li>
           <span><b>Version <%= v.version_id %></b>, <%= v.status %><br><span class="muted small">Saved by <%= v.author %> on <%= fmtDate(v.created_at) %><%= v.publisher ? `. Published by ${v.publisher} on ${fmtDate(v.published_at)}` : '' %></span></span>
-          <span><% if (canEdit && v.status !== 'published') { %><form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small" type="submit">Publish</button></form><% } %></span>
+          <span class="row-actions">
+            <a class="btn btn-small" href="/admin/pages/versions/<%= v.version_id %>/preview" target="_blank" rel="noopener">Preview</a>
+            <% if (canEdit && v.status !== 'published') { %><form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small" type="submit">Publish</button></form><% } %>
+          </span>
         </li>
       <% }) %>
     </ul>
