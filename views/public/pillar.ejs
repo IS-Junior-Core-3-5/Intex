@@ -1,0 +1,23 @@
+<%- include('../partials/site-header') %>
+<section class="page-head"><div class="wrap"><p class="kicker">Our work</p><h1><%= pillar.name %></h1><p><%= pillar.goal %></p></div></section>
+<div class="weave" role="presentation"></div>
+<div class="wrap section two-col">
+  <div>
+    <h2>Projects</h2>
+    <ul class="list-rows">
+      <% projects.forEach(p => { %>
+        <li><span><b><%= p.name %></b><br><span class="muted small"><%= p.province %> Province. <%= p.summary %></span></span>
+          <span class="num"><%= p.people_served != null ? fmtNum(p.people_served) : '' %><br><span class="muted small"><%= p.people_served != null ? (pillar.slug === 'education' ? 'students' : 'people served') : (p.last_report ? '' : 'First report pending') %></span></span></li>
+      <% }) %>
+    </ul>
+    <p class="asof" style="margin-top:12px">From approved field reports, as of <%= fmtDate(r.as_of) %>.</p>
+  </div>
+  <aside>
+    <h2>Stories</h2>
+    <% if (stories.length) { stories.forEach(s => { %>
+      <article class="card"><h3><a href="/stories/<%= s.story_id %>"><%= s.title %></a></h3><p class="muted small"><%= s.project %>, <%= fmtDate(s.published_at) %></p></article>
+    <% }) } else { %><p class="muted">No stories yet for this pillar. Our field team adds them with each person's consent.</p><% } %>
+    <a class="btn btn-primary" href="/contact?type=donor">Support <%= pillar.name.toLowerCase() %></a>
+  </aside>
+</div>
+<%- include('../partials/site-footer') %>
