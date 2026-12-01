@@ -60,26 +60,10 @@ Resources:
                 Action:
                   - s3:GetObject
                   - s3:PutObject
-                Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
-                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: elasticbeanstalk.amazonaws.com
-              # Beanstalk validates the environment cache on behalf of its caller.
-              - Effect: Allow
-                Action:
-                  - s3:GetObject
-                  - s3:GetObjectVersion
-                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
-              - Effect: Allow
-                Action: s3:PutObjectAcl
-                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_embedded_extensions/srca-intex/*
-                Condition:
-                  ForAnyValue:StringEquals:
-                    aws:CalledVia: elasticbeanstalk.amazonaws.com
-                  StringEquals:
-                    s3:x-amz-acl: bucket-owner-full-control
               - Effect: Allow
                 Action:
                   - s3:GetObject
