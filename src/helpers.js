@@ -1,12 +1,13 @@
 // Small shared helpers: audit log, CSRF tokens, business-day math, formatting.
 const crypto = require('crypto');
-const db = require('./db');
+const { knex } = require('./db');
 
 // Record who changed or exported what. Never put personal details in `detail`.
 async function audit(req, action, entity, entityId, detail) {
   const userId = req.session && req.session.user ? req.session.user.user_id : null;
-  await db.query('INSERT INTO audit_log (user_id, action, entity, entity_id, detail) VALUES ($1,$2,$3,$4,$5)',
-    [userId, action, entity, entityId == null ? null : String(entityId), detail || null]);
+  await knex('audit_log').insert({
+    user_id: userId, action, entity, entity_id: entityId == null ? null : String(entityId), detail: detail || null,
+  });
 }
 
 // CSRF: every form carries a random token stored in the session; POSTs must send it back.
