@@ -1,0 +1,111 @@
+<%- include('../partials/admin-header') %>
+<% const canEdit = user.role !== 'viewer'; %>
+<div class="toolbar">
+  <h1 style="font-size:32px;margin:0">Inbox</h1>
+  <% if (user.role === 'admin') { %><a class="btn btn-small" href="/admin/export.csv">Export contacts as CSV</a><% } %>
+</div>
+<div class="inbox">
+  <section class="inbox-list" aria-label="Inquiries">
+    <nav class="inbox-tabs" aria-label="Inbox views">
+      <% [['needs-reply', `Needs reply (${counts.needs})`], ['mine', 'Mine'], ['all', 'All'], ['spam', `Spam (${counts.spam})`]].forEach(([k, label]) => { %>
+        <a href="/admin/inquiries?tab=<%= k %>" <%- f.tab === k ? 'aria-current="page"' : '' %>><%= label %></a>
+      <% }) %>
+    </nav>
+    <form class="filters" method="get" action="/admin/inquiries">
+      <input type="hidden" name="tab" value="<%= f.tab %>">
+      <div class="wide"><label class="sr" for="q">Search name or organization</label><input type="text" id="q" name="q" placeholder="Search name or organization" value="<%= f.q || '' %>"></div>
+      <div><label class="sr" for="f-type">Type</label><select id="f-type" name="type"><option value="">All types</option><% TYPES.forEach(t => { %><option <%= f.type === t ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
+      <div><label class="sr" for="f-status">Status</label><select id="f-status" name="status"><option value="">All statuses</option><% STATUSES.forEach(s => { %><option <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
+      <div><label class="sr" for="f-pillar">Pillar</label><select id="f-pillar" name="pillar"><option value="">All pillars</option><% pillars.forEach(p => { %><option value="<%= p.pillar_id %>" <%= String(f.pillar) === String(p.pillar_id) ? 'selected' : '' %>><%= p.name %></option><% }) %></select></div>
+      <div><label class="sr" for="f-owner">Owner</label><select id="f-owner" name="owner"><option value="">Any owner</option><% staff.forEach(s => { %><option value="<%= s.user_id %>" <%= String(f.owner) === String(s.user_id) ? 'selected' : '' %>><%= s.full_name %></option><% }) %></select></div>
+      <div class="wide row-actions"><button class="btn btn-small btn-primary" type="submit">Apply filters</button><a href="/admin/inquiries?tab=<%= f.tab %>">Clear</a></div>
+    </form>
+    <% if (!rows.length) { %><p class="empty">Nothing here. New inquiries from the contact form appear in Needs reply.</p><% } %>
+    <% rows.forEach(r => { %>
+      <a class="item" href="/admin/inquiries/<%= r.inquiry_id %>" <%- selected && selected.inquiry_id === r.inquiry_id ? 'aria-current="true"' : '' %>>
+        <div class="r1"><b><%= r.full_name %></b>
+          <% if (r.waitDays != null && r.waitDays >= 5) { %><span class="late"><%= r.waitDays %> business days, no reply</span><% } else { %><span class="when"><%= fmtDate(r.received_at) %></span><% } %></div>
+        <p><%= r.organization ? r.organization + '. ' : '' %><%= r.message %></p>
+        <p><%= r.inquiry_type %>, <%= r.status %><%= r.owner ? ', ' + r.owner : ', unassigned' %></p>
+      </a>
+    <% }) %>
+  </section>
+
+  <section class="detail" aria-label="Selected inquiry">
+  <% if (!selected) { %>
+    <p class="empty">Choose an inquiry to read it, reply, and update its status.</p>
+  <% } else { %>
+    <h2 style="font-size:30px"><%= selected.full_name %></h2>
+    <p class="muted"><%= [selected.org_role, selected.organization].filter(Boolean).join(', ') %><%= selected.organization ? '. ' : '' %><a href="mailto:<%= selected.email %>"><%= selected.email %></a><%= selected.phone ? ', ' + selected.phone : '' %></p>
+    <% if (selected.waitDays != null && selected.waitDays >= 5) { %><p class="notice"><b>No reply after <%= selected.waitDays %> business days.</b> Send a reply or assign an owner today.</p><% } %>
+    <dl class="facts">
+      <div><dt>Type</dt><dd><%= selected.inquiry_type %></dd></div>
+      <div><dt>Pillars</dt><dd><%= selected.pillars || 'n/a' %></dd></div>
+      <div><dt>Support</dt><dd><%= selected.support || 'n/a' %></dd></div>
+      <div><dt>Giving range</dt><dd><%= selected.giving_range || 'n/a' %></dd></div>
+      <div><dt>From</dt><dd><%= [selected.state_region, selected.country].filter(Boolean).join(', ') %></dd></div>
+      <div><dt>Received</dt><dd><%= fmtDate(selected.received_at) %></dd></div>
+      <div><dt>AI value guess</dt><dd><%= selected.ai_value || 'n/a' %></dd></div>
+      <div><dt>Came from page</dt><dd><%= selected.source_page %></dd></div>
+    </dl>
+    <% if (selected.university_program) { %><p><b>University and program:</b> <%= selected.university_program %></p><% } %>
+    <div class="msg"><%= selected.message %></div>
+
+    <% if (canEdit) { %>
+    <form class="draft" method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/reply">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="top"><label for="reply" style="margin:0">Reply to <%= selected.full_name.split(' ')[0] %></label><span class="muted small"><%= selected.ai_draft_reply ? 'Draft written by AI. Edit it before sending.' : 'Write your reply.' %></span></div>
+      <textarea id="reply" name="reply"><%= selected.ai_draft_reply || '' %></textarea>
+      <div class="row-actions" style="margin-top:12px"><button class="btn btn-primary" type="submit">Send reply</button><span class="muted small">Sends from SRCA's email and marks this inquiry as answered.</span></div>
+    </form>
+
+    <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/update" class="row-actions" style="margin-bottom:24px">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label for="status" class="sr">Status</label>
+      <select id="status" name="status"><% STATUSES.forEach(s => { %><option <%= selected.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select>
+      <label for="owner" class="sr">Owner</label>
+      <select id="owner" name="owner"><option value="">Unassigned</option><% staff.forEach(s => { %><option value="<%= s.user_id %>" <%= selected.owner_user_id === s.user_id ? 'selected' : '' %>><%= s.full_name %><%= selected.ai_owner_user_id === s.user_id ? ' (AI suggestion)' : '' %></option><% }) %></select>
+      <button class="btn btn-small" type="submit">Save status and owner</button>
+    </form>
+    <% } %>
+
+    <div class="two-col">
+      <div>
+        <h3>Notes</h3>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/contacts/<%= selected.contact_id %>/notes">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %>">
+          <label for="note" class="sr">Add a note</label><textarea id="note" name="note" style="min-height:80px" placeholder="Add a note for the team"></textarea>
+          <p style="margin-top:8px"><button class="btn btn-small" type="submit">Add note</button></p>
+        </form>
+        <% } %>
+        <% if (!selected.notes.length) { %><p class="muted">No notes yet.</p><% } %>
+        <ul class="list-rows"><% selected.notes.forEach(n => { %><li><span style="white-space:pre-wrap"><%= n.body %><br><span class="muted small"><%= n.full_name %>, <%= fmtDate(n.created_at) %></span></span></li><% }) %></ul>
+      </div>
+      <div>
+        <h3>Other people at this organization</h3>
+        <ul class="list-rows"><% selected.people.forEach(p => { %><li><span><%= p.full_name %><br><span class="muted small"><%= [p.org_role, p.email, p.phone].filter(Boolean).join(', ') %></span></span></li><% }) %></ul>
+        <% if (canEdit) { %>
+        <details style="margin-top:12px"><summary>Add a person</summary>
+          <form method="post" action="/admin/contacts/<%= selected.contact_id %>/people" style="margin-top:12px">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %>">
+            <div class="field"><label for="p-name">Name</label><input type="text" id="p-name" name="full_name" required></div>
+            <div class="field"><label for="p-email">Email</label><input type="email" id="p-email" name="email"></div>
+            <div class="field"><label for="p-role">Role</label><input type="text" id="p-role" name="org_role"></div>
+            <button class="btn btn-small" type="submit">Add person</button>
+          </form>
+        </details>
+        <% } %>
+        <% if (selected.history.length) { %><h3 style="margin-top:24px">Earlier messages</h3><ul class="list-rows"><% selected.history.forEach(h => { %><li><a href="/admin/inquiries/<%= h.inquiry_id %>"><%= h.inquiry_type %>, <%= fmtDate(h.received_at) %></a></li><% }) %></ul><% } %>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/spam" style="margin-top:24px">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="spam" value="<%= selected.is_spam ? 'no' : 'yes' %>">
+          <button class="linkish" type="submit"><%= selected.is_spam ? 'Not spam: move back to inbox' : 'Mark as spam' %></button>
+        </form>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+  </section>
+</div>
+<%- include('../partials/admin-footer') %>

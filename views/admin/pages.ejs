@@ -1,0 +1,27 @@
+<%- include('../partials/admin-header') %>
+<% const canEdit = user.role !== 'viewer'; %>
+<h1 style="font-size:32px">Site pages</h1>
+<nav class="path-tabs" aria-label="Pages"><% Object.entries(PAGES).forEach(([k, label]) => { %><a href="/admin/pages?page=<%= k %>" <%- slug === k ? 'aria-current="page"' : '' %>><%= label %></a><% }) %></nav>
+<div class="two-col">
+  <section class="card">
+    <% if (canEdit) { %>
+    <form method="post" action="/admin/pages/<%= slug %>/draft">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label for="title">Title</label><input type="text" id="title" name="title" value="<%= current.title %>"></div>
+      <div class="field"><label for="body">Text <span class="hint">Leave a blank line between paragraphs.</span></label><textarea id="body" name="body" style="min-height:260px"><%= current.body %></textarea></div>
+      <button class="btn btn-primary" type="submit">Save draft</button>
+      <p class="muted small" style="margin-top:8px">Drafts are not public. Publish a version from the history to put it live.</p>
+    </form>
+    <% } else { %><p><%= current.body %></p><p class="muted">Viewers can read pages but not edit them.</p><% } %>
+  </section>
+  <section>
+    <h2 style="font-size:22px">Version history</h2>
+    <ul class="list-rows">
+      <% versions.forEach(v => { %>
+        <li><span><b>Version <%= v.version_id %></b>, <%= v.status %><br><span class="muted small">Saved by <%= v.author %> on <%= fmtDate(v.created_at) %><%= v.publisher ? `. Published by ${v.publisher} on ${fmtDate(v.published_at)}` : '' %></span></span>
+          <span><% if (canEdit && v.status !== 'published') { %><form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small" type="submit">Publish version <%= v.version_id %></button></form><% } %></span></li>
+      <% }) %>
+    </ul>
+  </section>
+</div>
+<%- include('../partials/admin-footer') %>

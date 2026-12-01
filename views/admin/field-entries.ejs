@@ -1,0 +1,35 @@
+<%- include('../partials/admin-header') %>
+<% const canEdit = user.role !== 'viewer'; %>
+<div class="toolbar"><h1 style="font-size:32px;margin:0">Field entries</h1>
+  <nav class="inbox-tabs" style="border:0;padding:0" aria-label="Entry status">
+    <% ['pending', 'approved', 'rejected'].forEach(s => { %><a href="/admin/field-entries?status=<%= s %>" <%- status === s ? 'aria-current="page"' : '' %>><%= s[0].toUpperCase() + s.slice(1) %></a><% }) %>
+  </nav>
+</div>
+<p class="muted">Only approved entries count toward public results, pillar pages and the impact map.</p>
+<% if (!entries.length) { %><p class="card empty">No <%= status %> entries. New entries appear here after field staff sync their phones.</p><% } %>
+<% entries.forEach(e => { %>
+  <article class="card">
+    <div class="toolbar" style="margin-bottom:8px">
+      <h2 style="font-size:22px;margin:0"><%= e.project %>: <%= e.entry_type %></h2>
+      <span class="status-dot s-<%= e.review_status %>"><%= e.review_status %></span>
+    </div>
+    <% if (e.conflict_of) { %><p class="notice"><b>Two versions of the same entry.</b> This version was edited on a phone after entry #<%= e.conflict_of %> changed. Approve the one that is correct; the other is rejected automatically.</p><% } %>
+    <p class="muted small">Recorded by <%= e.recorded_by_name %> on <%= fmtDate(e.entry_date) %><%= e.latitude ? `, at ${Number(e.latitude).toFixed(3)}, ${Number(e.longitude).toFixed(3)}` : '' %>. Entry #<%= e.entry_id %>.</p>
+    <dl class="facts">
+      <% if (e.people_served != null) { %><div><dt>People served</dt><dd><%= e.people_served %></dd></div><% } %>
+      <% if (e.employees != null) { %><div><dt>Employees</dt><dd><%= e.employees %></dd></div><% } %>
+      <% if (e.hours_worked != null) { %><div><dt>Hours worked</dt><dd><%= e.hours_worked %></dd></div><% } %>
+      <% if (e.monthly_revenue != null) { %><div><dt>Monthly revenue (SBD)</dt><dd><%= fmtNum(e.monthly_revenue) %></dd></div><% } %>
+      <div><dt>Photos</dt><dd><%= e.photo_count %><%= e.photos_without_consent ? ` (${e.photos_without_consent} without consent, never public)` : '' %></dd></div>
+    </dl>
+    <% if (e.note) { %><p><%= e.note %></p><% } %>
+    <% if (canEdit && e.review_status === 'pending') { %>
+      <form method="post" action="/admin/field-entries/<%= e.entry_id %>/review" class="row-actions">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-small btn-primary" name="decision" value="approve" type="submit">Approve entry</button>
+        <button class="btn btn-small btn-danger" name="decision" value="reject" type="submit">Reject entry</button>
+      </form>
+    <% } %>
+  </article>
+<% }) %>
+<%- include('../partials/admin-footer') %>

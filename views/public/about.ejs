@@ -1,0 +1,28 @@
+<%- include('../partials/site-header') %>
+<section class="page-head"><div class="wrap"><h1>About Solomon Rise &amp; Care</h1><p>Who we are, who leads us, and who we work with.</p></div></section>
+<div class="weave" role="presentation"></div>
+<div class="wrap section two-col">
+  <div>
+    <h2>Our story</h2>
+    <% about.body.split(/\n+/).forEach(para => { %><p><%= para %></p><% }) %>
+    <h2>Board and leadership</h2>
+    <ul class="list-rows">
+      <li><span><b>Founders and board chair</b><br><span class="muted small">Name and photo added by SRCA staff in Site pages</span></span></li>
+      <li><span><b>Country director, Honiara</b><br><span class="muted small">Oversees programs and the local team of about 115 employees</span></span></li>
+      <li><span><b>Board members</b><br><span class="muted small">Listed in our governance documents on the Accountability page</span></span></li>
+    </ul>
+  </div>
+  <aside>
+    <div class="card">
+      <h3>Legal status</h3>
+      <p>Registered charitable association in the Solomon Islands, established 2025. Registration documents are on the <a href="/accountability">Accountability</a> page.</p>
+    </div>
+    <div class="card">
+      <h3>Current partners</h3>
+      <% if (partners.length) { %>
+        <ul class="list-rows"><% partners.forEach(p => { %><li><span><%= p.organization || p.full_name %></span></li><% }) %></ul>
+      <% } else { %><p class="muted">Partners appear here once they agree to be listed.</p><% } %>
+    </div>
+  </aside>
+</div>
+<%- include('../partials/site-footer') %>

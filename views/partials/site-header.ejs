@@ -1,0 +1,19 @@
+<%- include('head') %>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="utility"><div class="wrap"><a href="<%= user ? '/admin' : '/admin/login' %>"><%= user ? 'Staff site' : 'Staff sign in' %></a></div></div>
+<header class="site-head">
+  <div class="wrap bar">
+    <a class="brand" href="/"><%- include('logo') %>Solomon Rise &amp; Care</a>
+    <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="site-nav" id="site-nav" aria-label="Main">
+      <ul>
+        <% [['/', 'Home'], ['/about', 'About'], ['/our-work', 'Our work'], ['/impact-map', 'Impact map'], ['/businesses', 'Businesses'], ['/accountability', 'Accountability'], ['/contact', 'Contact']].forEach(([href, label]) => { %>
+          <li><a href="<%= href %>" <%- (href === '/' ? path === '/' : path.startsWith(href)) ? 'aria-current="page"' : '' %>><%= label %></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+    <a class="btn btn-small btn-ochre head-cta" href="/get-involved">Get involved</a>
+  </div>
+</header>
+<main id="main">

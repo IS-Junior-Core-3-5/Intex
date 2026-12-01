@@ -1,0 +1,22 @@
+<%- include('../partials/site-header') %>
+<section class="page-head"><div class="wrap"><h1>Our businesses</h1><p>Each business hires local people, teaches them to hold a job, and works toward paying its own way.</p></div></section>
+<div class="weave" role="presentation"></div>
+<div class="wrap section">
+  <% businesses.forEach(b => {
+       const pct = b.monthly_revenue ? Math.min(100, Math.round(b.monthly_revenue / b.monthly_cost_to_run * 100)) : 0; %>
+    <article class="card">
+      <h2 style="font-size:26px"><%= b.name %></h2>
+      <p class="muted small"><%= b.province %> Province. Started <%= fmtDate(b.started_on) %>.</p>
+      <p><%= b.what_it_does %></p>
+      <div class="stat-row" style="margin:12px 0">
+        <div class="stat"><b><%= b.employees ?? 'n/a' %></b><span>people employed</span></div>
+        <div class="stat"><b><%= b.hours_worked != null ? fmtNum(Math.round(b.hours_worked)) : 'n/a' %></b><span>hours worked last month</span></div>
+        <div class="stat"><b>SBD <%= b.monthly_revenue != null ? fmtNum(Math.round(b.monthly_revenue)) : 'n/a' %></b><span>monthly revenue</span></div>
+        <div class="stat"><b><%= pct %>%</b><span>of running costs covered</span></div>
+      </div>
+      <div class="progress" role="img" aria-label="<%= pct %>% of the way to paying its own running costs"><i style="width:<%= pct %>%"></i></div>
+      <p class="asof"><%= b.entry_date ? 'From the approved report for ' + fmtDate(b.entry_date) : 'Waiting for the first approved report' %>. Self-sustaining means revenue covers its monthly running cost of SBD <%= fmtNum(Math.round(b.monthly_cost_to_run)) %>.</p>
+    </article>
+  <% }) %>
+</div>
+<%- include('../partials/site-footer') %>

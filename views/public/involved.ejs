@@ -1,0 +1,23 @@
+<%- include('../partials/site-header') %>
+<section class="page-head"><div class="wrap"><h1><%= active ? paths[active].title : 'Get involved' %></h1><p><%= active ? paths[active].lead : 'Choose how you would like to help. Each path ends with a short form that goes to a named person on our team.' %></p></div></section>
+<div class="weave" role="presentation"></div>
+<div class="wrap section">
+  <nav class="path-tabs" aria-label="Ways to get involved">
+    <a href="/get-involved/donors" <%- active === 'donors' ? 'aria-current="page"' : '' %>>Donors</a>
+    <a href="/get-involved/universities" <%- active === 'universities' ? 'aria-current="page"' : '' %>>Universities</a>
+    <a href="/get-involved/businesses" <%- active === 'businesses' ? 'aria-current="page"' : '' %>>Businesses</a>
+  </nav>
+  <% const show = active ? [active] : Object.keys(paths); %>
+  <div class="pillar-list">
+  <% show.forEach(k => { const p = paths[k]; %>
+    <article class="pillar">
+      <h2 style="font-size:24px"><%= p.title %></h2>
+      <p><%= p.lead %></p>
+      <% if (k === 'universities') { %><p><a href="/university-projects">See open problems for student teams</a></p><% } %>
+      <a class="btn btn-primary" href="/contact?type=<%= p.type %>">Start a conversation</a>
+    </article>
+  <% }) %>
+  </div>
+  <p class="muted" style="margin-top:24px">Your message goes to Mere Tafe, our partnerships lead, who replies within 5 business days.</p>
+</div>
+<%- include('../partials/site-footer') %>
