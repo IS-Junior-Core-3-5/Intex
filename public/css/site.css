@@ -50,6 +50,7 @@ img { max-width: 100%; height: auto; }
 .site-head .bar { display: flex; align-items: center; gap: var(--s4); min-height: 68px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: var(--s3); color: var(--white); text-decoration: none; font: 800 20px/1.1 var(--head); margin-right: auto; }
 .brand svg { flex: none; }
+.brand-mark { display: block; flex: none; width: 104px; height: 64px; object-fit: contain; background: var(--white); padding: 3px; border-radius: 6px; }
 .menu-toggle { display: inline-flex; }
 .site-nav { display: none; width: 100%; padding-bottom: var(--s3); }
 .site-nav.open { display: block; }
