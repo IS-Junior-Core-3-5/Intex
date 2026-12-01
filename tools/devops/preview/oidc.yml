@@ -21,7 +21,7 @@ Resources:
             Condition:
               StringEquals:
                 'token.actions.githubusercontent.com:aud': sts.amazonaws.com
-                'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5/Intex:ref:refs/heads/main
+                'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5@324248632/Intex@1478495718:ref:refs/heads/main
       Policies:
         - PolicyName: DeployOnlyToTeamPreview
           PolicyDocument:
