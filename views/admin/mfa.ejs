@@ -1,0 +1,12 @@
+<%- include('../partials/admin-header') %>
+<div class="auth-card">
+  <h1 style="font-size:32px">Enter your code</h1>
+  <p class="muted">Open your authenticator app and enter the 6-digit code for SRCA Staff.</p>
+  <% if (error) { %><p class="error-summary" role="alert"><%= error %></p><% } %>
+  <form method="post" action="/admin/mfa">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label for="code">6-digit code</label><input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus></div>
+    <button class="btn btn-primary" type="submit" style="width:100%">Verify and continue</button>
+  </form>
+</div>
+<%- include('../partials/admin-footer') %>
