@@ -181,6 +181,26 @@ Resources:
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: elasticbeanstalk.amazonaws.com
+              # Beanstalk copies the checked artifact into this environment's runtime.
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectAcl
+                  - s3:GetObjectVersion
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_versions/srca-intex/code-pipeline-*
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-tzds7mkyre/_runtime/_versions/srca-intex/code-pipeline-*
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: elasticbeanstalk.amazonaws.com
+                  StringLike:
+                    s3:x-amz-copy-source:
+                      - !Sub elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex-team-roll/CheckedPre/*
+                      - !Sub /elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex-team-roll/CheckedPre/*
   PreviewRollout:
     Type: AWS::CodePipeline::Pipeline
     Condition: HasSource
