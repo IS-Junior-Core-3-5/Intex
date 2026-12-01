@@ -38,8 +38,13 @@ Resources:
               - Effect: Allow
                 Action:
                   - s3:GetObject
-                  - s3:PutObject
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex/production/github-releases/*
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca-intex/production/github-releases/*
+                Condition:
+                  StringEquals:
+                    's3:if-none-match': '*'
 Outputs:
   PublishRoleArn:
     Value: !GetAtt ReleasePublisher.Arn
