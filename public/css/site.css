@@ -143,13 +143,13 @@ img { max-width: 100%; height: auto; }
 .page-head { position: relative; background: var(--blue) center / cover no-repeat; color: var(--white); padding: 120px 0 var(--s7);
   background-image: linear-gradient(rgb(18 52 74 / 72%), rgb(18 52 74 / 72%)), var(--ph, none); }
 /* Real SR&C photos behind each page title. The body class comes from the URL (see site-header.ejs). */
-.pg-about, .pg-accountability, .pg-university-projects { --ph: url(/img/photos/team.jpg); }
+.pg-about, .pg-university-projects { --ph: url(/img/photos/team.jpg); }
 .pg-our-work { --ph: url(/img/photos/work.jpg); }
 .pg-our-work-jobs { --ph: url(/img/photos/build.jpg); }
 /* Group photo of the team: show faces, not the ceiling. */
-.pg-about .page-head, .pg-accountability .page-head, .pg-university-projects .page-head { background-position: center 30%; }
+.pg-about .page-head, .pg-university-projects .page-head { background-position: center 30%; }
 .pg-our-work-education, [class^="pg-get-involved"] { --ph: url(/img/photos/kids.jpg); }
-.pg-our-work-basic-needs, .pg-impact-map { --ph: url(/img/photos/water.jpg); }
+.pg-our-work-basic-needs, [class^="pg-impact"] { --ph: url(/img/photos/water.jpg); }
 .pg-businesses, .pg-contact { --ph: url(/img/photos/cafe.jpg); }
 .page-head p { color: var(--white); font-size: 19px; margin-bottom: 0; }
 .page-head .kicker { color: var(--gold); }
