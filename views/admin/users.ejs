@@ -1,0 +1,15 @@
+<%- include('../partials/admin-header') %>
+<h1 style="font-size:32px">Users and roles</h1>
+<p class="muted">Admin: everything, including CSV export and roles. Editor: update records, review field entries, publish. Viewer: read only.</p>
+<div class="scroll"><table class="data">
+  <thead><tr><th>Name</th><th>Email</th><th>Two-step sign in</th><th>Role</th></tr></thead>
+  <tbody><% users.forEach(u => { %>
+    <tr><td><%= u.full_name %></td><td><%= u.email %></td><td><%= u.mfa_enabled ? 'On' : 'Set up at next sign in' %></td>
+      <td><% if (u.user_id === user.user_id) { %><%= u.role %> (you)<% } else { %>
+        <form method="post" action="/admin/users/<%= u.user_id %>/role" class="row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label class="sr" for="role-<%= u.user_id %>">Role for <%= u.full_name %></label>
+          <select id="role-<%= u.user_id %>" name="role"><% ['admin', 'editor', 'viewer'].forEach(r => { %><option <%= u.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select>
+          <button class="btn btn-small" type="submit">Save role</button></form><% } %></td></tr>
+  <% }) %></tbody>
+</table></div>
+<%- include('../partials/admin-footer') %>
