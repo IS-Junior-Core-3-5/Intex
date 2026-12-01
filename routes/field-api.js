@@ -5,6 +5,7 @@
 //  - The phone only deletes its copy after the server confirms the UUID.
 //  - If an entry was changed on the server since the phone last saw it, the phone's version is
 //    stored as a separate "conflict" entry linked to the original. Staff see both and choose.
+const crypto = require('crypto');
 const express = require('express');
 const { knex } = require('../src/db');
 const { audit } = require('../src/helpers');
@@ -13,6 +14,12 @@ const router = express.Router();
 const TYPES = ['visit', 'people served', 'business metrics', 'story'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const num = v => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Number(v)));
+// GPS must NOT go through num(): it clamps to >= 0, and every Solomon Islands latitude is negative.
+const coord = (v, limit) => (v === '' || v == null || !Number.isFinite(Number(v)) || Math.abs(Number(v)) > limit ? null : Number(v));
+// Largest values the entry_metrics columns can hold (INT, NUMERIC(7,1), NUMERIC(12,2)); bigger numbers made the insert fail with a 500.
+const METRIC_MAX = { people_served: 2147483647, employees: 2147483647, hours_worked: 999999.9, monthly_revenue: 9999999999.99 };
+// A real calendar date in YYYY-MM-DD form (the regex alone let 2026-13-45 reach the database and fail with a 500).
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 router.use((req, res, next) => {
   if (!req.session.user) return res.status(401).json({ error: 'signed_out' });
@@ -27,8 +34,16 @@ router.get('/projects', async (req, res) => {
 // Receives one entry (with its photos) at a time, so a big upload can resume entry by entry.
 router.post('/entries', async (req, res) => {
   const e = req.body || {};
-  if (!UUID.test(e.client_uuid || '') || !TYPES.includes(e.entry_type) || !/^\d{4}-\d{2}-\d{2}$/.test(e.entry_date || '')) {
+  if (!UUID.test(e.client_uuid || '') || !TYPES.includes(e.entry_type) || !isDate(e.entry_date)) {
     return res.status(422).json({ error: 'invalid_entry' });
+  }
+  // Unknown or missing project used to hit the foreign key and return a 500 HTML page to the phone.
+  if (!/^\d+$/.test(String(e.project_id ?? '')) || !(await knex('projects').where('project_id', Number(e.project_id)).first('project_id'))) {
+    return res.status(422).json({ error: 'invalid_project' });
+  }
+  const mIn = e.metrics || {};
+  if (Object.keys(METRIC_MAX).some(k => num(mIn[k]) != null && num(mIn[k]) > METRIC_MAX[k])) {
+    return res.status(422).json({ error: 'metric_out_of_range' });
   }
   const userId = req.session.user.user_id;
 
@@ -42,12 +57,18 @@ router.post('/entries', async (req, res) => {
     }
     const entry = {
       project_id: e.project_id, entry_type: e.entry_type, entry_date: e.entry_date,
-      latitude: num(e.latitude), longitude: num(e.longitude), note: String(e.note || '').slice(0, 2000), recorded_by: userId,
+      latitude: coord(e.latitude, 90), longitude: coord(e.longitude, 180), note: String(e.note || '').slice(0, 2000), recorded_by: userId,
     };
     if (existing) {
       // Edited on the phone, but someone changed the server copy too: keep both.
+      // The conflict copy's UUID is derived from the payload, so a retried conflict upload
+      // (same body re-sent after a dropped connection) is recognised instead of saved twice.
+      const h = crypto.createHash('md5').update(JSON.stringify(e)).digest('hex');
+      const conflictUuid = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+      const seen = await trx('field_entries').where('client_uuid', conflictUuid).first('entry_id');
+      if (seen) return { entry_id: seen.entry_id, status: 'conflict', repeat: true };
       const [row] = await trx('field_entries')
-        .insert({ ...entry, client_uuid: knex.raw('gen_random_uuid()'), conflict_of: existing.entry_id })
+        .insert({ ...entry, client_uuid: conflictUuid, conflict_of: existing.entry_id })
         .returning('entry_id');
       entryId = row.entry_id;
       status = 'conflict';
@@ -80,7 +101,7 @@ router.post('/entries', async (req, res) => {
   });
 
   if (result.error) return res.status(422).json(result);
-  if (result.status !== 'already_saved') await audit(req, 'field_sync', 'field_entry', result.entry_id, result.status);
+  if (result.status !== 'already_saved' && !result.repeat) await audit(req, 'field_sync', 'field_entry', result.entry_id, result.status);
   res.json({ entry_id: result.entry_id, status: result.status, consent_id: result.consentId || null });
 });
 
@@ -95,7 +116,9 @@ router.post('/photos', async (req, res) => {
   const entry = await knex('field_entries').where('client_uuid', p.entry_uuid).select('entry_id').first();
   if (!entry) return res.status(409).json({ error: 'entry_not_synced_yet' });
   // Accept one consent_id or a list (consent_ids) for every person shown in the photo.
-  const consentIds = [...new Set([].concat(p.consent_ids || [], p.consent_id ?? []).map(String).filter(x => /^\d+$/.test(x)).map(Number))];
+  const askedIds = [...new Set([].concat(p.consent_ids || [], p.consent_id ?? []).map(String).filter(x => /^\d+$/.test(x)).map(Number))];
+  // Keep only consent ids that exist; an unknown id used to fail the foreign key with a 500.
+  const consentIds = askedIds.length ? await knex('consents').whereIn('consent_id', askedIds).pluck('consent_id') : [];
   await knex.transaction(async trx => {
     // ON CONFLICT ... DO NOTHING: a re-sent photo (same UUID) is ignored, never duplicated.
     await trx('photos').insert({
