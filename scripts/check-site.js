@@ -135,7 +135,7 @@ async function main() {
   // Each page must return 200 with HTML. We also report size and time, because pages used in
   // the Solomon Islands must stay under 1 MB and load fast on slow connections.
   section('Public pages (status, size, time)');
-  const publicPages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/accountability',
+  const publicPages = ['/', '/about', '/our-work', '/our-work/education', '/impact', '/businesses',
     '/get-involved', '/get-involved/donors', '/get-involved/universities', '/get-involved/businesses',
     '/university-projects', '/contact', '/privacy', '/thanks'];
   let home = null;
