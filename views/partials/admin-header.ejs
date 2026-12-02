@@ -7,9 +7,15 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="admin-head">
   <div class="bar">
-    <a class="brand" href="<%= user && user.role === 'editor' ? '/' : '/admin' %>"><img class="brand-mark" src="/img/srca-logo.png" alt="">Solomon Rise &amp; Care Staff</a>
+    <a class="brand" href="/admin"><img class="brand-mark" src="/img/scra-logo.svg" alt="">Solomon Rise &amp; Care Staff</a>
     <% if (user) { %>
-    <% if (user.role === 'admin') { %><%- include('admin-menu') %><% } %>
+    <nav class="admin-nav" aria-label="Admin">
+      <% const links = [['/admin', 'Overview'], ['/admin/inquiries', 'Inbox'], ['/admin/field-entries', 'Field entries'], ['/admin/projects', 'Projects'], ['/admin/pillars', 'Pillars'], ['/admin/university-problems', 'University board'], ['/admin/stories', 'Stories and consent'], ['/admin/pages', 'Site content'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
+         if (user.role === 'admin') links.push(['/admin/users', 'Users'], ['/admin/audit', 'Audit log']);
+         links.forEach(([href, label]) => { %>
+        <a href="<%= href %>" <%- (href === '/admin' ? path === '/' : (path === href.replace('/admin', '') || path.startsWith(href.replace('/admin', '') + '/'))) ? 'aria-current="page"' : '' %>><%= label %></a>
+      <% }) %>
+    </nav>
     <div class="me">
       <span><%= user.full_name %>, <%= user.role %></span>
       <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" type="submit">Sign out</button></form>

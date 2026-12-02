@@ -5,7 +5,7 @@
 // and photos, even if the field app is closed. Same code as the page (field-sync.js).
 importScripts('/js/field-sync.js?v=1');
 const CACHE = 'srca-field-v18';
-const SHELL = ['/field', '/css/site.css?v=ui-merge-1', '/css/mobile.css?v=3', '/fonts/archivo-latin-400-normal.woff2', '/fonts/archivo-latin-600-normal.woff2', '/fonts/archivo-latin-800-normal.woff2', '/js/field-sync.js?v=1', '/js/field.js?v=4', '/js/site.js?v=ui-merge-1', '/img/srca-ocean-hibiscus.png', '/img/icon-192.png', '/img/icon-512.png', '/img/apple-touch-icon.png', '/manifest.webmanifest'];
+const SHELL = ['/field', '/css/site.css?v=ui-merge-1', '/css/mobile.css?v=3', '/fonts/archivo-latin-400-normal.woff2', '/fonts/archivo-latin-600-normal.woff2', '/fonts/archivo-latin-800-normal.woff2', '/js/field-sync.js?v=1', '/js/field.js?v=4', '/js/site.js?v=ui-merge-1', '/img/scra-logo.svg', '/img/icon-192.png', '/img/icon-512.png', '/img/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
