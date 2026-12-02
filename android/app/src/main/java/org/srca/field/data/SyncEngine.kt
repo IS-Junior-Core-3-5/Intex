@@ -41,7 +41,34 @@ class SyncEngine(
         for (entry in pending) {
             dao.setStatus(entry.clientUuid, SyncStatus.SENDING, null)
 
-            when (val result = api.postEntry(entry.toRequest())) {
+            // A phone that synced before version tracking has no stored version. Fetch it
+            // before editing so the server can detect a simultaneous office change.
+            var baseVersion = entry.serverVersion
+            if (entry.serverEntryId != null && baseVersion == null) {
+                when (val resolved = resolveBaseVersion(entry)) {
+                    is ApiResult.Ok -> {
+                        baseVersion = resolved.value
+                        dao.setServerVersion(entry.clientUuid, resolved.value)
+                    }
+                    is ApiResult.Failure -> {
+                        if (resolved.code == 401) {
+                            dao.setStatus(entry.clientUuid, SyncStatus.SAVED, null)
+                            return@withContext SyncReport(
+                                sent = sent,
+                                failed = failed,
+                                waiting = dao.pendingCount(),
+                                signedOut = true,
+                                message = "Sign in again to send",
+                            )
+                        }
+                        dao.setStatus(entry.clientUuid, SyncStatus.SAVED, friendlyError(resolved))
+                        failed++
+                        continue
+                    }
+                }
+            }
+
+            when (val result = api.postEntry(entry.toRequest(baseVersion))) {
                 is ApiResult.Failure -> {
                     if (result.code == 401) {
                         dao.setStatus(entry.clientUuid, SyncStatus.SAVED, null)
@@ -63,7 +90,7 @@ class SyncEngine(
 
                 is ApiResult.Ok -> {
                     val consentId = result.value.consent_id ?: entry.consentId
-                    dao.markEntryAccepted(entry.clientUuid, result.value.entry_id, consentId, SyncStatus.SAVED)
+                    dao.markEntryAccepted(entry.clientUuid, result.value.entry_id, consentId, result.value.version)
 
                     var photosOk = true
                     var photoError: String? = null
@@ -108,7 +135,31 @@ class SyncEngine(
         )
     }
 
-    private fun EntryEntity.toRequest() = EntryRequest(
+    /**
+     * Finds the version the office currently holds. The dedicated route is one request. A
+     * server deployed before that route answers with its HTML 404 page; there, re-uploading
+     * the entry with no base_version is an idempotent retry that changes nothing and returns
+     * the stored version, so it works as a version probe.
+     */
+    private suspend fun resolveBaseVersion(entry: EntryEntity): ApiResult<Int> {
+        return when (val result = api.entryVersion(entry.clientUuid)) {
+            is ApiResult.Ok -> result.value.version?.let { ApiResult.Ok(it) }
+                ?: ApiResult.Failure(0, "missing_version")
+            is ApiResult.Failure -> {
+                if (result.code == 404 && result.error == null) {
+                    when (val probe = api.postEntry(entry.toRequest(null))) {
+                        is ApiResult.Ok -> probe.value.version?.let { ApiResult.Ok(it) }
+                            ?: ApiResult.Failure(0, "missing_version")
+                        is ApiResult.Failure -> probe
+                    }
+                } else {
+                    result
+                }
+            }
+        }
+    }
+
+    private fun EntryEntity.toRequest(baseVersion: Int?) = EntryRequest(
         client_uuid = clientUuid,
         project_id = projectId,
         entry_type = entryType,
@@ -129,11 +180,15 @@ class SyncEngine(
                 guardian_name = if (consentIsMinor) consentGuardianName else null,
             )
         },
+        consent_id = consentId,
+        base_version = baseVersion,
     )
 
     private fun friendlyError(result: ApiResult.Failure): String = when (result.error) {
         "invalid_entry" -> "The office could not read this entry."
         "invalid_project" -> "That project is no longer active."
+        "not_found" -> "The office no longer has this entry."
+        "forbidden" -> "This account cannot edit that entry."
         "metric_out_of_range" -> "One of the numbers is too large."
         "image_too_large" -> "A photo is too large. Remove it and take another."
         "entry_not_synced_yet" -> "The entry did not reach the office first. It will retry."

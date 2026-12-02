@@ -70,6 +70,8 @@ data class EntryRequest(
     val note: String = "",
     val metrics: MetricsDto = MetricsDto(),
     val consent: ConsentDto? = null,
+    // Reuses the existing consent record when an edit leaves the person's details unchanged.
+    val consent_id: Long? = null,
     // Null means "this is a new local record". The field API treats a null base_version
     // as an idempotent retry, which is exactly what an offline outbox needs.
     val base_version: Int? = null,
@@ -80,7 +82,14 @@ data class EntryResponse(
     val entry_id: Long? = null,
     val status: String? = null,
     val consent_id: Long? = null,
+    val version: Int? = null,
     val error: String? = null,
+)
+
+@Serializable
+data class EntryVersionResponse(
+    val entry_id: Long? = null,
+    val version: Int? = null,
 )
 
 @Serializable
@@ -126,6 +135,11 @@ class FieldApi(
         val body = json.encodeToString(entry).toRequestBody(jsonMedia)
         val request = Request.Builder().url(url(store.serverUrl, "/api/field/entries")).post(body).build()
         return call(request) { json.decodeFromString<EntryResponse>(it) }
+    }
+
+    suspend fun entryVersion(clientUuid: String): ApiResult<EntryVersionResponse> {
+        val request = Request.Builder().url(url(store.serverUrl, "/api/field/entries/$clientUuid")).get().build()
+        return call(request) { json.decodeFromString<EntryVersionResponse>(it) }
     }
 
     suspend fun postPhoto(photo: PhotoRequest): ApiResult<Unit> {

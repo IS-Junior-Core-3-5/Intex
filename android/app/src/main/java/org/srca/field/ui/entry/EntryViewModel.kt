@@ -28,6 +28,7 @@ import java.util.UUID
 class EntryViewModel(
     private val container: AppContainer,
     private val type: EntryType,
+    private val entryUuid: String? = null,
 ) : ViewModel() {
 
     enum class Step { WHERE, NUMBERS, PHOTOS, NOTE }
@@ -51,6 +52,9 @@ class EntryViewModel(
         val consentName: String = "",
         val consentMinor: Boolean = false,
         val guardianName: String = "",
+        val existingPhotoCount: Int = 0,
+        val editing: Boolean = false,
+        val loading: Boolean = false,
         val error: String? = null,
         val saving: Boolean = false,
         val saved: Boolean = false,
@@ -63,15 +67,46 @@ class EntryViewModel(
         add(NOTE)
     }
 
-    private val _state = MutableStateFlow(State())
+    private val _state = MutableStateFlow(
+        State(editing = entryUuid != null, loading = entryUuid != null),
+    )
     val state: StateFlow<State> = _state.asStateFlow()
 
     val projects: StateFlow<List<ProjectEntity>> = container.repository.projects()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val entryType: EntryType get() = type
+    val isEditing: Boolean get() = entryUuid != null
 
     init {
+        if (entryUuid != null) {
+            viewModelScope.launch {
+                val entry = container.repository.entry(entryUuid)
+                if (entry == null) {
+                    _state.update {
+                        it.copy(loading = false, error = "This entry is no longer on this phone.")
+                    }
+                } else {
+                    _state.value = State(
+                        projectId = entry.projectId,
+                        projectName = entry.projectName,
+                        date = runCatching { LocalDate.parse(entry.entryDate) }.getOrDefault(LocalDate.now()),
+                        latitude = entry.latitude,
+                        longitude = entry.longitude,
+                        note = entry.note,
+                        peopleServed = entry.peopleServed?.toString() ?: "0",
+                        employees = entry.employees?.toString().orEmpty(),
+                        hoursWorked = entry.hoursWorked?.toString().orEmpty(),
+                        monthlyRevenue = entry.monthlyRevenue?.toString().orEmpty(),
+                        consentName = entry.consentPersonName.orEmpty(),
+                        consentMinor = entry.consentIsMinor,
+                        guardianName = entry.consentGuardianName.orEmpty(),
+                        existingPhotoCount = entry.photoCount,
+                        editing = true,
+                    )
+                }
+            }
+        }
         if (container.network.online.value) {
             viewModelScope.launch { container.repository.refreshProjects() }
         }
@@ -232,7 +267,14 @@ class EntryViewModel(
                 consentIsMinor = s.consentMinor,
                 consentGuardianName = s.guardianName.takeIf { it.isNotBlank() },
             )
-            container.repository.enqueue(draft, s.photos.map { it.bytes })
+            if (entryUuid != null) {
+                if (!container.repository.update(entryUuid, draft, s.photos.map { it.bytes })) {
+                    _state.update { it.copy(saving = false, error = "This entry is no longer on this phone.") }
+                    return@launch
+                }
+            } else {
+                container.repository.enqueue(draft, s.photos.map { it.bytes })
+            }
             _state.update { it.copy(saving = false, saved = true) }
             SyncWorker.syncNow(container.appContext)
         }
