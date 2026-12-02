@@ -15,11 +15,12 @@ function prune(store) {
   return Object.fromEntries(entries.slice(-MAX_PREVIEWS));
 }
 
-// Returns the token to put in the preview URL.
-function createPreview(req, groupId, overrides, label) {
+// Returns the token to put in the preview URL. `slug` is the section being edited, used for
+// the "Back to editor" link; `overrides` maps section slugs to page_versions-shaped rows.
+function createPreview(req, slug, overrides, label) {
   const store = prune(req.session.previews);
   const token = crypto.randomUUID();
-  store[token] = { groupId, overrides, label, createdAt: Date.now() };
+  store[token] = { slug, overrides, label, createdAt: Date.now() };
   req.session.previews = store;
   return token;
 }

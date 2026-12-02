@@ -1,10 +1,10 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= content['work-head'].title %></h1><p><%= content['work-head'].body %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>Our work</h1><p><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <div class="pillar-list">
-    <% pillars.forEach(p => { %>
-      <article class="pillar"><h2 style="font-size:24px"><%= p.name %></h2><p><%= p.goal %></p><a class="btn btn-small" href="/our-work/<%= p.slug %>">See projects and results</a></article>
+    <% Object.entries(pillarPages).forEach(([slug, p]) => { if (!p.name) return; %>
+      <article class="pillar"><h2 style="font-size:24px"><%= p.name %></h2><p><%= p.goal %></p><a class="btn btn-small" href="/our-work/<%= slug %>">See projects and results</a></article>
     <% }) %>
   </div>
   <p class="asof" style="margin-top:24px">Results on each page come from approved field reports, as of <%= fmtDate(r.as_of) %>.</p>

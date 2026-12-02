@@ -3,10 +3,36 @@
 <h1 style="font-size:32px">Stories and consent</h1>
 <p class="muted">A story or photo is public only while the person's consent stands. Withdrawing consent removes every linked item from the public site at once.</p>
 <h2 style="font-size:22px;margin-top:24px">Stories</h2>
+<% if (canEdit) { %>
+  <details class="card">
+    <summary>Create a story draft</summary>
+    <form method="post" action="/admin/stories/draft">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label for="story-project">Project</label><select id="story-project" name="project_id" required>
+        <option value="">Choose a project</option><% projects.forEach(p => { %><option value="<%= p.project_id %>"><%= p.name %></option><% }) %>
+      </select></div>
+      <div class="field"><label for="story-consent">Active consent</label><select id="story-consent" name="consent_id" required>
+        <option value="">Choose a consent record</option><% consents.filter(c => !c.withdrawn_at).forEach(c => { %><option value="<%= c.consent_id %>"><%= c.person_name %>, <%= fmtDate(c.given_on) %></option><% }) %>
+      </select></div>
+      <div class="field"><label for="new-story-title">Title</label><input id="new-story-title" name="title" maxlength="160" required></div>
+      <div class="field"><label for="new-story-body">Story text</label><textarea id="new-story-body" name="body" maxlength="20000" required></textarea></div>
+      <button class="btn btn-small" type="submit">Save draft</button>
+    </form>
+  </details>
+<% } %>
 <div class="scroll"><table class="data">
   <thead><tr><th>Title</th><th>Project</th><th>Consent from</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
   <tbody><% stories.forEach(s => { %>
-    <tr><td><%= s.title %></td><td><%= s.project %></td><td><%= s.person_name %><%= s.withdrawn_at ? ' (withdrawn)' : '' %></td><td><%= s.status %><%= s.published_at && s.status === 'published' ? ', ' + fmtDate(s.published_at) : '' %></td>
+    <tr><td><%= s.title %>
+      <% if (canEdit && s.status === 'draft') { %><details><summary>Edit draft</summary>
+        <form method="post" action="/admin/stories/draft">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="story_id" value="<%= s.story_id %>">
+          <div class="field"><label for="story-title-<%= s.story_id %>">Title</label><input id="story-title-<%= s.story_id %>" name="title" maxlength="160" value="<%= s.title %>" required></div>
+          <div class="field"><label for="story-body-<%= s.story_id %>">Story text</label><textarea id="story-body-<%= s.story_id %>" name="body" maxlength="20000" required><%= s.body %></textarea></div>
+          <button class="btn btn-small" type="submit">Save draft</button>
+        </form>
+      </details><% } %>
+    </td><td><%= s.project %></td><td><%= s.person_name %><%= s.withdrawn_at ? ' (withdrawn)' : '' %></td><td><%= s.status %><%= s.published_at && s.status === 'published' ? ', ' + fmtDate(s.published_at) : '' %></td>
       <td><% if (canEdit && !s.withdrawn_at) { %><form method="post" action="/admin/stories/<%= s.story_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>">
         <button class="btn btn-small" name="action" value="<%= s.status === 'published' ? 'unpublish' : 'publish' %>"><%= s.status === 'published' ? 'Unpublish' : 'Publish' %></button></form><% } %></td></tr>
   <% }) %></tbody>

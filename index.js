@@ -19,6 +19,8 @@ const { csrf, fmtDate, fmtNum, paragraphs, textBlocks, linkify } = require('./sr
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.locals.contact = {};
+app.locals.pillarPages = {};
 // Beanstalk has two proxies in front of Node: the ALB and nginx on the instance. Trusting only 1 hop
 // makes req.ip the ALB's address, so every visitor shares one rate-limit bucket.
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || (isProd ? 2 : 1)));
@@ -45,7 +47,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      imgSrc: ["'self'", 'data:', 'blob:'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
       styleSrc: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"], // small style="" attributes (e.g. progress bar widths); no inline scripts allowed
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
@@ -62,6 +64,10 @@ app.use(compression()); // gzip keeps pages small on slow 3G
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use(express.json({ limit: '6mb' })); // field app sync sends compressed photos as base64
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: isProd ? '7d' : 0 }));
+app.use('/vendor/leaflet/1.9.4', express.static(path.dirname(require.resolve('leaflet')), {
+  maxAge: isProd ? '1y' : 0,
+  immutable: isProd,
+}));
 
 // Sessions live in PostgreSQL (through Knex) on AWS so every server behind the load balancer shares them.
 // The session cookie is httpOnly (JavaScript can't read it) and secure (HTTPS only) in production.

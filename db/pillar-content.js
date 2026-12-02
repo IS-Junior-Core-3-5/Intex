@@ -1,7 +1,8 @@
-// Clearly labeled illustrative content for pillar pages while verified project records are collected.
+// Starter pillar content. The public site reads the published database versions.
 module.exports = {
   education: {
     name: 'Education',
+    program: 'SRCA helps eligible families with tuition from nursery through Form 7. It provides uniforms, books, and supplies to families in need and supports mentoring, further education, and vocational training where possible.',
     goal: 'Help children stay in school by easing the cost of fees, uniforms, books, and basic supplies.',
     goals: ['Support regular attendance through the school year.', 'Help students arrive with the supplies they need to learn.', 'Work with families and schools to understand barriers to attendance.'],
     projects: [
@@ -14,6 +15,7 @@ module.exports = {
   },
   'basic-needs': {
     name: 'Water and shelter',
+    program: 'SRCA provides water tanks, washing sinks, and sanitation support. It also helps vulnerable families repair their homes and strengthen them against natural disasters.',
     goal: 'Work with communities to improve access to safe water, sanitation, and secure shelter, with local maintenance plans.',
     goals: ['Make reliable water points easier for families to reach.', 'Support safe toilets, washing facilities, and shelter repairs.', 'Train local committees and crews to maintain shared facilities.'],
     projects: [
@@ -26,6 +28,7 @@ module.exports = {
   },
   jobs: {
     name: 'Job creation',
+    program: 'SRCA engages local community members in its projects to provide work and support livelihoods.',
     goal: 'Help local businesses grow and create stable work, while building practical skills and pathways for people to manage enterprises.',
     goals: ['Support small businesses with coaching, tools, and practical planning.', 'Create fair local jobs with skills people can carry to future work.', 'Track business health alongside employment and income stability.'],
     projects: [

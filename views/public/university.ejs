@@ -1,5 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= content['university-head'].title %></h1><p><%= content['university-head'].body %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>University project board</h1><p><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <% problems.forEach(p => { %>
@@ -7,10 +7,9 @@
       <h2 style="font-size:24px"><%= p.title %></h2>
       <p class="muted small"><%= p.pillar %>. Up to $<%= fmtNum(Math.round(p.funding_usd)) %> in milestone funding.</p>
       <p><%= p.description %></p>
-      <a class="btn btn-small btn-primary" href="/contact?type=university">Apply with your team</a>
+      <a class="btn btn-small btn-primary" href="/get-involved/universities#inquiry-form">Send a team inquiry</a>
     </article>
   <% }) %>
-  <% if (!problems.length) { %><p class="card">There are no open problems right now. Check back soon.</p><% } %>
-  <p class="muted" style="margin-top:24px"><%= content['university-note'].body %></p>
+  <p class="muted" style="margin-top:24px"><%= copy.applicationGuidance %></p>
 </div>
 <%- include('../partials/site-footer') %>

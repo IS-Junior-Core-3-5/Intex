@@ -1,27 +1,28 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= content['about-head'].title %></h1><p><%= content['about-head'].body %></p></div></section>
+<section class="page-head"><div class="wrap"><h1><%= copy.heading || title %></h1><p><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section two-col">
   <div>
     <h2>Our story</h2>
-    <% paragraphs(content.about.body).forEach(para => { %><p><%= para %></p><% }) %>
-    <h2>Board and leadership</h2>
-    <ul class="list-rows">
-      <% content['about-board'].body.split('\n').map(line => line.trim()).filter(Boolean).forEach(line => { const [role, ...rest] = line.split('|'); %>
-        <li><span><b><%= role.trim() %></b><br><span class="muted small"><%= rest.join('|').trim() %></span></span></li>
-      <% }) %>
-    </ul>
+    <% lines(copy.history).forEach(para => { %><p><%= para %></p><% }) %>
+    <h2>Founders and leadership</h2>
+    <% lines(copy.leadership).forEach(para => { %><p><%= para %></p><% }) %>
+    <% if (about.body) { %>
+      <h2>From our team</h2>
+      <% about.body.split(/\n+/).filter(Boolean).forEach(para => { %><p><%= para %></p><% }) %>
+    <% } %>
   </div>
   <aside>
     <div class="card">
       <h3>Legal status</h3>
-      <p><%- linkify(content['about-legal'].body) %></p>
+      <p><%= copy.legalStatus %> See <a href="/accountability">Accountability</a> for document requests.</p>
     </div>
     <div class="card">
       <h3>Current partners</h3>
       <% if (partners.length) { %>
         <ul class="list-rows"><% partners.forEach(p => { %><li><span><%= p.organization || p.full_name %></span></li><% }) %></ul>
-      <% } else { %><p class="muted">Partners appear here once they agree to be listed.</p><% } %>
+      <% } %>
+      <% if (copy.partnerAcknowledgments) { %><p><%= copy.partnerAcknowledgments %></p><% } %>
     </div>
   </aside>
 </div>

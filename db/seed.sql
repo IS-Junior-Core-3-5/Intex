@@ -102,10 +102,6 @@ INSERT INTO stories (entry_id, project_id, consent_id, title, body, status, publ
  (NULL, 5, 3, 'Mary is back in school in Gizo',
   'Mary''s family could not pay her fees after her father lost work. With school fees and a uniform from SRCA, she returned for Term 3 and passed her Form 3 exam. Her father agreed to share her story.', 'published', '2026-11-28');
 
-INSERT INTO page_versions (page_slug, title, body, status, created_by, published_by, published_at) VALUES
- ('home-intro', 'Home introduction', 'Solomon Rise & Care works with villages on clean water, school fees, and small businesses that hire local people. Every result we share comes from our field team''s reports.', 'published', 1, 1, NOW() - INTERVAL '5 days'),
- ('about', 'About SRCA', 'Solomon Rise & Care Association was founded in 2025 by a couple serving a mission in the Solomon Islands. It is a registered charitable association based in Honiara with about 115 local employees. Local church leaders and community members help us find the families most in need.', 'published', 1, 1, NOW() - INTERVAL '5 days');
-
 INSERT INTO audit_log (user_id, action, entity, entity_id, detail, created_at) VALUES
  (1, 'approve', 'field_entry', '7', 'Approved October numbers for Honiara shave ice cafe', NOW() - INTERVAL '2 days'),
  (1, 'publish', 'story', '2', 'Published story: Mary is back in school in Gizo', NOW() - INTERVAL '2 days');

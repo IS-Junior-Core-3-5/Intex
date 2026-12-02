@@ -1,10 +1,16 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= content['privacy-head'].title %></h1><p><%= content['privacy-head'].body %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>Privacy policy</h1><p><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
-  <% textBlocks(content.privacy.body).forEach(block => { %>
-    <% if (block.heading) { %><h2><%= block.heading %></h2><% } %>
-    <% paragraphs(block.body).forEach(para => { %><p><%- linkify(para) %></p><% }) %>
-  <% }) %>
+  <h2>What we collect</h2>
+  <p><%= copy.whatWeCollect %></p>
+  <h2>People in our stories and photos</h2>
+  <p><%= copy.photoAndStoryConsent %></p>
+  <h2>Who can see your information</h2>
+  <p><%= copy.access %></p>
+  <h2>Cookies</h2>
+  <p><%= copy.cookies %></p>
+  <h2>Your choices</h2>
+  <p><%= copy.choices %> <a href="/contact">Contact us</a></p>
 </div>
 <%- include('../partials/site-footer') %>

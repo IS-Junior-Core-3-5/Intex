@@ -3,83 +3,69 @@
 <div class="toolbar">
   <div>
     <h1 style="font-size:32px;margin:0">Site content</h1>
-    <p class="muted" style="margin:8px 0 0">Edit the words on the public site. Saving creates a draft; publishing puts it live. Previewing opens the real page with your changes, without saving or publishing them.</p>
+    <p class="muted" style="margin:8px 0 0">Saving creates a draft; publishing puts it live. Preview opens the real page with your changes, without saving or publishing them.</p>
   </div>
-  <a class="btn btn-small" href="/admin/pages/group/<%= group.id %>/preview" target="_blank" rel="noopener" title="Preview this page with all of its saved drafts applied">Preview page</a>
+  <a class="btn btn-small" href="/admin/pages/<%= slug %>/preview-page" target="_blank" rel="noopener" title="Preview this page with all of its saved drafts applied">Preview page</a>
 </div>
-<nav class="path-tabs" aria-label="Content groups">
-  <% groups.forEach(g => { %><a href="/admin/pages?page=<%= g.id %>" <%- group.id === g.id ? 'aria-current="page"' : '' %>><%= g.label %></a><% }) %>
-</nav>
-
-<% if (Object.keys(errors).length) { %>
-<div class="error-summary" role="alert">
-  <h2 style="font-size:20px">Check <%= Object.keys(errors).length === 1 ? 'one thing' : Object.keys(errors).length + ' things' %> before saving</h2>
-  <ul><% Object.keys(errors).forEach(k => { %><li><a href="#<%= errorSlug %>-<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
-</div>
-<% } %>
-
-<% sections.forEach(section => {
-     const errs = errorSlug === section.slug ? errors : {};
-     const cls = k => errs[k] ? 'field has-error' : 'field';
-     const err = k => errs[k] ? `<span class="error-text" id="${section.slug}-${k}-error">${errs[k]}</span>` : '';
-     const described = k => errs[k] ? `aria-describedby="${section.slug}-${k}-error" aria-invalid="true"` : '';
-     const published = section.versions.find(v => v.status === 'published');
-     const draft = section.versions.find(v => v.status === 'draft');
-   %>
-<section class="card" style="margin-top:24px">
-  <div class="toolbar" style="margin-bottom:8px">
-    <div>
-      <h2 style="font-size:22px;margin:0"><%= section.label %></h2>
-      <% if (section.hint) { %><p class="muted small" style="margin:4px 0 0"><%= section.hint %></p><% } %>
-    </div>
-    <span class="muted small"><%= draft ? 'Draft waiting to publish' : (published ? `Published version ${published.version_id}` : 'Using default text') %></span>
+<form method="get" action="/admin/pages" class="card">
+  <div class="field"><label for="page">Content section</label>
+    <select id="page" name="page">
+      <% Object.entries(sections).forEach(([key, section]) => { %><option value="<%= key %>" <%= slug === key ? 'selected' : '' %>><%= section.label %></option><% }) %>
+    </select>
   </div>
-
-  <% if (canEdit) { %>
-  <form method="post" action="/admin/pages/<%= section.slug %>/draft">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <% if (section.fields.includes('title')) { %>
-      <div class="<%= cls('title') %>">
-        <label for="<%= section.slug %>-title">Title</label>
-        <input type="text" id="<%= section.slug %>-title" name="title" maxlength="160" value="<%= section.values.title %>" <%- described('title') %>>
-        <%- err('title') %>
+  <button class="btn btn-small" type="submit">Open section</button>
+</form>
+<h2><%= sections[slug].label %></h2>
+<div class="two-col">
+  <section class="card">
+    <% if (canEdit) { %>
+    <form method="post" action="/admin/pages/<%= slug %>/draft">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (sections[slug].fields) { %>
+        <% Object.keys(sections[slug].fields).forEach(key => {
+          const label = key.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+        %>
+          <div class="field">
+            <label for="content-<%= key %>"><%= label %>
+              <% if (key === 'goals' || key === 'results') { %><span class="hint">One item per line.</span><% } %>
+              <% if (key === 'spendingBreakdown') { %><span class="hint">One category per line. Format: Education | 38</span><% } %>
+              <% if (key === 'email') { %><span class="hint">This also receives Contact form messages.</span><% } %>
+              <% if (key === 'heroPhotoId') { %><span class="hint">Optional. Enter an approved photo ID from Field entries, or leave blank for the team photo.</span><% } %>
+              <% if (key.endsWith('Url')) { %><span class="hint">Optional HTTPS link to a public document.</span><% } %>
+            </label>
+            <% if (key === 'email') { %><input type="email" id="content-email" name="email" value="<%= fields.email %>" required maxlength="254">
+            <% } else if (key === 'heroPhotoId') { %><input type="number" id="content-heroPhotoId" name="heroPhotoId" value="<%= fields.heroPhotoId || '' %>" min="1" max="2147483647" step="1">
+            <% } else { %><textarea id="content-<%= key %>" name="<%= key %>" rows="3" maxlength="6000"><%= fields[key] || '' %></textarea><% } %>
+          </div>
+        <% }) %>
+      <% } else { %>
+        <div class="field"><label for="title">Version title</label><input type="text" id="title" name="title" value="<%= current.title %>" maxlength="160"></div>
+        <div class="field"><label for="body">Text <span class="hint">Leave a blank line between paragraphs.</span></label><textarea id="body" name="body" style="min-height:260px" maxlength="20000"><%= current.body %></textarea></div>
+      <% } %>
+      <div class="row-actions">
+        <button class="btn btn-primary" type="submit">Save draft</button>
+        <button class="btn" type="submit" formaction="/admin/pages/<%= slug %>/preview" formtarget="_blank">Preview</button>
       </div>
+      <p class="muted small" style="margin-top:8px">Drafts are not public. Preview shows the text above without saving it; publish a version from the history to put it live.</p>
+    </form>
+    <% } else { %>
+      <% if (sections[slug].fields) { %>
+        <dl><% Object.entries(fields).forEach(([key, value]) => { if (value) { %><dt><b><%= key.replace(/([a-z])([A-Z0-9])/g, '$1 $2') %></b></dt><dd><%= value %></dd><% } }) %></dl>
+      <% } else { %><p><%= current.body %></p><% } %>
+      <p class="muted">Viewers can read published pages.</p>
     <% } %>
-    <% if (section.fields.includes('body')) { %>
-      <div class="<%= cls('body') %>">
-        <label for="<%= section.slug %>-body">Text</label>
-        <textarea id="<%= section.slug %>-body" name="body" style="min-height:<%= section.slug === 'privacy' ? '420' : '180' %>px" <%- described('body') %>><%= section.values.body %></textarea>
-        <%- err('body') %>
-      </div>
-    <% } %>
-    <div class="row-actions">
-      <button class="btn btn-primary" type="submit">Save draft</button>
-      <button class="btn" type="submit" formaction="/admin/pages/<%= section.slug %>/preview" formtarget="_blank">Preview</button>
-    </div>
-    <p class="muted small" style="margin-top:8px">Preview opens the public page with the text above. It does not save or publish anything.</p>
-  </form>
-  <% } else { %>
-    <% if (section.fields.includes('title')) { %><h3><%= section.values.title %></h3><% } %>
-    <% if (section.fields.includes('body')) { %><div style="white-space:pre-wrap"><%= section.values.body %></div><% } %>
-    <p class="muted small">Viewers can read content but not edit it.</p>
-  <% } %>
-
-  <% if (section.versions.length) { %>
-  <details style="margin-top:16px">
-    <summary><%= section.versions.length %> saved version<%= section.versions.length === 1 ? '' : 's' %></summary>
-    <ul class="list-rows" style="margin-top:8px">
-      <% section.versions.forEach(v => { %>
-        <li>
-          <span><b>Version <%= v.version_id %></b>, <%= v.status %><br><span class="muted small">Saved by <%= v.author %> on <%= fmtDate(v.created_at) %><%= v.publisher ? `. Published by ${v.publisher} on ${fmtDate(v.published_at)}` : '' %></span></span>
+  </section>
+  <section>
+    <h2 style="font-size:22px">Version history</h2>
+    <ul class="list-rows">
+      <% versions.forEach(v => { %>
+        <li><span><b>Version <%= v.version_id %></b>, <%= v.status %><br><span class="muted small">Saved by <%= v.author %> on <%= fmtDate(v.created_at) %><%= v.publisher ? `. Published by ${v.publisher} on ${fmtDate(v.published_at)}` : '' %></span></span>
           <span class="row-actions">
             <a class="btn btn-small" href="/admin/pages/versions/<%= v.version_id %>/preview" target="_blank" rel="noopener">Preview</a>
-            <% if (canEdit && v.status !== 'published') { %><form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small" type="submit">Publish</button></form><% } %>
-          </span>
-        </li>
+            <% if (canEdit && v.status !== 'published') { %><form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small" type="submit">Publish version <%= v.version_id %></button></form><% } %>
+          </span></li>
       <% }) %>
     </ul>
-  </details>
-  <% } %>
-</section>
-<% }) %>
+  </section>
+</div>
 <%- include('../partials/admin-footer') %>

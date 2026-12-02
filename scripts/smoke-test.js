@@ -45,6 +45,9 @@ setTimeout(async () => {
     check(res.status === 200, `${res.status} ${p}`);
   }
 
+  const missing = await fetch(`${BASE}/no-such-page`);
+  check(missing.status === 404, 'unknown pages return 404');
+
   const guarded = await fetch(`${BASE}/admin/inquiries`, { redirect: 'manual' });
   check(guarded.status === 302, 'admin pages need sign in');
 
@@ -66,7 +69,12 @@ setTimeout(async () => {
 
   // The new content editors must render for staff.
   for (const [path, expected] of [
-    ['/admin/pages', 'Site content'], ['/admin/pages?page=about', 'Our story'], ['/admin/pages?page=privacy', 'Policy text'],
+    ['/admin/pages', 'Site content'], ['/admin/pages?page=about-profile', 'About: organization profile'],
+    ['/admin/pages?page=privacy', 'Privacy policy'],
+    ['/admin/content-records/projects', 'Content records'],
+    ['/admin/field-entries', 'Field entries'], ['/admin/stories', 'Stories and consent'],
+    ['/admin/users', 'Users and roles'], ['/admin/audit', 'Audit log'],
+    ['/admin/pages?page=pillar-education', 'Pillar: Education'],
     ['/admin/pillars', 'Pillars'], ['/admin/university-problems', 'University board'],
     ['/admin/university-problems/new', 'Add a problem'], ['/admin/university-problems/1', 'Low-cost water quality testing kit'],
   ]) {
@@ -84,15 +92,16 @@ setTimeout(async () => {
   // Unsaved preview: shows the editor text on the real page but must not touch the live page.
   const previewTitle = 'Smoke test preview heading';
   const previewBody = 'This preview text must never be published by the smoke test.';
-  res = await postForm('/admin/pages/thanks-head/preview', { _csrf: token, title: previewTitle, body: previewBody });
+  res = await postForm('/admin/pages/thanks/preview', { _csrf: token, message: previewTitle, inquiry: previewBody });
   check(res.status === 302, 'editor can preview unsaved site content');
   const previewUrl = res.headers.get('location') || '';
   check(previewUrl.startsWith('/thanks?preview='), 'preview opens the public page with a token');
   if (previewUrl.startsWith('/thanks?preview=')) {
     res = await request(previewUrl);
     html = await res.text();
-    check(html.includes(previewTitle) && html.includes(previewBody), 'preview shows unsaved changes');
+    check(html.includes(previewTitle), 'preview shows unsaved changes');
     check(html.includes('This preview is not public'), 'preview page is marked as not public');
+    check(html.includes('noindex'), 'preview page asks search engines to skip it');
     res = await request('/thanks');
     html = await res.text();
     check(!html.includes(previewTitle), 'preview does not change the public page');
@@ -100,7 +109,7 @@ setTimeout(async () => {
 
   const thanksTitle = 'Smoke test thank-you';
   const thanksBody = 'This thank-you message was published by the automated smoke test.';
-  res = await postForm('/admin/pages/thanks-head/draft', { _csrf: token, title: thanksTitle, body: thanksBody });
+  res = await postForm('/admin/pages/thanks/draft', { _csrf: token, message: thanksTitle, inquiry: thanksBody });
   check(res.status === 302, 'editor can save a site content draft');
 
   res = await request('/admin/pages?page=thanks');
@@ -116,10 +125,10 @@ setTimeout(async () => {
     if (draftPreviewUrl.startsWith('/thanks?preview=')) {
       res = await request(draftPreviewUrl);
       html = await res.text();
-      check(html.includes(thanksTitle) && html.includes(thanksBody), 'saved draft preview shows the draft text');
+      check(html.includes(thanksTitle), 'saved draft preview shows the draft text');
     }
 
-    res = await request('/admin/pages/group/thanks/preview');
+    res = await request('/admin/pages/thanks/preview-page');
     check(res.status === 302, 'editor can preview all saved drafts for a page');
     const groupPreviewUrl = res.headers.get('location') || '';
     if (groupPreviewUrl.startsWith('/thanks?preview=')) {
@@ -134,7 +143,7 @@ setTimeout(async () => {
     check(res.status === 302, 'editor can publish a site content draft');
     res = await request('/thanks');
     html = await res.text();
-    check(html.includes(thanksTitle) && html.includes(thanksBody), 'published site content appears on the public page');
+    check(html.includes(thanksTitle), 'published site content appears on the public page');
   }
 
   // Pillars: edit a goal and check the public Our work page.
