@@ -36,6 +36,13 @@ data class UserDto(
 @Serializable
 data class LoginResponse(val user: UserDto)
 
+/** Step 1 of sign-in: a correct password makes the server send a 6-digit code (HTTP 202). */
+@Serializable
+data class LoginStepResponse(val mfa_required: Boolean = false, val sent_to: String? = null)
+
+@Serializable
+data class VerifyRequest(val code: String)
+
 @Serializable
 data class ProjectDto(
     val id: Int,
@@ -110,9 +117,17 @@ class FieldApi(
 ) {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    suspend fun login(serverUrl: String, email: String, password: String): ApiResult<SessionUser> {
+    /** Checks the password. On success the server sends a code; returns where it went (e.g. "phone ending 2345"). */
+    suspend fun login(serverUrl: String, email: String, password: String): ApiResult<String> {
         val body = json.encodeToString(LoginRequest(email, password)).toRequestBody(jsonMedia)
         val request = Request.Builder().url(url(serverUrl, "/api/field/login")).post(body).build()
+        return call(request) { json.decodeFromString<LoginStepResponse>(it).sent_to ?: "email" }
+    }
+
+    /** Step 2: sends the code. The session cookie from login() ties it to this phone. */
+    suspend fun verifyCode(serverUrl: String, code: String): ApiResult<SessionUser> {
+        val body = json.encodeToString(VerifyRequest(code)).toRequestBody(jsonMedia)
+        val request = Request.Builder().url(url(serverUrl, "/api/field/verify")).post(body).build()
         return call(request) { json.decodeFromString<LoginResponse>(it).user.toSessionUser() }
     }
 

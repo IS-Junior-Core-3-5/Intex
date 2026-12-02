@@ -87,42 +87,63 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
         HorizontalDivider(color = Ink, thickness = 2.dp)
         Spacer(Modifier.height(24.dp))
 
-        OutlinedTextField(
-            value = state.email,
-            onValueChange = vm::setEmail,
-            label = { Text("Email") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = vm::setPassword,
-            label = { Text("Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = vm::toggleServerField) {
-            Text(
-                if (state.showServerField) "Hide server address" else "Change server address",
-                color = Blue,
-            )
-        }
-        if (state.showServerField) {
+        if (state.codeSentTo == null) {
             OutlinedTextField(
-                value = state.serverUrl,
-                onValueChange = vm::setServerUrl,
-                label = { Text("Server address") },
-                supportingText = { Text("Use the site address, e.g. https://solomonrise.3-05.is404.net") },
+                value = state.email,
+                onValueChange = vm::setEmail,
+                label = { Text("Email") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = state.password,
+                onValueChange = vm::setPassword,
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = vm::toggleServerField) {
+                Text(
+                    if (state.showServerField) "Hide server address" else "Change server address",
+                    color = Blue,
+                )
+            }
+            if (state.showServerField) {
+                OutlinedTextField(
+                    value = state.serverUrl,
+                    onValueChange = vm::setServerUrl,
+                    label = { Text("Server address") },
+                    supportingText = { Text("Use the site address, e.g. https://solomonrise.3-05.is404.net") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Text(
+                "We sent a 6-digit code to your ${state.codeSentTo}. It expires in 10 minutes.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = state.code,
+                onValueChange = vm::setCode,
+                label = { Text("6-digit code") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = vm::startOver) {
+                Text("Start over (new code)", color = Blue)
+            }
         }
 
         if (state.error != null) {
@@ -151,7 +172,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
             if (state.loading) {
                 CircularProgressIndicator(color = Paper, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             } else {
-                Text("Sign in", style = MaterialTheme.typography.labelLarge)
+                Text(if (state.codeSentTo == null) "Continue" else "Sign in", style = MaterialTheme.typography.labelLarge)
             }
         }
 
