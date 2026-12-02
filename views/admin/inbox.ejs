@@ -4,22 +4,25 @@
   <h1 style="font-size:32px;margin:0">Inquiries (CRM)</h1>
   <% if (user.role === 'admin') { %><a class="btn btn-small" href="/admin/export.csv">Export contacts as CSV</a><% } %>
 </div>
+<%# Tabs and filters sit in one bar across the top, so the inquiry list starts right beside the reading pane. %>
+<div class="inbox-bar">
+  <nav class="inbox-tabs" aria-label="Inbox views">
+    <% [['needs-reply', `Needs reply (${counts.needs})`], ['mine', 'Mine'], ['all', 'All'], ['spam', `Spam (${counts.spam})`]].forEach(([k, label]) => { %>
+      <a href="/admin/inquiries?tab=<%= k %>" <%- f.tab === k ? 'aria-current="page"' : '' %>><%= label %></a>
+    <% }) %>
+  </nav>
+  <form class="filters" method="get" action="/admin/inquiries">
+    <input type="hidden" name="tab" value="<%= f.tab %>">
+    <div class="wide"><label class="sr" for="q">Search name or organization</label><input type="text" id="q" name="q" placeholder="Search name or organization" value="<%= f.q || '' %>"></div>
+    <div><label class="sr" for="f-type">Type</label><select id="f-type" name="type"><option value="">All types</option><% TYPES.forEach(t => { %><option <%= f.type === t ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
+    <div><label class="sr" for="f-status">Status</label><select id="f-status" name="status"><option value="">All statuses</option><% STATUSES.forEach(s => { %><option <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
+    <div><label class="sr" for="f-pillar">Pillar</label><select id="f-pillar" name="pillar"><option value="">All pillars</option><% pillars.forEach(p => { %><option value="<%= p.pillar_id %>" <%= String(f.pillar) === String(p.pillar_id) ? 'selected' : '' %>><%= p.name %></option><% }) %></select></div>
+    <div><label class="sr" for="f-owner">Owner</label><select id="f-owner" name="owner"><option value="">Any owner</option><% staff.forEach(s => { %><option value="<%= s.user_id %>" <%= String(f.owner) === String(s.user_id) ? 'selected' : '' %>><%= s.full_name %></option><% }) %></select></div>
+    <div class="wide row-actions"><button class="btn btn-small btn-primary" type="submit">Apply filters</button><a href="/admin/inquiries?tab=<%= f.tab %>">Clear</a></div>
+  </form>
+</div>
 <div class="inbox">
   <section class="inbox-list" aria-label="Inquiries">
-    <nav class="inbox-tabs" aria-label="Inbox views">
-      <% [['needs-reply', `Needs reply (${counts.needs})`], ['mine', 'Mine'], ['all', 'All'], ['spam', `Spam (${counts.spam})`]].forEach(([k, label]) => { %>
-        <a href="/admin/inquiries?tab=<%= k %>" <%- f.tab === k ? 'aria-current="page"' : '' %>><%= label %></a>
-      <% }) %>
-    </nav>
-    <form class="filters" method="get" action="/admin/inquiries">
-      <input type="hidden" name="tab" value="<%= f.tab %>">
-      <div class="wide"><label class="sr" for="q">Search name or organization</label><input type="text" id="q" name="q" placeholder="Search name or organization" value="<%= f.q || '' %>"></div>
-      <div><label class="sr" for="f-type">Type</label><select id="f-type" name="type"><option value="">All types</option><% TYPES.forEach(t => { %><option <%= f.type === t ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
-      <div><label class="sr" for="f-status">Status</label><select id="f-status" name="status"><option value="">All statuses</option><% STATUSES.forEach(s => { %><option <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
-      <div><label class="sr" for="f-pillar">Pillar</label><select id="f-pillar" name="pillar"><option value="">All pillars</option><% pillars.forEach(p => { %><option value="<%= p.pillar_id %>" <%= String(f.pillar) === String(p.pillar_id) ? 'selected' : '' %>><%= p.name %></option><% }) %></select></div>
-      <div><label class="sr" for="f-owner">Owner</label><select id="f-owner" name="owner"><option value="">Any owner</option><% staff.forEach(s => { %><option value="<%= s.user_id %>" <%= String(f.owner) === String(s.user_id) ? 'selected' : '' %>><%= s.full_name %></option><% }) %></select></div>
-      <div class="wide row-actions"><button class="btn btn-small btn-primary" type="submit">Apply filters</button><a href="/admin/inquiries?tab=<%= f.tab %>">Clear</a></div>
-    </form>
     <% if (!rows.length) { %><p class="empty">Nothing here. New inquiries from the contact form appear in Needs reply.</p><% } %>
     <% rows.forEach(r => { %>
       <a class="item" href="/admin/inquiries/<%= r.inquiry_id %>" <%- selected && selected.inquiry_id === r.inquiry_id ? 'aria-current="true"' : '' %>>
