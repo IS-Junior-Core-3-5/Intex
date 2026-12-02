@@ -23,16 +23,6 @@ const METRIC_MAX = { people_served: 2147483647, employees: 2147483647, hours_wor
 // A real calendar date in YYYY-MM-DD form (the regex alone let 2026-13-45 reach the database and fail with a 500).
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
-// True when an upload matches what the server already stores (a re-sent edit), so it is not saved twice.
-async function sameContent(trx, row, entry, metrics = {}) {
-  const day = d => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
-  if (Number(row.project_id) !== Number(entry.project_id) || row.entry_type !== entry.entry_type
-    || day(row.entry_date) !== entry.entry_date || (row.note || '') !== entry.note) return false;
-  const m = (await trx('entry_metrics').where('entry_id', row.entry_id).first()) || {};
-  return ['people_served', 'employees', 'hours_worked', 'monthly_revenue']
-    .every(k => (m[k] == null ? null : Number(m[k])) === num(metrics[k]));
-}
-
 // ---------- Android app sign-in ----------
 // The browser field app uses the staff HTML form. The native Android app needs JSON in and out,
 // but it shares the same server-side session, role checks and audit log.
@@ -99,31 +89,18 @@ router.post('/entries', async (req, res) => {
   const userId = req.session.user.user_id;
 
   const result = await knex.transaction(async trx => {
-    const existing = await trx('field_entries').where('client_uuid', e.client_uuid).first();
+    const existing = await trx('field_entries').where('client_uuid', e.client_uuid).select('entry_id', 'version').first();
     let entryId;
     let status = 'created';
+    if (existing && (e.base_version == null || Number(e.base_version) === existing.version)) {
+      // Already have it (a retry). Nothing to add; report success so the phone can clear it.
+      return { entry_id: existing.entry_id, status: 'already_saved', version: existing.version };
+    }
     const entry = {
       project_id: e.project_id, entry_type: e.entry_type, entry_date: e.entry_date,
       latitude: coord(e.latitude, 90), longitude: coord(e.longitude, 180), note: String(e.note || '').slice(0, 2000), recorded_by: userId,
     };
-    // A first upload that is re-sent (no base_version): we already have it, so just confirm.
-    if (existing && e.base_version == null) return { entry_id: existing.entry_id, status: 'already_saved', version: existing.version };
-    // An edit that already arrived (re-sent after a dropped connection): same content, just confirm.
-    if (existing && await sameContent(trx, existing, entry, e.metrics)) {
-      return { entry_id: existing.entry_id, status: 'already_saved', version: existing.version };
-    }
-    if (existing && Number(e.base_version) === existing.version) {
-      // Edited on the phone and nobody changed the office copy: apply the edit. It goes back
-      // to "pending" so an editor reviews the new numbers before they count publicly.
-      await trx('field_entries').where('entry_id', existing.entry_id).update({
-        project_id: entry.project_id, entry_type: entry.entry_type, entry_date: entry.entry_date, note: entry.note,
-        latitude: entry.latitude ?? existing.latitude, longitude: entry.longitude ?? existing.longitude,
-        review_status: 'pending', reviewed_by: null, reviewed_at: null, version: trx.raw('version + 1'),
-      });
-      await trx('entry_metrics').where('entry_id', existing.entry_id).del();
-      entryId = existing.entry_id;
-      status = 'updated';
-    } else if (existing) {
+    if (existing) {
       // Edited on the phone, but someone changed the server copy too: keep both.
       // The conflict copy's UUID is derived from the payload, so a retried conflict upload
       // (same body re-sent after a dropped connection) is recognised instead of saved twice.
@@ -149,10 +126,7 @@ router.post('/entries', async (req, res) => {
     }
     // One consent record per named person; children need a guardian's name too.
     let consentId = null;
-    // An edit naming the same person reuses that consent record instead of making a second one.
-    const knownConsent = /^\d+$/.test(String(e.consent_id ?? '')) && await trx('consents').where('consent_id', Number(e.consent_id)).first('consent_id');
-    if (knownConsent) consentId = knownConsent.consent_id;
-    else if (e.consent && String(e.consent.person_name || '').trim()) {
+    if (e.consent && String(e.consent.person_name || '').trim()) {
       const minor = Boolean(e.consent.is_minor);
       if (minor && !String(e.consent.guardian_name || '').trim()) throw Object.assign(new Error('guardian_required'), { status: 422 });
       const [c] = await trx('consents').insert({
@@ -161,8 +135,7 @@ router.post('/entries', async (req, res) => {
       }).returning('consent_id');
       consentId = c.consent_id;
     }
-    const { version } = await trx('field_entries').where('entry_id', entryId).first('version');
-    return { entry_id: entryId, status, consentId, version };
+    return { entry_id: entryId, status, consentId };
   }).catch(err => {
     if (err.status === 422) return { error: err.message };
     throw err;
@@ -170,20 +143,7 @@ router.post('/entries', async (req, res) => {
 
   if (result.error) return res.status(422).json(result);
   if (result.status !== 'already_saved' && !result.repeat) await audit(req, 'field_sync', 'field_entry', result.entry_id, result.status);
-  res.json({ entry_id: result.entry_id, status: result.status, consent_id: result.consentId || null, version: result.version });
-});
-
-// Lets the phone fetch the current server version before editing an entry it synced earlier.
-// The version is required as base_version so an edit cannot silently overwrite an office change.
-router.get('/entries/:uuid', async (req, res) => {
-  if (!UUID.test(req.params.uuid || '')) return res.status(422).json({ error: 'invalid_entry' });
-  const row = await knex('field_entries').where('client_uuid', req.params.uuid)
-    .select('entry_id', 'version', 'recorded_by').first();
-  if (!row) return res.status(404).json({ error: 'not_found' });
-  if (row.recorded_by !== req.session.user.user_id && req.session.user.role !== 'admin') {
-    return res.status(403).json({ error: 'forbidden' });
-  }
-  res.json({ entry_id: row.entry_id, version: row.version });
+  res.json({ entry_id: result.entry_id, status: result.status, consent_id: result.consentId || null });
 });
 
 // Photos upload separately and resume if interrupted. Images arrive already resized on the phone.

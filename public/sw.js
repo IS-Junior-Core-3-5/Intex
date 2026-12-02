@@ -1,11 +1,15 @@
 // Service worker: keeps the field app usable with no signal.
 // The field page is network-first (fresh when online, cached copy when offline).
 // CSS, JS and icons are cache-first. API calls are never cached.
-// Background Sync: when Android gets signal back, it wakes this worker to send saved entries
-// and photos, even if the field app is closed. Same code as the page (field-sync.js).
-importScripts('/js/field-sync.js?v=1');
-const CACHE = 'srca-field-v18';
-const SHELL = ['/field', '/css/site.css?v=ui-merge-1', '/css/mobile.css?v=3', '/fonts/archivo-latin-400-normal.woff2', '/fonts/archivo-latin-600-normal.woff2', '/fonts/archivo-latin-800-normal.woff2', '/js/field-sync.js?v=1', '/js/field.js?v=4', '/js/site.js?v=ui-merge-1', '/img/scra-logo.svg', '/img/icon-192.png', '/img/icon-512.png', '/img/apple-touch-icon.png', '/manifest.webmanifest'];
+const CACHE = 'srca-field-design-v1';
+const SHELL = [
+  '/field', '/css/site.css?v=impact-project-scroll-1', '/css/mobile.css?v=3',
+  '/js/field.js?v=3', '/js/site.js?v=ui-banner-edit-3',
+  '/fonts/archivo-latin-400-normal.woff2', '/fonts/archivo-latin-600-normal.woff2',
+  '/fonts/archivo-latin-800-normal.woff2', '/img/srca-logo-lockup.svg', '/img/scra-logo.svg',
+  '/img/icon-192.png', '/img/icon-512.png', '/img/icon-maskable-512.png',
+  '/img/apple-touch-icon.png', '/manifest.webmanifest',
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
@@ -30,14 +34,4 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request)));
     return;
   }
-});
-self.addEventListener('sync', e => {
-  if (e.tag !== 'srca-sync') return;
-  e.waitUntil(self.SRCASync.syncAll().then(async ({ signedOut }) => {
-    // Tell any open field app to refresh its list.
-    for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('srca-synced');
-    // Still waiting (e.g. signed out or no signal yet): throw so Android retries later.
-    const left = (await self.SRCASync.all('entries')).filter(x => !self.SRCASync.isDone(x)).length;
-    if (left && !signedOut) throw new Error('retry');
-  }));
 });

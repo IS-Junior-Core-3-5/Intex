@@ -18,7 +18,6 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 | Offline open | The signed-in user is cached, so the app opens with no signal. |
 | Projects | Cached in Room after the first online refresh, so the picker works offline. |
 | Entries | Project visit, people served, business numbers, story — same four types and payloads as the web app. |
-| Editing | Tap an entry on the home list to change any field or add photos. Sending an edit returns it to staff review. |
 | GPS | One high-accuracy fix at the start of each entry. Failure is non-blocking. |
 | Photos | System camera or gallery, downscaled to 1280 px / JPEG 70 on the phone. |
 | Consent | Person name, minor flag and guardian name; a story cannot be saved without a consent name. |
@@ -32,9 +31,8 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 These are in the PRD's field-app section but deliberately out of this slice:
 
 - Pull cursor and server-side changes (the app currently only pushes).
-- Field-level last-write-wins and the two-device conflict **UI**. Edits now send the
-  server version they started from (`base_version`), so the server keeps both copies when
-  two people change the same entry; staff resolve the conflict on the web review page.
+- Field-level last-write-wins and the two-device conflict **UI**. The server already
+  keeps both versions; the app never sends `base_version`, so it only creates.
 - Offline delete and tombstones.
 - Storage warnings at 80 % and a hard record-count limit.
 - Remote wipe on session revocation. Sign-out keeps unsent entries (encrypted) so they
@@ -96,8 +94,6 @@ Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
 | `POST /api/field/logout` | Destroys the server session. |
 
 `GET /api/field/projects` now also returns `pillar` and `province`, which the picker needs.
-`GET /api/field/entries/:uuid` returns the server `version` so the phone can edit an entry
-it synced earlier without overwriting an office change.
 CSRF is already exempt for `/api/field` in `src/helpers.js`; the cookie is `httpOnly` and the
 app never reads it. Roles are enforced server-side, so a viewer gets `403`.
 

@@ -9,8 +9,7 @@
 <header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && ['admin', 'editor'].includes(user.role) ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
     <a class="brand" href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>
-      <img class="brand-logo" src="/img/scra-logo.svg" width="54" height="36" alt="">
-      <span>Solomon Rise &amp; Care</span>
+      <img class="brand-logo" src="/img/srca-logo-lockup.svg" alt="Solomon Rise and Care">
     </a>
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Main">

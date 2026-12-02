@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -98,29 +99,19 @@ import java.util.UUID
 fun EntryWizardScreen(
     container: AppContainer,
     type: EntryType,
-    entryUuid: String? = null,
     onDone: () -> Unit,
 ) {
     val vm: EntryViewModel = viewModel(
-        key = entryUuid ?: "new-${type.name}",
-        factory = viewModelFactory { initializer { EntryViewModel(container, type, entryUuid) } },
+        factory = viewModelFactory { initializer { EntryViewModel(container, type) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val projects by vm.projects.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Saving is fire-and-forget: the entry is already encrypted on the phone, so return to the
-    // list instead of stopping the user with a confirmation dialog.
-    LaunchedEffect(state.saved) {
-        if (state.saved) onDone()
-    }
-
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.captureLocation()
     }
     LaunchedEffect(Unit) {
-        // An existing entry keeps the location it was recorded at; only new entries start a fix.
-        if (vm.isEditing) return@LaunchedEffect
         if (vm.hasLocationPermission()) vm.captureLocation()
         else locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
     }
@@ -147,15 +138,9 @@ fun EntryWizardScreen(
     }
 
     Scaffold(containerColor = Paper) { inner ->
-        if (state.loading) {
-            Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Blue)
-            }
-            return@Scaffold
-        }
         Column(Modifier.fillMaxSize().padding(inner)) {
             WizardHeader(
-                title = if (vm.isEditing) "Edit ${typeTitle(type)}" else typeTitle(type),
+                title = typeTitle(type),
                 step = state.step + 1,
                 total = vm.steps.size,
                 onBack = { if (!vm.back()) onDone() },
@@ -196,7 +181,6 @@ fun EntryWizardScreen(
             Footer(
                 isFirst = state.step == 0,
                 isLast = state.step == vm.steps.lastIndex,
-                isEditing = vm.isEditing,
                 saving = state.saving,
                 onBack = { if (!vm.back()) onDone() },
                 onNext = vm::next,
@@ -204,6 +188,18 @@ fun EntryWizardScreen(
         }
     }
 
+    if (state.saved) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Saved on this phone") },
+            text = {
+                Text("It sends to the office the next time you have signal. You can close the app safely; nothing is lost.")
+            },
+            confirmButton = {
+                TextButton(onClick = onDone) { Text("Done", color = Blue, fontWeight = FontWeight.Bold) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -459,15 +455,6 @@ private fun PhotosStep(
         style = MaterialTheme.typography.bodyMedium,
         color = Ink2,
     )
-    if (state.existingPhotoCount > 0) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "${state.existingPhotoCount} ${if (state.existingPhotoCount == 1) "photo is" else "photos are"} " +
-                "already saved with this entry. They stay attached; add more below if needed.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ink2,
-        )
-    }
     Spacer(Modifier.height(12.dp))
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -578,13 +565,7 @@ private fun NoteStep(state: EntryViewModel.State, type: EntryType, vm: EntryView
             .padding(12.dp),
     ) {
         Text(
-            if (state.editing) {
-                "Your changes are saved on this phone and send to the office the next time you have signal. " +
-                    "The office will review the updated entry again."
-            } else {
-                "Your entry is saved on this phone and sends to the office the next time you have signal. " +
-                    "You can close the app safely."
-            },
+            "Your entry is saved on this phone and sends to the office the next time you have signal. You can close the app safely.",
             style = MaterialTheme.typography.bodyMedium,
             color = Ink,
         )
@@ -595,7 +576,6 @@ private fun NoteStep(state: EntryViewModel.State, type: EntryType, vm: EntryView
 private fun Footer(
     isFirst: Boolean,
     isLast: Boolean,
-    isEditing: Boolean,
     saving: Boolean,
     onBack: () -> Unit,
     onNext: () -> Unit,
@@ -618,13 +598,7 @@ private fun Footer(
             if (saving) {
                 CircularProgressIndicator(color = Paper, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             } else {
-                Text(
-                    when {
-                        !isLast -> "Next"
-                        isEditing -> "Save changes"
-                        else -> "Save entry"
-                    },
-                )
+                Text(if (isLast) "Save entry" else "Next")
             }
         }
     }

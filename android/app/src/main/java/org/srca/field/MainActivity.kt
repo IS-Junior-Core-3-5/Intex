@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
 private object Routes {
     const val LOGIN = "login"
     const val HOME = "home"
-    const val ENTRY = "entry/{type}?uuid={uuid}"
+    const val ENTRY = "entry/{type}"
 }
 
 @Composable
@@ -53,11 +53,6 @@ private fun FieldNav(container: AppContainer) {
             HomeScreen(
                 container = container,
                 onRecord = { type -> nav.navigate("entry/${type.name}") },
-                onEdit = { entry ->
-                    val type = runCatching { EntryType.fromCode(entry.entryType) }
-                        .getOrDefault(EntryType.VISIT)
-                    nav.navigate("entry/${type.name}?uuid=${entry.clientUuid}")
-                },
                 onSignedOut = {
                     nav.navigate(Routes.LOGIN) {
                         popUpTo(0) { inclusive = true }
@@ -67,14 +62,7 @@ private fun FieldNav(container: AppContainer) {
         }
         composable(
             route = Routes.ENTRY,
-            arguments = listOf(
-                navArgument("type") { type = NavType.StringType },
-                navArgument("uuid") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-            ),
+            arguments = listOf(navArgument("type") { type = NavType.StringType }),
         ) { backStackEntry ->
             val type = backStackEntry.arguments?.getString("type")
                 ?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
@@ -82,7 +70,6 @@ private fun FieldNav(container: AppContainer) {
             EntryWizardScreen(
                 container = container,
                 type = type,
-                entryUuid = backStackEntry.arguments?.getString("uuid"),
                 onDone = { nav.popBackStack() },
             )
         }

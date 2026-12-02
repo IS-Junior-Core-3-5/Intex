@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -36,28 +35,16 @@ interface FieldDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertEntry(entry: EntryEntity)
 
-    // UPDATE rather than REPLACE: replacing the row would cascade-delete its photos.
-    @Update
-    suspend fun updateEntry(entry: EntryEntity)
-
     @Query("UPDATE entries SET status = :status, error = :error WHERE clientUuid = :uuid")
     suspend fun setStatus(uuid: String, status: String, error: String?)
 
-    // Only touch an entry that is still mid-sync. If the user edited it while this request was
-    // in flight, the newer SAVED row wins and the next sync sends the edit.
     @Query(
-        "UPDATE entries SET serverEntryId = :serverId, consentId = :consentId, error = NULL, " +
-            "serverVersion = COALESCE(:version, serverVersion) WHERE clientUuid = :uuid AND status = '${SyncStatus.SENDING}'",
+        "UPDATE entries SET serverEntryId = :serverId, consentId = :consentId, status = :status, error = NULL " +
+            "WHERE clientUuid = :uuid",
     )
-    suspend fun markEntryAccepted(uuid: String, serverId: Long?, consentId: Long?, version: Int?)
+    suspend fun markEntryAccepted(uuid: String, serverId: Long?, consentId: Long?, status: String)
 
-    @Query("UPDATE entries SET serverVersion = :version WHERE clientUuid = :uuid")
-    suspend fun setServerVersion(uuid: String, version: Int)
-
-    @Query(
-        "UPDATE entries SET status = :status, error = :error, syncedAt = :syncedAt " +
-            "WHERE clientUuid = :uuid AND status = '${SyncStatus.SENDING}'",
-    )
+    @Query("UPDATE entries SET status = :status, error = :error, syncedAt = :syncedAt WHERE clientUuid = :uuid")
     suspend fun finishEntry(uuid: String, status: String, error: String?, syncedAt: Long?)
 
     @Query("UPDATE entries SET photoCount = (SELECT COUNT(*) FROM photos WHERE entryUuid = :uuid) WHERE clientUuid = :uuid")
