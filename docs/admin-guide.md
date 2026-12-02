@@ -29,7 +29,7 @@ Menu: **Inquiries (CRM)**
 3. Set the **owner** and move the **status**: New → Contacted → In conversation → Partner/Donor → Closed.
 4. Add **notes** or **extra contacts** to the record.
 5. Inquiries with no reply after **5 business days** are flagged as overdue.
-6. Use the filters (type, status, pillar, owner) at the top. Your filters are remembered.
+6. Use the filters (type, status, pillar, owner) at the top. Your filters are remembered. Contact Us submissions appear in **General messages**.
 7. Spam: click **Mark as spam**.
 
 **Export to CSV (admins only):** click **Export contacts as CSV** on the Inquiries page. Every export is recorded in the audit log.
