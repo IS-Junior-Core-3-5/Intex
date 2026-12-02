@@ -61,6 +61,35 @@ async function loadImpactMap() {
     return node;
   }
 
+  // Pins for nearby projects stacked on top of each other, so each was too small to tap
+  // (WCAG 2.5.8 target size; Lighthouse "target-size"). At the current zoom, pins closer than
+  // PIN_GAP pixels are pushed apart a little (a few rounds of simple repulsion), starting from
+  // their real spots. Recomputed whenever the map zooms, moves or resizes.
+  const PIN_GAP = 44; // 30px pin boxes need ~43px between centres so they never overlap, even diagonally
+  function spreadPins() {
+    if (!projectLayer) return;
+    const pins = projectLayer.getLayers().filter(m => m.trueLatLng);
+    const pts = pins.map(m => map.latLngToLayerPoint(m.trueLatLng));
+    for (let round = 0; round < 60; round++) {
+      let moved = false;
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          let d = pts[j].subtract(pts[i]);
+          let dist = Math.hypot(d.x, d.y);
+          if (dist >= PIN_GAP) continue;
+          if (dist < 0.01) { d = leaflet.point(1, 0); dist = 1; } // same spot: split sideways
+          const push = d.multiplyBy((PIN_GAP - dist) / (2 * dist) + 0.01);
+          pts[i] = pts[i].subtract(push);
+          pts[j] = pts[j].add(push);
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    pins.forEach((pin, i) => pin.setLatLng(map.layerPointToLatLng(pts[i])));
+  }
+  map.on('zoomend moveend resize', spreadPins);
+
   function projectIcon(pillar) {
     const key = pillarClasses.get(pillar) || 'd-education';
     if (!icons.has(key)) {
@@ -170,6 +199,7 @@ async function loadImpactMap() {
         pointToLayer: (feature, location) => {
           const { name, pillar: slug } = feature.properties;
           const marker = leaflet.marker(location, { icon: projectIcon(slug), title: name });
+          marker.trueLatLng = location; // spreadPins() may nudge the pin; this keeps the real spot
           markers.set(feature.id, marker);
           marker.on('add', () => marker.getElement()?.setAttribute('aria-label', name));
           return marker.bindPopup(popupContent(feature));
@@ -188,6 +218,7 @@ async function loadImpactMap() {
       } else if (!search) {
         map.fitBounds(solomonIslands);
       }
+      spreadPins();
       for (const link of filters.querySelectorAll('a')) {
         if (link.search === search) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
