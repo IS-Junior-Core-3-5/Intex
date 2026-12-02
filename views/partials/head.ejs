@@ -5,18 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><%= title %> | Solomon Rise &amp; Care</title>
 <meta name="description" content="Solomon Rise & Care Association helps families in the Solomon Islands with education, clean water and shelter, and local jobs.">
-<link rel="icon" href="/img/srca-logo.png" type="image/png">
+<link rel="icon" href="/img/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="SRCA Field">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#01407F">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- One font family, three weights; display=swap shows text right away on slow connections. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<!-- Archivo is served from our own server (3 small files, 43 KB), so phones on slow 3G
+     skip an extra trip to Google. display:swap shows text at once in a system font. -->
+<link rel="preload" href="/fonts/archivo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css?v=editor-toolbar-align-1">
+<link rel="stylesheet" href="/css/mobile.css?v=3">
 <% if (path === '/impact') { %>
   <link rel="stylesheet" href="/vendor/leaflet/1.9.4/leaflet.css">
   <script src="/vendor/leaflet/1.9.4/leaflet.js" defer></script>
-  <script src="/js/impact-map.js?v=2" defer></script>
+  <script src="/js/impact-map.js?v=3" defer></script>
 <% } %>
 <script src="/js/site.js?v=editor-toolbar-1" defer></script>
 <% if (user && user.role !== 'viewer') { %><meta name="csrf-token" content="<%= csrf %>"><% } %>

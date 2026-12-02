@@ -18,7 +18,7 @@
   <% } else if (photo) { %>
     <img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" fetchpriority="high">
   <% } else { %>
-    <img src="/img/photos/hero.jpg" alt="SR&amp;C families and staff gathered on a beach in the Solomon Islands" fetchpriority="high">
+    <img src="/img/photos/hero.jpg" srcset="/img/photos/hero-md.jpg 640w, /img/photos/hero.jpg 1400w" sizes="100vw" alt="SR&amp;C families and staff gathered on a beach in the Solomon Islands" fetchpriority="high">
   <% } %>
   <div class="cover-body">
     <h1 id="hero-title" data-inline-edit="home-details.heading"><%= copy.heading || 'School. Water. Work.' %></h1>

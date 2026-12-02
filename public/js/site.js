@@ -1,4 +1,9 @@
 // Small progressive enhancements. Every page still works without JavaScript.
+// Older versions registered the offline worker for the whole site, which could serve stale
+// menu code. Remove that one; the field app registers its own, limited to /field.
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(regs => regs
+  .filter(reg => new URL(reg.scope).pathname === '/').forEach(reg => reg.unregister())).catch(() => {});
+
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('form[action="/admin/logout"]').forEach(form => form.addEventListener('submit', () => {
     sessionStorage.removeItem('srca-edit-mode');
@@ -350,6 +355,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const showPassword = document.getElementById('show-password');
   if (password && showPassword) showPassword.addEventListener('change', () => {
     password.type = showPassword.checked ? 'text' : 'password';
+  });
+
+  // Phones: data tables become stacked cards; each cell gets its column name as a label.
+  document.querySelectorAll('table.data').forEach(table => {
+    const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; }));
   });
 
   // Mobile menu toggle.

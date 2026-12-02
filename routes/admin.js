@@ -35,7 +35,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     try {
       req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
       await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
-      const destination = user.role === 'admin' || user.role === 'editor' ? '/' : (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/admin');
+      // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
+      const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+      const destination = safeReturn === '/field' ? '/field' : (user.role === 'admin' || user.role === 'editor' ? '/' : (safeReturn || '/admin'));
       res.redirect(destination);
     } catch (e) { next(e); }
   });
@@ -259,7 +261,7 @@ async function inboxContext(req, res) {
 
 router.get('/inquiries', async (req, res) => {
   const ctx = await inboxContext(req, res);
-  res.render('admin/inbox', { title: 'Inbox', ...ctx, selected: null });
+  res.render('admin/inbox', { title: 'Inquiries (CRM)', ...ctx, selected: null });
 });
 
 router.get('/inquiries/:id', async (req, res, next) => {
@@ -400,6 +402,20 @@ router.get('/field-entries', async (req, res) => {
   for (const photo of photos) {
     if (!photosByEntry.has(photo.entry_id)) photosByEntry.set(photo.entry_id, []);
     photosByEntry.get(photo.entry_id).push(photo);
+  }
+  // Conflicts: load the other version of each entry so staff can compare them side by side.
+  const otherIds = new Set();
+  for (const e of entries) if (e.conflict_of) otherIds.add(e.conflict_of);
+  const children = await knex('field_entries').whereIn('conflict_of', entries.map(e => e.entry_id)).where('review_status', 'pending').select('entry_id', 'conflict_of');
+  const childOf = new Map(children.map(c => [c.conflict_of, c.entry_id]));
+  children.forEach(c => otherIds.add(c.entry_id));
+  const others = otherIds.size ? await knex('field_entries as e').leftJoin('entry_metrics as m', 'm.entry_id', 'e.entry_id')
+    .whereIn('e.entry_id', [...otherIds])
+    .select('e.entry_id', 'e.entry_date', 'e.note', 'e.review_status', 'm.people_served', 'm.employees', 'm.hours_worked', 'm.monthly_revenue') : [];
+  const otherById = new Map(others.map(o => [o.entry_id, o]));
+  for (const e of entries) {
+    const otherId = e.conflict_of || childOf.get(e.entry_id);
+    if (otherId) e.otherVersion = otherById.get(otherId) || null;
   }
   res.render('admin/field-entries', { title: 'Field entries', entries, status, photosByEntry });
 });

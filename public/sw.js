@@ -1,8 +1,11 @@
 // Service worker: keeps the field app usable with no signal.
 // The field page is network-first (fresh when online, cached copy when offline).
 // CSS, JS and icons are cache-first. API calls are never cached.
-const CACHE = 'srca-field-v3';
-const SHELL = ['/field', '/css/site.css?v=ocean-admin-full-nav', '/js/field.js', '/js/site.js', '/img/icon.svg', '/manifest.webmanifest'];
+// Background Sync: when Android gets signal back, it wakes this worker to send saved entries
+// and photos, even if the field app is closed. Same code as the page (field-sync.js).
+importScripts('/js/field-sync.js?v=1');
+const CACHE = 'srca-field-v9';
+const SHELL = ['/field', '/css/site.css?v=mobile-2', '/css/mobile.css?v=2', '/fonts/archivo-latin-400-normal.woff2', '/fonts/archivo-latin-600-normal.woff2', '/fonts/archivo-latin-800-normal.woff2', '/js/field-sync.js?v=1', '/js/field.js?v=4', '/js/site.js?v=4', '/img/icon-192.png', '/img/icon-512.png', '/img/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
@@ -27,8 +30,14 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request)));
     return;
   }
-  // Google Fonts: use the cached copy if we have one, so text looks right offline.
-  if (url.hostname.endsWith('gstatic.com') || url.hostname.endsWith('googleapis.com')) {
-    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => { caches.open(CACHE).then(c => c.put(e.request, res.clone())); return res; })));
-  }
+});
+self.addEventListener('sync', e => {
+  if (e.tag !== 'srca-sync') return;
+  e.waitUntil(self.SRCASync.syncAll().then(async ({ signedOut }) => {
+    // Tell any open field app to refresh its list.
+    for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('srca-synced');
+    // Still waiting (e.g. signed out or no signal yet): throw so Android retries later.
+    const left = (await self.SRCASync.all('entries')).filter(x => !self.SRCASync.isDone(x)).length;
+    if (left && !signedOut) throw new Error('retry');
+  }));
 });
