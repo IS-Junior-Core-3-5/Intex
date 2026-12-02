@@ -34,7 +34,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     try {
       req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
       await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
-      const destination = user.role === 'admin' ? '/' : (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/admin');
+      // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
+      const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+      const destination = safeReturn === '/field' ? '/field' : (user.role === 'admin' ? '/' : (safeReturn || '/admin'));
       res.redirect(destination);
     } catch (e) { next(e); }
   });
