@@ -40,7 +40,7 @@
     <% if (user.role === 'admin') { %><%- include('admin-menu', { publicSite: true }) %><% } else { %><nav class="admin-nav editor-toolbar-spacer" aria-hidden="true"></nav><% } %>
     <button class="btn btn-small" id="edit-mode-toggle" type="button" aria-pressed="false">Edit mode</button><button class="btn btn-small" id="save-page-changes" type="button" hidden>Publish changes</button><span id="edit-mode-status" class="small" role="status" aria-live="polite"></span>
     <div class="me">
-      <span<% if (user.role === 'editor') { %> class="editor-toolbar-spacer" aria-hidden="true"<% } %>><%= user.full_name %>, <%= user.role %></span>
+      <span><%= user.full_name %>, <%= user.role %></span>
       <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" type="submit">Sign out</button></form>
     </div>
   </div>
