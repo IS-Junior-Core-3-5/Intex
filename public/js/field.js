@@ -251,6 +251,32 @@
     if (ev.target.id === 'cminor') document.getElementById('gwrap').hidden = !ev.target.checked;
   });
 
+  // "Install app" button. Chrome on Android hands us an install prompt (beforeinstallprompt);
+  // we keep it and show it when the button is pressed. iPhones have no prompt, so the button
+  // explains Share → Add to Home Screen instead. Hidden once the app is installed.
+  const installBtn = document.getElementById('install-app');
+  const installHelp = document.getElementById('install-help');
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installPrompt = null;
+  if (installBtn && !installed) {
+    installBtn.hidden = false;
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
+    installBtn.addEventListener('click', async () => {
+      if (installPrompt) {
+        installPrompt.prompt();
+        const { outcome } = await installPrompt.userChoice;
+        installPrompt = null;
+        if (outcome === 'accepted') installBtn.hidden = true;
+        return;
+      }
+      installHelp.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+        ? 'On iPhone: tap the Share button, then "Add to Home Screen".'
+        : 'Tap the ⋮ menu at the top right of Chrome, then "Install app" or "Add to Home screen".';
+      installHelp.hidden = false;
+    });
+    addEventListener('appinstalled', () => { installBtn.hidden = true; installHelp.hidden = true; });
+  }
+
   // Offline support: the service worker keeps this page and its files on the phone.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
   render().then(refreshNet).then(sync);

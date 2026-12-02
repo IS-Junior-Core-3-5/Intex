@@ -1,0 +1,159 @@
+# SRCA Field — native Android app
+
+Offline-first field app for Solomon Rise & Care Association staff. This is the native
+companion to the web field app in `public/js/field.js`; both talk to the same
+`/api/field` sync API and write to the same database.
+
+**Status:** working offline vertical slice (login → record → encrypted outbox → sync).
+It compiles, unit tests pass, and lint reports 0 errors. It has not yet been through a
+two-device conflict test or a full accessibility audit (see *Not built yet*).
+
+---
+
+## What works today
+
+| Area | Behaviour |
+| --- | --- |
+| Sign in | Staff email + password through `POST /api/field/login`. Same roles, session and audit log as the staff site. |
+| Offline open | The signed-in user is cached, so the app opens with no signal. |
+| Projects | Cached in Room after the first online refresh, so the picker works offline. |
+| Entries | Project visit, people served, business numbers, story — same four types and payloads as the web app. |
+| GPS | One high-accuracy fix at the start of each entry. Failure is non-blocking. |
+| Photos | System camera or gallery, downscaled to 1280 px / JPEG 70 on the phone. |
+| Consent | Person name, minor flag and guardian name; a story cannot be saved without a consent name. |
+| Local storage | Room over SQLCipher. Entry bytes and photo bytes are encrypted at rest. |
+| Sync | WorkManager every 15 min plus manual **Send now**. Client UUIDs make retries idempotent. |
+| Status | `saved` → `sending` → `sent`, with `error` for a rejected item. |
+| Design | "Cover" tokens from `public/css/site.css`: ink/paper, one blue accent, square corners. |
+
+## Not built yet (next sprints)
+
+These are in the PRD's field-app section but deliberately out of this slice:
+
+- Pull cursor and server-side changes (the app currently only pushes).
+- Field-level last-write-wins and the two-device conflict **UI**. The server already
+  keeps both versions; the app never sends `base_version`, so it only creates.
+- Offline delete and tombstones.
+- Storage warnings at 80 % and a hard record-count limit.
+- Remote wipe on session revocation. Sign-out keeps unsent entries (encrypted) so they
+  can be sent after signing back in.
+- A Play Store release build, signing config, and the SQLCipher 16 KB page-size upgrade.
+- Full WCAG 2.2 AA audit on Compose semantics.
+
+---
+
+## Build and run
+
+Requirements: JDK 17, Android SDK 34 (build-tools 34.0.0), Gradle 8.9 (wrapper included).
+
+```bash
+cd android
+
+# Point Gradle at the SDK on this machine.
+echo "sdk.dir=$HOME/android-build/sdk" > local.properties
+
+export JAVA_HOME=$HOME/android-build/jdk17
+export ANDROID_HOME=$HOME/android-build/sdk
+
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+```
+
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+
+```bash
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The debug build defaults to `http://10.0.2.2:8080`, which is the emulator's route to the
+Express app running on the laptop. A physical phone needs the laptop's LAN address, or use
+the deployed site. Change it on the sign-in screen under **Change server address**, or edit
+`DEFAULT_SERVER_URL` in `app/build.gradle.kts`. Cleartext HTTP is enabled **only** in the
+debug manifest; release builds require HTTPS.
+
+Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
+
+### First run
+
+1. Start the web app (`npm start` in the repo root) and sign in with signal.
+2. Open the app, sign in, and let the project list load.
+3. Turn on airplane mode and record entries. They show **Saved on phone**.
+4. Turn signal back on; the periodic worker or **Send now** clears the queue.
+
+---
+
+## Server endpoint added for this app
+
+`routes/field-api.js` gained three JSON routes before the existing auth guard:
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/field/login` | `{ email, password }` → `{ user }`, sets the same session cookie. Rate limited to 10 attempts / 15 min. |
+| `GET /api/field/me` | `200 { user }` or `401 { error: "signed_out" }`. |
+| `POST /api/field/logout` | Destroys the server session. |
+
+`GET /api/field/projects` now also returns `pillar` and `province`, which the picker needs.
+CSRF is already exempt for `/api/field` in `src/helpers.js`; the cookie is `httpOnly` and the
+app never reads it. Roles are enforced server-side, so a viewer gets `403`.
+
+Existing routes used unchanged: `POST /api/field/entries`, `POST /api/field/photos`.
+
+---
+
+## Code map
+
+```
+android/
+  app/src/main/java/org/srca/field/
+    FieldApp.kt              Application: loads SQLCipher, builds AppContainer, schedules sync
+    MainActivity.kt          Compose NavHost: login → home → entry wizard
+    AppContainer.kt          Manual DI (session, OkHttp, Room, repository, sync, network, GPS)
+    data/
+      SessionStore.kt        EncryptedSharedPreferences: server URL, cached user, cookies
+      PersistentCookieJar.kt OkHttp cookie jar persisted in SessionStore
+      EntryRepository.kt     Writes entry + photos to Room before the UI says "saved"
+      SyncEngine.kt          Push outbox in order, upload photos, map server errors
+      SyncWorker.kt          WorkManager periodic/manual jobs
+      local/                 Room entities/DAO, SQLCipher database, Keystore passphrase
+      remote/FieldApi.kt     JSON client and serializable payloads
+    ui/
+      theme/Theme.kt         Cover design tokens as a Material3 theme
+      login/                 Sign-in screen + ViewModel
+      home/                  Outbox, status chip, four entry tiles
+      entry/                 4-step wizard: where → numbers → photos/consent → note
+    util/
+      ImageUtils.kt          EXIF rotation + 1280 px JPEG resize
+      LocationProvider.kt    Fused location, one fix per entry
+      NetworkMonitor.kt      Live online/offline flag
+  app/src/test/              Wire-contract tests for the JSON payload
+```
+
+### Sync rules enforced in code
+
+- IDs are generated on the phone (`UUID.randomUUID()`), so a retry after a dropped
+  connection is recognised by the server and never duplicates.
+- The UI shows **Saved on phone** only after Room commits the entry and its photos.
+- Photo bytes are cleared only after the server confirms that photo.
+- If a photo fails, the entry stays queued and the next sync retries just the photos.
+- A `401` stops the run and asks the user to sign in again; nothing is discarded.
+
+### Storage and security
+
+- Room database passphrase: 32 random bytes in Keystore-backed `EncryptedSharedPreferences`.
+- Session cookie and cached user: same encrypted store.
+- `android:allowBackup="false"` plus explicit data-extraction exclusions, so field data is
+  not copied into cloud backups or device transfers.
+- No PII is written to logs.
+
+---
+
+## Version pins
+
+The toolchain on the INTEX machine is Android SDK 34 / Gradle 8.9 / JDK 17, so the project
+is pinned to AGP 8.5.2, Kotlin 1.9.24 and Compose compiler 1.5.14. Lint reports newer
+library versions are available; upgrade them together (and raise `compileSdk`) in a
+dedicated PR, not piecemeal.
+
+`androidx.security:security-crypto:1.1.0-alpha06` is used because 1.0.0 does not contain
+`MasterKey`. Move to `1.1.0` stable once `compileSdk` supports it.

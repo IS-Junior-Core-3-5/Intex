@@ -19,7 +19,7 @@ async function preflight() {
   console.log('Node version, lockfile, start script and test command checked.');
 }
 
-async function checkEndpoints(base) {
+async function checkEndpoints(base, expectedDatabase) {
   const homepage = await fetch(new URL('/', base), {
     redirect: 'error',
     signal: AbortSignal.timeout(5000),
@@ -33,11 +33,22 @@ async function checkEndpoints(base) {
     signal: AbortSignal.timeout(5000),
   });
   assert.equal(health.status, 200, '/health must return 200.');
-  await health.body?.cancel();
+  if (expectedDatabase) {
+    const body = await health.json();
+    assert.equal(body.status, 'ok');
+    assert.equal(body.database, expectedDatabase);
+  } else {
+    await health.body?.cancel();
+  }
   console.log('Homepage and /health returned HTTP 200.');
 }
 
 async function smoke() {
+  const databasePort = process.argv[3];
+  if (databasePort) {
+    assert.match(databasePort, /^[1-9]\d{0,4}$/, 'Use a valid local PostgreSQL port.');
+    assert.ok(Number(databasePort) <= 65535, 'Use a valid local PostgreSQL port.');
+  }
   const listener = createServer();
   const port = await new Promise((resolve, reject) => {
     listener.once('error', reject);
@@ -54,6 +65,10 @@ async function smoke() {
       HOME: process.env.HOME,
       NODE_ENV: 'development',
       PORT: String(port),
+      ...(databasePort && {
+        DATABASE_URL: `postgresql://intex_archive@127.0.0.1:${databasePort}/srca`,
+        RDS_SSL: 'false',
+      }),
     },
   });
   let startupError;
@@ -68,7 +83,7 @@ async function smoke() {
         throw new Error(`npm start exited early (${child.exitCode ?? child.signalCode}).`);
       }
       try {
-        await checkEndpoints(base);
+        await checkEndpoints(base, databasePort ? 'rds' : undefined);
         return;
       } catch (error) {
         lastError = error;
@@ -117,7 +132,7 @@ try {
     case 'preflight': await preflight(); break;
     case 'smoke': await smoke(); break;
     case 'public': await checkPublic(); break;
-    default: throw new Error('Usage: node verify.mjs preflight | smoke | public <site-origin>');
+    default: throw new Error('Usage: node verify.mjs preflight | smoke [local-postgres-port] | public <site-origin>');
   }
 } catch (error) {
   console.error(error.message);

@@ -36,7 +36,8 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     try {
       req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
       await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
-      res.redirect(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/admin');
+      const destination = user.role === 'admin' ? '/' : (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/admin');
+      res.redirect(destination);
     } catch (e) { next(e); }
   });
 });
@@ -52,6 +53,7 @@ const safeBack = req => (/^\/admin\/[\w\-/?=&]*$/.test(req.body.back || '') ? re
 
 // ---------- overview (the "meaningful metric" for logged-in users) ----------
 router.get('/', async (req, res) => {
+  if (req.session.user.role === 'admin') return res.redirect('/');
   const open = await knex('inquiries as i')
     .join('contacts as c', 'c.contact_id', 'i.contact_id')
     .where('i.is_spam', false)
@@ -128,7 +130,7 @@ async function inboxContext(req, res) {
 
 router.get('/inquiries', async (req, res) => {
   const ctx = await inboxContext(req, res);
-  res.render('admin/inbox', { title: 'Inbox', ...ctx, selected: null });
+  res.render('admin/inbox', { title: 'Inquiries (CRM)', ...ctx, selected: null });
 });
 
 router.get('/inquiries/:id', async (req, res, next) => {

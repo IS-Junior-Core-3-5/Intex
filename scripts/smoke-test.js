@@ -6,8 +6,7 @@ delete process.env.DATABASE_URL;
 require('../index');
 
 const BASE = `http://localhost:${process.env.PORT}`;
-const paths = ['/', '/about', '/our-work', '/our-work/education', '/our-work/basic-needs', '/our-work/jobs', '/stories/1',
-  '/impact-map', '/businesses', '/accountability', '/privacy', '/get-involved', '/get-involved/donors',
+const paths = ['/', '/about', '/our-work', '/our-work/education', '/our-work/basic-needs', '/our-work/jobs', '/impact', '/impact-map', '/businesses', '/accountability', '/privacy', '/get-involved', '/get-involved/donors',
   '/get-involved/universities', '/get-involved/businesses', '/university-projects', '/contact', '/thanks', '/health', '/admin/login'];
 
 // A tiny cookie jar so the signed-in checks keep the session between requests.
@@ -59,7 +58,7 @@ setTimeout(async () => {
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ _csrf: csrf, email: 'admin@srca.org', password: 'ChangeMe!2026' }).toString(),
   });
-  check(res.status === 302 && res.headers.get('location') === '/admin', 'demo admin can sign in');
+  check(res.status === 302 && ['/admin', '/'].includes(res.headers.get('location') || ''), 'demo admin can sign in');
 
   for (const [path, expected] of [['/admin/projects', 'Auki water station'], ['/admin/projects/new', 'Add a project'], ['/admin/projects/1', 'Auki water station']]) {
     res = await request(path);

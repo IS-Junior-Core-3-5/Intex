@@ -1,9 +1,0 @@
-<%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><p class="kicker"><%= story.project %>, <%= story.province %> Province</p><h1><%= story.title %></h1></div></section>
-<div class="weave" role="presentation"></div>
-<article class="wrap section">
-  <% story.body.split(/\n+/).forEach(p => { %><p style="font-size:19px"><%= p %></p><% }) %>
-  <p class="muted small">Shared with the consent of the people in this story. Published <%= fmtDate(story.published_at) %>.</p>
-  <a class="btn btn-primary" href="/get-involved/donors">Help more families like this</a>
-</article>
-<%- include('../partials/site-footer') %>

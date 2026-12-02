@@ -1,5 +1,11 @@
 // Small progressive enhancements. Every page still works without JavaScript.
 document.addEventListener('DOMContentLoaded', () => {
+  const password = document.getElementById('password');
+  const showPassword = document.getElementById('show-password');
+  if (password && showPassword) showPassword.addEventListener('change', () => {
+    password.type = showPassword.checked ? 'text' : 'password';
+  });
+
   // Mobile menu toggle.
   const btn = document.querySelector('.menu-toggle');
   const nav = document.getElementById('site-nav');

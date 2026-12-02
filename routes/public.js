@@ -118,12 +118,12 @@ const projectsWithResults = (filter = q => q) => {
 
 // ---- pages ----
 router.get('/', async (req, res) => {
-  const [r, stories, [intro, copy]] = await Promise.all([results(), publicStories(), pageContent(req, 'home-intro', 'home-details')]);
+  const [r, [intro, copy]] = await Promise.all([results(), pageContent(req, 'home-intro', 'home-details')]);
   const photoId = Number(copy.heroPhotoId);
   const photo = Number.isInteger(photoId) && photoId > 0 && photoId <= 2147483647
     ? await publicFieldPhotos().where({ 'p.is_active': true, 'ph.photo_id': photoId }).first()
     : null;
-  res.render('public/home', { title: 'Solomon Rise & Care', r, story: stories[0], intro, copy, photo });
+  res.render('public/home', { title: 'Solomon Rise & Care', r, intro, copy, photo });
 });
 
 router.get('/about', async (req, res) => {
@@ -178,14 +178,6 @@ router.get('/our-work/:slug', async (req, res, next) => {
   res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r, demo });
 });
 
-router.get('/stories/:id', async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return next();
-  const [story] = await publicStories(q => q.where('s.story_id', id));
-  if (!story) return next();
-  res.render('public/story', { title: story.title, story });
-});
-
 async function impactMapProjects(filter) {
   const projectsQuery = projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
   const photosQuery = publicFieldPhotos().where('p.is_active', true).distinctOn('p.project_id')
@@ -196,11 +188,25 @@ async function impactMapProjects(filter) {
   return rows.map(project => ({ ...project, photo: photoByProject.get(project.project_id) }));
 }
 
-router.get('/impact-map', async (req, res) => {
+// Impact: key indicators, the project map and where the money goes, on one page.
+// Text still comes from the 'impact-map' and 'accountability' entries in Site pages.
+router.get('/impact', async (req, res) => {
   const filter = pillarSlugs.includes(req.query.pillar) ? req.query.pillar : null;
-  const [projects, r, [copy]] = await Promise.all([impactMapProjects(filter), results(), pageContent(req, 'impact-map')]);
-  res.render('public/map', { title: 'Impact map', projects, filter, r, copy });
+  const [projects, r, [mapCopy], [moneyCopy]] = await Promise.all([
+    impactMapProjects(filter), results(), pageContent(req, 'impact-map'), pageContent(req, 'accountability')]);
+  const breakdown = lines(moneyCopy.spendingBreakdown).map(line => {
+    const boundary = line.lastIndexOf('|');
+    return [line.slice(0, boundary).trim(), Number(line.slice(boundary + 1))];
+  });
+  res.render('public/impact', { title: 'Impact', projects, filter, r, mapCopy, moneyCopy, breakdown });
 });
+
+// Old addresses keep working.
+router.get('/impact-map', (req, res) => {
+  const pillar = pillarSlugs.includes(req.query.pillar) ? `?pillar=${req.query.pillar}` : '';
+  res.redirect(301, `/impact${pillar}#map`);
+});
+router.get('/accountability', (req, res) => res.redirect(301, '/impact#money'));
 
 router.get('/api/impact-map', async (req, res) => {
   const filter = req.query.pillar;
@@ -240,14 +246,6 @@ router.get('/businesses', async (req, res) => {
   res.render('public/businesses', { title: 'Our businesses', businesses, copy });
 });
 
-router.get('/accountability', async (req, res) => {
-  const [copy] = await pageContent(req, 'accountability');
-  const breakdown = lines(copy.spendingBreakdown).map(line => {
-    const boundary = line.lastIndexOf('|');
-    return [line.slice(0, boundary).trim(), Number(line.slice(boundary + 1))];
-  });
-  res.render('public/accountability', { title: 'Accountability', copy, breakdown });
-});
 router.get('/privacy', async (req, res) => {
   const [copy] = await pageContent(req, 'privacy');
   res.render('public/privacy', { title: 'Privacy policy', copy });

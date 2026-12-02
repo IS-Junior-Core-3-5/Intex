@@ -1,3 +1,7 @@
+<% if (user && user.role === 'admin') { %>
+<%- include('site-header') %>
+<% if (flash) { %><p class="flash" role="status"><%= flash %></p><% } %>
+<% } else { %>
 <%- include('head') %>
 <body class="admin-body">
 <a class="skip" href="#main">Skip to content</a>
@@ -21,3 +25,4 @@
 </header>
 <main id="main" class="admin-main">
 <% if (flash) { %><p class="flash" role="status"><%= flash %></p><% } %>
+<% } %>
