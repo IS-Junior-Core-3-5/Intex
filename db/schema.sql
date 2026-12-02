@@ -5,7 +5,7 @@
 DROP TABLE IF EXISTS audit_log, page_versions, stories, photo_consents, photos, consents, entry_metrics,
   field_entries, ai_overrides, contact_notes, inquiry_support_types, support_types,
   inquiry_pillars, inquiries, contact_people, contacts, university_problems, businesses,
-  projects, provinces, pillars, staff_users, sessions CASCADE;
+  projects, provinces, pillars, verification_codes, staff_users, sessions CASCADE;
 
 -- Staff login sessions (used by connect-session-knex so every server behind the load balancer shares them).
 CREATE TABLE sessions (
@@ -23,8 +23,32 @@ CREATE TABLE staff_users (
   role           VARCHAR(10)  NOT NULL CHECK (role IN ('admin','editor','viewer')),
   password_hash  VARCHAR(100) NOT NULL,
   is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+  created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  -- Two-step sign-in: a one-time code goes to this person's email or phone (SMS) every time they sign in.
+  phone                VARCHAR(30),
+  mfa_method           VARCHAR(5)   NOT NULL DEFAULT 'email' CHECK (mfa_method IN ('email','sms')),
+  contact_verified_at  TIMESTAMPTZ,
+  -- Self sign-up requests start as 'pending' and can't sign in until an admin approves them.
+  approval_status      VARCHAR(10)  NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('pending','approved','rejected')),
+  approved_by          INT REFERENCES staff_users(user_id),
+  approved_at          TIMESTAMPTZ,
+  CHECK (mfa_method = 'email' OR phone IS NOT NULL)
 );
+
+-- One-time 6-digit codes for confirming a new account's email/phone and for two-step sign-in.
+-- Only a keyed hash of the code is stored. Codes expire after 10 minutes and allow 5 tries.
+CREATE TABLE verification_codes (
+  code_id     SERIAL PRIMARY KEY,
+  user_id     INT NOT NULL REFERENCES staff_users(user_id) ON DELETE CASCADE,
+  purpose     VARCHAR(10) NOT NULL CHECK (purpose IN ('signup','login')),
+  channel     VARCHAR(5)  NOT NULL CHECK (channel IN ('email','sms')),
+  code_hash   VARCHAR(64) NOT NULL,
+  attempts    INT         NOT NULL DEFAULT 0,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX verification_codes_user_idx ON verification_codes (user_id, purpose);
 
 -- The three pillars of SRCA's work.
 CREATE TABLE pillars (
