@@ -1,7 +1,11 @@
 <%- include('head') %>
-<body class="pg<%= path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') %>">
+<body class="<%= path === '/field' ? 'field-body' : 'pg' + (path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '')) %>">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-head<%= path === '/' ? ' over' : '' %>">
+<%
+  const staffHref = user && user.role === 'admin' ? '/#site-admin-toolbar' : (user ? '/admin' : '/admin/login');
+  const staffLabel = user && user.role === 'admin' ? 'Admin menu' : (user ? 'Staff site' : 'Staff sign in');
+%>
+<header class="site-head<%= path === '/' ? ' over' : '' %><%= user && user.role === 'admin' ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
     <a class="brand" href="/">Solomon Rise &amp; Care</a>
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
@@ -24,13 +28,26 @@
         <li><a href="/impact-map" <%- path.startsWith('/impact-map') ? 'aria-current="page"' : '' %>>Impact map</a></li>
         <li><a href="/accountability" <%- path.startsWith('/accountability') ? 'aria-current="page"' : '' %>>Accountability</a></li>
         <li><a href="/contact" <%- path.startsWith('/contact') ? 'aria-current="page"' : '' %>>Contact</a></li>
-        <li class="nav-staff"><a href="<%= user ? '/admin' : '/admin/login' %>"><%= user ? 'Staff site' : 'Staff sign in' %></a></li>
+        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li>
       </ul>
     </nav>
     <div class="head-actions">
-      <a class="btn btn-small btn-outline-light" href="<%= user ? '/admin' : '/admin/login' %>"><%= user ? 'Staff site' : 'Staff sign in' %></a>
+      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a>
       <a class="btn btn-small btn-ochre" href="/get-involved">Get involved</a>
     </div>
   </div>
+  <% if (user && user.role === 'admin') { %>
+  <div class="site-admin-toolbar" id="site-admin-toolbar">
+    <%- include('admin-menu', { publicSite: true }) %>
+    <div class="me">
+      <span><%= user.full_name %>, <%= user.role %></span>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" type="submit">Sign out</button></form>
+    </div>
+  </div>
+  <% } %>
 </header>
-<main id="main">
+<main id="main"<% if (path.startsWith('/admin')) { %> class="admin-main"<% } else if (path === '/field') { %>
+  class="f-main"
+  data-projects='<%= JSON.stringify(projects.map(p => ({ id: p.project_id, name: p.name, pillar: p.pillar, province: p.province }))) %>'
+  data-can-record="<%= canRecord ? 'yes' : 'no' %>"
+<% } %>>

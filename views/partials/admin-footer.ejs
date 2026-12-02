@@ -1,3 +1,7 @@
+<% if (user && user.role === 'admin') { %>
+<%- include('site-footer') %>
+<% } else { %>
 </main>
 </body>
 </html>
+<% } %>
