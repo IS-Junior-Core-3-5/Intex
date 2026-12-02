@@ -93,7 +93,7 @@ async function run() {
   const base = await ready;
   const visitor = browser(base);
   const editor = browser(base);
-  const viewer = browser(base);
+  const signedOut = browser(base);
   assert.equal((await visitor.visit(donor)).location, '/admin/login');
 
   const priorInquiries = await knex('inquiries').count('* as total').first();
@@ -104,10 +104,10 @@ async function run() {
   assert.ok(Object.hasOwn(await knex('inquiries').first(), 'ai_inquiry_type'));
   console.log('PASS existing schema migrates twice without losing inquiries');
 
-  await Promise.all([editor.signIn('editor@srca.org'), viewer.signIn('viewer@srca.org')]);
-  assert.equal((await viewer.visit(donor)).status, 403);
-  assert.equal((await viewer.visit(donor + '/generate', reportingPeriod)).status, 403);
-  assert.equal((await viewer.visit(donor + '/entries/1')).status, 403);
+  await Promise.all([editor.signIn('editor@srca.org'), signedOut.visit('/admin/login')]);
+  assert.equal((await signedOut.visit(donor)).location, '/admin/login');
+  assert.equal((await signedOut.visit(donor + '/generate', reportingPeriod)).location, '/admin/login');
+  assert.equal((await signedOut.visit(donor + '/entries/1')).location, '/admin/login');
   assert.equal((await editor.visit(donor + '/generate', reportingPeriod, false)).status, 403);
 
   await visitor.visit('/get-involved');
@@ -139,7 +139,7 @@ async function run() {
   assert.ok(!mail.some(m => m.to === inquiry.email && m.subject === 'Reply from Solomon Rise & Care'));
   const inbox = '/admin/inquiries/' + stored.inquiry_id;
   assert.match((await editor.visit(inbox)).html, /Suggestions from intake rules[\s\S]+Drafted with Claude[\s\S]+student team is available/);
-  assert.equal((await viewer.visit(inbox + '/update', { inquiry_type: 'business' })).status, 403);
+  assert.equal((await signedOut.visit(inbox + '/update', { inquiry_type: 'business' })).location, '/admin/login');
   console.log('PASS rule triage and provider drafts use safe input and send only a fixed acknowledgment to the submitter');
 
   const admin = await knex('staff_users').where('role', 'admin').first('user_id');
@@ -172,7 +172,7 @@ async function run() {
   const replyPath = inbox + '/reply';
   const editedReply = 'Thank you. Please send your proposed partnership schedule.';
   const replyFields = { reply: editedReply, reviewed: 'yes', initial_reply: 'yes' };
-  assert.equal((await viewer.visit(replyPath, { reply: editedReply, reviewed: 'yes' })).status, 403);
+  assert.equal((await signedOut.visit(replyPath, { reply: editedReply, reviewed: 'yes' })).location, '/admin/login');
   assert.equal((await editor.visit(replyPath, { reply: editedReply })).status, 302);
   assert.ok(!mail.some(m => m.subject === 'Reply from Solomon Rise & Care'));
   assert.equal((await editor.visit(replyPath, replyFields)).status, 302);
@@ -214,7 +214,7 @@ async function run() {
   assert.match(draft.html, /Opening drafted with Claude/);
   assert.match(draft.html, /Local volunteers help care for the community water station/);
   assert.match((await editor.visit(donor + '/stories/1')).html, /the village water committee/i);
-  assert.equal((await viewer.visit(donor + '/stories/1')).status, 403);
+  assert.equal((await signedOut.visit(donor + '/stories/1')).location, '/admin/login');
   assert.ok(!draft.html.includes('Approved donor update'));
   assert.match(draft.html, /href="\/admin\/donor-updates\/entries\/1"[^>]*>46 people served/);
   assert.match(draft.html, /href="\/admin\/donor-updates\/entries\/8"[^>]*>4 employees reported/);
@@ -226,7 +226,7 @@ async function run() {
   assert.equal((await editor.visit(donor + '/entries/10')).status, 404);
   assert.equal((await editor.visit(donor + '/approve', { ...donorApproval(draft), subject: '999 people served' })).status, 422);
   assert.equal((await editor.visit(donor + '/approve', { ...donorApproval(draft), reviewed: 'no' })).status, 422);
-  assert.equal((await viewer.visit(donor + '/approve', donorApproval(draft))).status, 403);
+  assert.equal((await signedOut.visit(donor + '/approve', donorApproval(draft))).location, '/admin/login');
   assert.equal((await editor.visit(donor + '/approve', donorApproval(draft))).location, donor);
   assert.match((await editor.visit(donor)).html, /Approved donor update[\s\S]+Field work update/);
   assert.ok(await knex('audit_log').where({ entity_id: donorApproval(draft).draft_id, action: 'approve_donor_update' }).first());

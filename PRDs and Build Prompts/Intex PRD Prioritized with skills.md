@@ -71,8 +71,8 @@ _Enables responsible user engagement_
 _Protects user accounts and system integrity_
 
 - Multi-Factor Authentication enforced at login
-- Roles defined: Admin, Editor, Viewer
-- Permissions scoped per role (e.g., no editing for viewers)
+- Roles defined: Admin and Editor
+- Permissions scoped per role (editors cannot manage staff accounts)
 - Sign-in, failed sign-in, role changes, and permission changes are recorded in the audit log
 
 > _Why third?_ Required before any internal feature can operate safely.
@@ -140,7 +140,7 @@ Each criterion is testable by someone who did not write the code. IDs are refere
 - **AC-3.1** Given I am not signed in, when I request `/admin` or an admin API, then I am redirected to login (HTML) or receive `401` (API).
 - **AC-3.2** Given correct credentials but a missing or wrong TOTP code, when I sign in, then no session is created and the error does not reveal which factor failed.
 - **AC-3.3** Given five failed attempts, when I try again, then the account is locked for 15 minutes or backed off.
-- **AC-3.4** Given the role matrix, when a Viewer sends `POST`/`PUT`/`DELETE`, then the server returns `403`; an Editor cannot delete or manage users; an Admin can.
+- **AC-3.4** Given an unsupported role, when it attempts a protected action, then the server returns `403`; an Editor cannot manage users; an Admin can.
 - **AC-3.5** Given 30 minutes of inactivity, when I make a request, then the session has expired; logout invalidates the session server-side.
 - **AC-3.6** Given a recovery code, when I use it, then it works once and is invalidated.
 
@@ -279,7 +279,7 @@ Implement this as a server-enforced state machine on every story/photo record. D
 
 - Unit: every allowed transition succeeds; every disallowed transition returns `409`.
 - Integration: publish is rejected for `missing`, `pending`, and `withdrawn`; allowed for `signed`; withdrawal unpublishes live content.
-- Integration: a Viewer cannot change status or publish; an Editor/Admin can.
+- Integration: an unsupported role cannot change status or publish; an Editor/Admin can.
 - E2E: submit → `pending` → record signed release → publish → withdraw → unpublished and blocked from re-publish.
 - Under-18 path: a record cannot reach `signed` without guardian fields and guardian consent.
 

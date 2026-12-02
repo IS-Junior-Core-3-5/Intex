@@ -45,7 +45,7 @@ With no database settings, Knex uses an **in-memory PostgreSQL** (PGlite) loaded
 
 To keep local content edits across restarts, set `LOCAL_DB_DIR` before starting the app and use the same directory each time. In PowerShell, run `$env:LOCAL_DB_DIR = Join-Path $env:LOCALAPPDATA 'SRCA\local-db'` before `npm start`. This is a local database with demo records. The production database continues to use its RDS settings.
 
-Open **Staff site → Site pages** to edit public copy. Save a draft and publish it from version history. An earlier version can be republished from the same history. **Content records** edits projects, business profiles, and university problem listings. Use **Field entries** to correct reported numbers and approve them for public results, and **Stories and consent** to manage story drafts and publishing.
+Open the **staff workspace → Site pages** to edit public copy. Save a draft and publish it from version history. An earlier version can be republished from the same history. **Content records** edits projects, business profiles, and university problem listings. Use **Field entries** to correct reported numbers and approve them for public results, and **Stories and consent** to manage story drafts and publishing.
 
 The app adds missing site content sections to an existing database at startup when an active admin exists. Published copy already in the database is kept. Creating the first admin also adds those sections.
 
@@ -56,7 +56,6 @@ The app adds missing site content sections to an existing database at startup wh
 | admin@srca.org | admin | Everything, CSV export, users, audit log |
 | editor@srca.org | editor | Reply, update records, approve field entries, publish |
 | field@srca.org | editor | Same as editor; use this one for the field app |
-| viewer@srca.org | viewer | Read only |
 
 ## Folder map (where to change things)
 
@@ -84,6 +83,10 @@ scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
 docs/architecture/    System architecture and data-flow diagrams (final FigJam exports)
 docs/database/        Normalization workbook (UNF → 3NF → surrogate keys)
+docs/admin-guide.md   How SR&C staff use the site (no coding)
+docs/runbook.md       Common technical tasks: health, deploy, rollback, restore, email, secrets
+docs/threat-model.md  What we protect, threats and controls
+docs/build-vs-buy.md  CRM, site management and email: build, configure or buy
 intex_erd.png         ERD, matches db/schema.sql
 ```
 
@@ -117,17 +120,16 @@ Do these in order the first time:
 3. Create the first staff login (a fresh database has none):
    `ADMIN_PASSWORD='at least 12 characters' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... npm run db:create-admin -- you@srca.org "Your Name"`
    The password is read from `ADMIN_PASSWORD`, never printed, and stored only as a bcrypt hash. Running it again for the same email resets that account's password.
-   An optional third argument sets the role (`admin`, `editor` or `viewer`; default `admin`). To recreate the four test accounts on RDS:
+   An optional third argument sets the role (`admin` or `editor`; default `admin`). To recreate the three test accounts on RDS:
    ```bash
    export ADMIN_PASSWORD='ChangeMe!2026' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=...
    npm run db:create-admin -- admin@srca.org  "Mere Tafe"     admin
    npm run db:create-admin -- editor@srca.org "John Kiriau"   editor
    npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
-   npm run db:create-admin -- viewer@srca.org "Ruth Aleve"    viewer
    ```
 4. Configure and test code delivery before deploying two-step sign-in. For SES, set `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1`, and `MAIL_FROM` to a verified sender. The Beanstalk instance role needs `ses:SendEmail` for that sender's identity. In the SES sandbox, staff recipients also need verification. The app still supports `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` for SMTP. For SMS, the app uses `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM`. Test at least one real administrator and an editor before making the change live.
-   The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The address must belong to a verified email identity or a domain the project controls and has verified in SES. Use a project-owned identity for the production site.
-   **Existing database?** Run `npm run db:migrate` with the RDS master user before deploying. It applies the staff sign-in and inquiry assistant migrations and preserves existing rows. The `srca_app` role lacks schema change privileges.
+   The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The approved demo sender domain is `solomonrise.3-05.is404.net`. Its SES identity and `bounce.solomonrise.3-05.is404.net` custom MAIL FROM domain are pending DNS verification. Publish the SES DKIM CNAMEs, the bounce SPF and MX records, and the DMARC TXT record. Request SES production access and test real sign-in codes, confirmations, and notifications in controlled inboxes.
+   **Existing database?** Take an RDS snapshot and check for legacy Viewer accounts before applying migrations. Migration 002 removes those accounts while preserving linked records and audit names. Run `npm run db:migrate` with the RDS master user before deploying the inquiry assistant. The `srca_app` role lacks schema change privileges.
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
    - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
@@ -150,9 +152,9 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Results calculated from approved field data, with as-of date | Done | `public_results` and `business_latest` views in `db/schema.sql` |
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
-| Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
-| Staff login and roles (admin/editor/viewer) | Done | |
-| MFA for staff | Done | Password + 6-digit code by email (SES) or text (Twilio). Codes expire in 10 min, 5 tries, stored hashed. Field app API uses the same two steps |
+| Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
+| Staff login and roles (admin/editor) | Done | |
+| MFA for staff | Tested locally | Real SES sandbox code worked. The production sender and text delivery remain unverified |
 | Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email/phone with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
 | Field entry review: only approved entries go public | Done | |
@@ -172,9 +174,9 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. Needs a full Lighthouse/axe pass |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
 | Daily backups + tested restore | Not yet | Turn on RDS automated backups; restore once before launch |
-| SPF/DKIM/DMARC | Not yet | DNS records when SES is set up |
+| SPF/DKIM/DMARC | Pending | SES is waiting for the course DNS records |
 | Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; full logo files not made |
-| Threat model, admin guide, runbook | Not yet | |
+| Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
 | IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables, matches `db/schema.sql`). Normalization steps: `docs/database/intex_database.xlsx` |
 | IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
@@ -185,7 +187,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 
 **Provider inputs.** Get Involved classifies each inquiry inside the app. The draft request receives the resulting type and pillars, and standard reply copy chosen by the app. The raw message, giving range, contact details, beneficiary data and photos stay inside the app. The general Contact form remains a separate email workflow. For donor drafts, the provider receives topic categories, metric labels and an optional story theme. The app inserts the approved figures, project names and staff-screened story excerpt after generation.
 
-**Triage and replies.** Open **Inquiries (CRM)**. Edit the suggested classifications and owner, and use **Spam review** to confirm or dismiss a flag. Staff corrections and edits to first replies are captured in `ai_overrides`. The form sends a fixed receipt acknowledgment. A drafted reply requires staff review and an explicit Send action. If SMTP rejects the message, the draft remains available in the staff session and the inquiry stays unanswered. The project SES account is in the sandbox, has no verified sending identities, and the current Beanstalk environment has no SMTP settings. External delivery requires a verified sender, SMTP configuration, and SES production access for general recipients.
+**Triage and replies.** Open **Inquiries (CRM)**. Edit the suggested classifications and owner, and use **Spam review** to confirm or dismiss a flag. Staff corrections and edits to first replies are captured in `ai_overrides`. The form sends a fixed receipt acknowledgment. A drafted reply requires staff review and an explicit Send action. If SES or SMTP rejects the message, the draft remains available in the staff session and the inquiry stays unanswered. The local sandbox test used a verified test inbox. The live site needs domain verification, sender authentication, permission for its role to send, and SES production access for general recipients.
 
 **Donor updates.** Open **Donor updates**, pick a period, and optionally select an eligible published story, enter a de-identified excerpt, and confirm that you screened it. The draft reports the latest approved people-served count and employee count of each applicable project in that period. Every displayed figure links to its approved staff source. Review those links, edit the subject and opening, and approve before sharing. The draft lives in the current staff session. Approval is audited, and changes to figures or story consent invalidate the draft. Staff handle external distribution.
 
@@ -221,7 +223,7 @@ Keep Pijin rewriting and recorded Pijin help as future work while the team lacks
 
 ## Testing
 
-- `npm test`: page smoke test (no browser needed).
+- `npm test`: page and field API smoke tests followed by the AI tests (no browser needed).
 - `npm run test:ai`: local database migration, intake, overrides, reply approval and retry, source-linked donor drafts, access controls, consent withdrawal, and the labeled inquiry evaluation.
 - `node scripts/test-ai-features.js --bedrock-live`: exercise the actual Bedrock adapter through the local website and seeded database with fictional data. Use project AWS credentials. Email delivery remains simulated in this test.
 - Full browser test used during development: contact form errors and submit, sign in, reply, status/owner change, notes, CSV export, publish a page draft, and the airplane-mode test with 10 photo entries. All passed on 30 Nov 2026.

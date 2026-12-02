@@ -4,6 +4,8 @@ process.env.PORT = process.env.PORT || '3999';
 delete process.env.RDS_HOSTNAME;
 delete process.env.DATABASE_URL;
 require('../index');
+const { knex } = require('../src/db');
+const { validate: validateAdminAccount } = require('./create-admin');
 
 const paths = ['/', '/about', '/our-work', '/our-work/education', '/our-work/basic-needs', '/our-work/jobs', 
   '/impact', '/impact-map', '/businesses', '/accountability', '/privacy', '/get-involved', '/get-involved/donors',
@@ -59,9 +61,9 @@ setTimeout(async () => {
   check(adminLogin.response.status === 302 && adminLogin.response.headers.get('location') === '/',
     'admins land on the public homepage after signing in');
   const adminHome = await (await fetch(`${base}/`, { headers: { cookie: adminLogin.cookie } })).text();
-  check(adminHome.includes('site-admin-toolbar') && /<a href="\/"(?: aria-current="page")?>Overview<\/a>/.test(adminHome) &&
+  check(adminHome.includes('site-admin-toolbar') && !/<a href="\/"[^>]*>Overview<\/a>/.test(adminHome) &&
     adminHome.includes('/admin/users') && /href="\/#site-admin-toolbar"[^>]*>Admin menu<\/a>/.test(adminHome),
-    'admins see the toolbar and admin-only links on the public homepage');
+    'admins see the toolbar without an Overview link and retain admin-only links');
   check(adminHome.includes('data-banner-edit') && adminHome.includes('class="home-hero-photo"'),
     'homepage banner is available for photo editing');
   const aboutPage = await fetch(`${base}/about`, { headers: { cookie: adminLogin.cookie } });
@@ -88,10 +90,62 @@ setTimeout(async () => {
   const editorLogin = await signIn('editor@srca.org');
   check(editorLogin.response.status === 302 && editorLogin.response.headers.get('location') === '/',
     'editors land on the public site after sign-in');
+  const signedInLogin = await fetch(`${base}/admin/login`, { headers: { cookie: editorLogin.cookie } });
+  const signedInLoginHtml = await signedInLogin.text();
+  check(signedInLogin.status === 200 && signedInLoginHtml.includes('<h1 style="font-size:32px">Staff account</h1>') &&
+    signedInLoginHtml.includes('<form method="post" action="/admin/logout">') &&
+    /class="btn btn-primary" type="submit" style="width:100%">Sign out<\/button>/.test(signedInLoginHtml) &&
+    !signedInLoginHtml.includes('<form method="post" action="/admin/login"'),
+    'signed-in staff see a sign-out button instead of the sign-in form');
   const editorHome = await (await fetch(`${base}/`, { headers: { cookie: editorLogin.cookie } })).text();
   check(editorHome.includes('id="edit-mode-toggle"') && editorHome.includes('>Sign out</button>') && editorHome.includes('href="/admin/donor-updates"')
     && !editorHome.includes('href="/admin/inquiries"') && !editorHome.includes('href="/admin/field-entries"')
     && !editorHome.includes('href="/admin/stories"'), 'editors can open donor updates and edit mode from the site toolbar');
+  const editorInbox = await fetch(`${base}/admin/inquiries`, { headers: { cookie: editorLogin.cookie } });
+  const editorInboxHtml = await editorInbox.text();
+  check(editorInbox.status === 200 && editorInboxHtml.includes('admin-head')
+    && !/<a href="\/admin"[^>]*>Overview<\/a>/.test(editorInboxHtml),
+    'the editor admin navigation also omits Overview');
+
+  const staffRequestPage = await fetch(`${base}/admin/register`);
+  const staffRequestHtml = await staffRequestPage.text();
+  check(staffRequestPage.status === 200 && !staffRequestHtml.includes('name="role"'),
+    'staff account requests do not let applicants choose a role');
+  const seededViewerCount = await knex('staff_users').where({ role: 'viewer' }).count({ n: '*' }).first();
+  check(Number(seededViewerCount.n) === 0, 'the seeded database has no viewer accounts');
+  check(validateAdminAccount({
+    email: 'legacy-role-test@srca.org',
+    fullName: 'Legacy Role Test',
+    password: 'TemporaryPassword!2026',
+    role: 'viewer',
+  }).some(problem => problem.startsWith('Role must be one of:')),
+  'the admin account tool rejects the removed role');
+
+  const usersPage = await fetch(`${base}/admin/users`, { headers: { cookie: adminLogin.cookie } });
+  const usersHtml = await usersPage.text();
+  check(usersPage.status === 200 && !usersHtml.toLowerCase().includes('viewer')
+    && /<option(?:\s+[^>]*)?>\s*admin\s*<\/option>/i.test(usersHtml)
+    && /<option(?:\s+[^>]*)?>\s*editor\s*<\/option>/i.test(usersHtml),
+    'the user-management page offers only admin and editor roles');
+  const usersToken = usersHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  if (!usersToken) throw new Error('User-management page did not provide a CSRF token');
+  const rejectedRole = await fetch(`${base}/admin/users`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie: adminLogin.cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      _csrf: usersToken,
+      full_name: 'Removed Role Test',
+      email: 'removed-role-test@srca.org',
+      phone: '',
+      mfa_method: 'email',
+      role: 'viewer',
+      password: 'TemporaryPassword!2026',
+    }),
+  });
+  const unexpectedAccount = await knex('staff_users').where({ email: 'removed-role-test@srca.org' }).first();
+  check(rejectedRole.status === 302 && rejectedRole.headers.get('location') === '/admin/users#new-user' && !unexpectedAccount,
+    'the account-creation endpoint rejects the removed role');
 
   // The native Android app signs in through the JSON field API and pushes the same payloads
   // as the browser field app. These checks guard that wire contract.

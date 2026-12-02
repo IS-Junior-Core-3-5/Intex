@@ -99,7 +99,7 @@ Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
 `GET /api/field/entries/:uuid` returns the server `version` so the phone can edit an entry
 it synced earlier without overwriting an office change.
 CSRF is already exempt for `/api/field` in `src/helpers.js`; the cookie is `httpOnly` and the
-app never reads it. Roles are enforced server-side, so a viewer gets `403`.
+app never reads it. Staff access is enforced server-side.
 
 Existing routes used unchanged: `POST /api/field/entries`, `POST /api/field/photos`.
 

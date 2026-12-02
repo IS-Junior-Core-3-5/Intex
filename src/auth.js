@@ -111,8 +111,8 @@ function requireStaff(req, res, next) {
   return res.redirect('/admin/login');
 }
 
-// Middleware factory: allow only some roles. Viewer < editor < admin.
-const rank = { viewer: 1, editor: 2, admin: 3 };
+// Middleware factory: allow only some roles. Editor < admin.
+const rank = { editor: 1, admin: 2 };
 function requireRole(minRole) {
   return (req, res, next) => {
     const user = req.session.user;

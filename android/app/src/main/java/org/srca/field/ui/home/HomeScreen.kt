@@ -157,7 +157,7 @@ fun HomeScreen(
                 } else {
                     item {
                         Banner(
-                            "Viewers can see entries but cannot record them. Ask an admin if you need the editor role.",
+                            "This account cannot record entries. Ask an admin to review your staff access.",
                             Gray,
                             Ink2,
                         )

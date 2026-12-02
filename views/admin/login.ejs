@@ -8,10 +8,18 @@
   const desc = k => fieldErrors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
 %>
 <div class="auth-card">
-  <h1 style="font-size:32px">Staff sign in</h1>
-  <p class="muted">For SR&amp;C staff only.</p>
+  <h1 style="font-size:32px"><%= user ? 'Staff account' : 'Staff sign in' %></h1>
   <% if (user) { %>
-    <p class="notice">Signed in as <b><%= user.full_name %></b> (<%= user.role %>). <a href="<%= user.role === 'admin' ? '/' : '/admin' %>">Go to staff workspace</a> or sign in below to switch accounts.</p>
+    <p class="muted">You are signed in.</p>
+  <% } else { %>
+    <p class="muted">For SR&amp;C staff only.</p>
+  <% } %>
+  <% if (user) { %>
+    <p class="notice">Signed in as <b><%= user.full_name %></b> (<%= user.role %>). <a href="<%= user.role === 'admin' ? '/' : '/admin' %>">Go to staff workspace</a>.</p>
+    <form method="post" action="/admin/logout">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-primary" type="submit" style="width:100%">Sign out</button>
+    </form>
   <% } else if (!error && typeof returnNotice === 'string' && returnNotice) { %>
     <p class="notice"><%= returnNotice %></p>
   <% } %>
@@ -25,22 +33,24 @@
       <% } %>
     </div>
   <% } %>
-  <form method="post" action="/admin/login" novalidate>
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <div class="<%= cls('email') %>">
-      <label for="email">Email</label>
-      <input type="email" id="email" name="email" autocomplete="username" required value="<%= emailValue %>" <%- desc('email') %><%= !emailValue || fieldErrors.email ? ' autofocus' : '' %>>
-      <%- err('email') %>
-    </div>
-    <div class="<%= cls('password') %>">
-      <label for="password">Password</label>
-      <input type="password" id="password" name="password" autocomplete="current-password" required <%- desc('password') %><%= emailValue && !fieldErrors.email ? ' autofocus' : '' %>>
-      <%- err('password') %>
-      <label class="check" for="show-password"><input type="checkbox" id="show-password" aria-controls="password">Show password</label>
-    </div>
-    <button class="btn btn-primary" type="submit" style="width:100%">Continue</button>
-    <p class="hint" style="margin-top:12px">Next, we send a 6-digit code to your email or phone.</p>
-  </form>
-  <p style="margin-top:24px">New to SR&amp;C staff? <a href="/admin/register">Request an account</a>. An admin approves every request.</p>
+  <% if (!user) { %>
+    <form method="post" action="/admin/login" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="<%= cls('email') %>">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" autocomplete="username" required value="<%= emailValue %>" <%- desc('email') %><%= !emailValue || fieldErrors.email ? ' autofocus' : '' %>>
+        <%- err('email') %>
+      </div>
+      <div class="<%= cls('password') %>">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required <%- desc('password') %><%= emailValue && !fieldErrors.email ? ' autofocus' : '' %>>
+        <%- err('password') %>
+        <label class="check" for="show-password"><input type="checkbox" id="show-password" aria-controls="password">Show password</label>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%">Continue</button>
+      <p class="hint" style="margin-top:12px">Next, we send a 6-digit code to your email or phone.</p>
+    </form>
+    <p style="margin-top:24px">New to SR&amp;C staff? <a href="/admin/register">Request an account</a>. An admin approves every request.</p>
+  <% } %>
 </div>
 <%- include('../partials/admin-footer') %>

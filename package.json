@@ -16,7 +16,7 @@
     "db:create-admin": "node scripts/create-admin.js",
     "check:site": "node scripts/check-site.js",
     "check:db": "node scripts/check-db.js",
-    "test": "node scripts/smoke-test.js",
+    "test": "node scripts/smoke-test.js && npm run test:ai",
     "test:ai": "node scripts/test-ai-features.js && node scripts/evaluate-ai-inquiries.js",
     "evaluate:ai": "node scripts/evaluate-ai-inquiries.js"
   },

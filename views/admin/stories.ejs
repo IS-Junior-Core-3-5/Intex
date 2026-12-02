@@ -1,5 +1,5 @@
 <%- include('../partials/admin-header') %>
-<% const canEdit = user.role !== 'viewer'; const active = consents.filter(c => !c.withdrawn_at).length; %>
+<% const canEdit = ['admin', 'editor'].includes(user.role); const active = consents.filter(c => !c.withdrawn_at).length; %>
 <h1 class="staff-page-title">Consent</h1>
 <p class="staff-intro">Withdrawing consent removes linked photos and stories from the public site.</p>
 <p class="small"><strong><%= active %> active</strong> · <%= consents.length - active %> withdrawn</p>

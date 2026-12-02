@@ -192,7 +192,7 @@ class SyncEngine(
         "metric_out_of_range" -> "One of the numbers is too large."
         "image_too_large" -> "A photo is too large. Remove it and take another."
         "entry_not_synced_yet" -> "The entry did not reach the office first. It will retry."
-        "viewer_cannot_record" -> "This account can only view entries."
+        "unsupported_account_role" -> "This account is no longer available. Ask an admin for staff access."
         "too_many_attempts" -> "Too many attempts. Wait 15 minutes."
         null -> if (result.code == 0) "No connection. It will retry." else "Server error (${result.code})."
         else -> "Server error (${result.code}): ${result.error}"

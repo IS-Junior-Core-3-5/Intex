@@ -1,6 +1,6 @@
 // Staff admin site: login, inquiry inbox (Lite CRM), field entry review, stories and
 // consent, page drafts with version history, users and the audit log.
-// Roles: viewer = read only; editor = change records, review entries, publish; admin = everything + CSV export + users.
+// Roles: editor = change records, review entries, publish; admin = everything + CSV export + users.
 const express = require('express');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
@@ -14,7 +14,7 @@ const { sections } = require('../src/site-content');
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
 const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
-const editRoles = ['admin', 'editor'];
+const ROLES = ['admin', 'editor'];
 
 // ---------- login ----------
 // Two-step sign-in: email + password, then a 6-digit code sent to the person's email or phone.
@@ -98,6 +98,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       returnNotice: loginNotice(req),
     });
   }
+  if (!ROLES.includes(user.role)) return renderLogin(res, 403, { error: 'This account type is no longer available. Ask an admin for access.', email });
   // Only someone with the right password learns the account's status.
   const state = auth.accountState(user);
   if (state === 'inactive') return renderLogin(res, 403, { error: 'This account is not active. Ask an SR&C admin for access.', email });
@@ -148,7 +149,7 @@ router.post('/verify', codeLimiter, async (req, res, next) => {
 
   // Login: the password and the code are both right, so start a fresh signed-in session.
   const user = await knex('staff_users').where({ user_id: pending.userId, is_active: true, approval_status: 'approved' }).first();
-  if (!user) {
+  if (!user || !ROLES.includes(user.role)) {
     delete req.session.pendingCode;
     return renderLogin(res, 403, { error: 'This account is not active. Ask an SR&C admin for access.' });
   }
@@ -162,7 +163,7 @@ router.post('/verify', codeLimiter, async (req, res, next) => {
       await audit(req, 'login', 'staff_user', user.user_id, `Signed in (password + ${user.mfa_method === 'sms' ? 'text' : 'email'} code)`);
       // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
       const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
-      const destination = safeReturn === '/field' ? '/field' : (user.role === 'admin' || user.role === 'editor' ? '/' : (safeReturn || '/admin'));
+      const destination = safeReturn === '/field' ? '/field' : '/';
       res.redirect(destination);
     } catch (e) { next(e); }
   });
@@ -212,7 +213,7 @@ router.post('/register', signupLimiter, async (req, res) => {
     return renderRegister(res, 409, { error: 'An account with that email already exists. Sign in, or ask an admin to reset it.', errors: { email: 'This email already has an account.' }, values });
   }
   const [user] = await knex('staff_users').insert({
-    email: auth.normEmail(values.email), full_name: values.full_name, role: 'viewer',
+    email: auth.normEmail(values.email), full_name: values.full_name, role: 'editor',
     password_hash: await auth.hashPassword(password), is_active: false, approval_status: 'pending',
     phone, mfa_method: values.mfa_method,
   }).returning('*');
@@ -449,7 +450,7 @@ async function inboxContext(req, res) {
   const [rows, pillars, staff, counts] = await Promise.all([
     inboxRows(f, req.session.user.user_id),
     knex('pillars').select('pillar_id', 'slug', 'name').orderBy('pillar_id'),
-    knex('staff_users').where({ is_active: true, approval_status: 'approved' }).whereIn('role', editRoles).select('user_id', 'full_name').orderBy('full_name'),
+    knex('staff_users').where({ is_active: true, approval_status: 'approved' }).whereIn('role', ROLES).select('user_id', 'full_name').orderBy('full_name'),
     knex('inquiries').select(
       knex.raw('COUNT(*) FILTER (WHERE is_spam)::int AS spam'),
       knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs'),
@@ -483,8 +484,10 @@ router.get('/inquiries/:id', async (req, res, next) => {
     .first();
   if (!selected) return next();
   const [notes, people, history, selectedPillars] = await Promise.all([
-    knex('contact_notes as n').join('staff_users as u', 'u.user_id', 'n.user_id')
-      .where('n.contact_id', selected.contact_id).select('n.body', 'n.created_at', 'u.full_name').orderBy('n.created_at', 'desc'),
+    knex('contact_notes as n').leftJoin('staff_users as u', 'u.user_id', 'n.user_id')
+      .where('n.contact_id', selected.contact_id)
+      .select('n.body', 'n.created_at', knex.raw("COALESCE(u.full_name, 'Former staff member') as full_name"))
+      .orderBy('n.created_at', 'desc'),
     knex('contact_people').where('contact_id', selected.contact_id).orderBy('full_name'),
     knex('inquiries').where('contact_id', selected.contact_id).whereNot('inquiry_id', id)
       .select('inquiry_id', 'inquiry_type', 'received_at').orderBy('received_at', 'desc'),
@@ -529,7 +532,7 @@ router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => 
     let owner = req.body.owner === '' ? null : contact.owner_user_id;
     const requestedOwner = Number(req.body.owner);
     if (Number.isInteger(requestedOwner) && requestedOwner > 0 && requestedOwner <= 2147483647 &&
-      await trx('staff_users').where({ user_id: requestedOwner, is_active: true, approval_status: 'approved' }).whereIn('role', editRoles).first('user_id')) {
+      await trx('staff_users').where({ user_id: requestedOwner, is_active: true, approval_status: 'approved' }).whereIn('role', ROLES).first('user_id')) {
       owner = requestedOwner;
     }
 
@@ -668,10 +671,10 @@ router.get('/field-entries', async (req, res) => {
     .whereNotExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id')).select(knex.raw('COUNT(*)::int'));
   const entries = await knex('field_entries as e')
     .join('projects as p', 'p.project_id', 'e.project_id')
-    .join('staff_users as u', 'u.user_id', 'e.recorded_by')
+    .leftJoin('staff_users as u', 'u.user_id', 'e.recorded_by')
     .leftJoin('entry_metrics as m', 'm.entry_id', 'e.entry_id')
     .where('e.review_status', status)
-    .select('e.*', 'p.name as project', 'u.full_name as recorded_by_name',
+    .select('e.*', 'p.name as project', knex.raw("COALESCE(u.full_name, 'Former staff member') as recorded_by_name"),
       'm.people_served', 'm.employees', 'm.hours_worked', 'm.monthly_revenue',
       photoCount.as('photo_count'), noConsent.as('photos_without_consent'))
     .orderBy([{ column: 'e.entry_date', order: 'desc' }, { column: 'e.entry_id', order: 'desc' }])
@@ -773,8 +776,8 @@ router.post('/photos/:id/caption', requireRole('editor'), async (req, res, next)
 // ---------- consent ----------
 router.get('/stories', async (req, res) => {
   const consents = await knex('consents as c')
-      .join('staff_users as u', 'u.user_id', 'c.recorded_by')
-      .select('c.*', 'u.full_name as recorded_by_name',
+      .leftJoin('staff_users as u', 'u.user_id', 'c.recorded_by')
+      .select('c.*', knex.raw("COALESCE(u.full_name, 'Former staff member') as recorded_by_name"),
         knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'))
       .orderBy('c.given_on', 'desc');
   res.render('admin/stories', { title: 'Consent', consents });
@@ -793,8 +796,6 @@ router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) =>
 });
 
 // ---------- users and audit log (admins) ----------
-const ROLES = ['admin', 'editor', 'viewer'];
-
 router.get('/users', requireRole('admin'), async (req, res) => {
   const all = await knex('staff_users')
     .select('user_id', 'full_name', 'email', 'phone', 'role', 'is_active', 'mfa_method', 'approval_status', 'contact_verified_at', 'created_at')
@@ -815,16 +816,18 @@ router.get('/users', requireRole('admin'), async (req, res) => {
 // Admin creates an account directly. It is approved at once; the person signs in with the
 // temporary password and a code sent to the email/phone given here.
 router.post('/users', requireRole('admin'), async (req, res) => {
+  const requestedRole = String(req.body.role || 'editor');
   const values = {
     full_name: String(req.body.full_name || '').trim().slice(0, 120),
     email: String(req.body.email || '').trim(),
     phone: String(req.body.phone || '').trim(),
     mfa_method: req.body.mfa_method === 'sms' ? 'sms' : 'email',
-    role: ROLES.includes(req.body.role) ? req.body.role : 'viewer',
+    role: ROLES.includes(requestedRole) ? requestedRole : 'editor',
   };
   const password = String(req.body.password || '');
   const phone = auth.normPhone(values.phone);
   const errors = {};
+  if (!ROLES.includes(requestedRole)) errors.role = 'Choose admin or editor.';
   if (!values.full_name) errors.full_name = 'Enter the full name.';
   if (!auth.validEmail(values.email)) errors.email = 'Enter a valid email address.';
   else if (await auth.findUserByEmail(values.email)) errors.email = 'That email already has an account.';
@@ -848,7 +851,11 @@ router.post('/users', requireRole('admin'), async (req, res) => {
 
 router.post('/users/:id/approve', requireRole('admin'), async (req, res) => {
   const id = Number(req.params.id);
-  const role = ROLES.includes(req.body.role) ? req.body.role : 'viewer';
+  const role = String(req.body.role || '');
+  if (!ROLES.includes(role)) {
+    req.session.flash = 'Choose admin or editor before approving this request.';
+    return res.redirect('/admin/users');
+  }
   const user = await knex('staff_users').where({ user_id: id, approval_status: 'pending' }).first();
   if (user) {
     await knex('staff_users').where({ user_id: id }).update({
@@ -879,6 +886,8 @@ router.post('/users/:id/role', requireRole('admin'), async (req, res) => {
   if (ROLES.includes(req.body.role) && id !== req.session.user.user_id) {
     await knex('staff_users').where('user_id', id).update({ role: req.body.role });
     await audit(req, 'change_role', 'staff_user', id, `Role set to ${req.body.role}`);
+  } else if (id !== req.session.user.user_id) {
+    req.session.flash = 'Choose admin or editor.';
   }
   res.redirect('/admin/users');
 });
@@ -896,7 +905,8 @@ router.post('/users/:id/active', requireRole('admin'), async (req, res) => {
 
 router.get('/audit', requireRole('admin'), async (req, res) => {
   const rows = await knex('audit_log as a').leftJoin('staff_users as u', 'u.user_id', 'a.user_id')
-    .select('a.*', 'u.full_name').orderBy('a.created_at', 'desc').limit(300);
+    .select('a.*', knex.raw('COALESCE(u.full_name, a.actor_name) as full_name'))
+    .orderBy('a.created_at', 'desc').limit(300);
   res.render('admin/audit', { title: 'Audit log', rows });
 });
 
