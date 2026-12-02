@@ -5,7 +5,7 @@ import { isAbsolute, join } from 'node:path';
 
 const [sha, output, ...extraPaths] = process.argv.slice(2);
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-const manifests = ['package.json', 'package-lock.json'];
+const required = ['package.json', 'package-lock.json', 'db/pillar-content.js'];
 const unsafe = /(^|\/)(\.env[^/]*|\.npmrc|\.git|\.aws|node_modules|private-resources|secrets?)(\/|$)|\.(pem|pfx|key|kdbx|zip)$/i;
 let temporary;
 
@@ -21,7 +21,7 @@ try {
   if (sha !== main) throw new Error(`Approved SHA must equal freshly fetched origin/main (${main}).`);
   const tracked = new Set(git('ls-tree', '-r', '-t', '--name-only', '-z', sha).split('\0').filter(Boolean));
   const optional = ['index.js', 'Procfile', 'public', 'views', 'routes', 'src', 'db/us-east-1-rds-ca.crt', '.platform', '.ebextensions'];
-  const paths = [...manifests, ...optional.filter(path => tracked.has(path)), ...extraPaths];
+  const paths = [...required, ...optional.filter(path => tracked.has(path)), ...extraPaths];
   for (const path of paths) {
     if (!/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(path) ||
         path.split('/').some(part => part === '.' || part === '..') ||
