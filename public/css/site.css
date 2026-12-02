@@ -62,7 +62,7 @@ img { max-width: 100%; height: auto; }
 .site-head .bar { display: flex; align-items: center; gap: var(--s4); min-height: 76px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: var(--s3); color: var(--white); text-decoration: none; font: 800 19px/1.1 var(--head); letter-spacing: .02em; text-transform: uppercase; margin-right: auto; }
 .brand svg { flex: none; }
-.brand-logo { display: block; flex: none; width: auto; height: auto; max-width: min(280px, calc(100vw - 132px)); max-height: 40px; object-fit: contain; }
+.brand-logo { display: block; flex: none; width: auto; height: auto; max-width: min(640px, calc(100vw - 132px)); max-height: 60px; object-fit: contain; }
 .brand-mark { display: none; }
 .menu-toggle { display: inline-flex; background: transparent; border: 1px solid var(--white); color: var(--white); }
 .site-nav { display: none; width: 100%; padding-bottom: var(--s3); }
@@ -121,12 +121,13 @@ img { max-width: 100%; height: auto; }
 
 /* Public navigation and controls. The staff workspace also uses the site shell. */
 .public-head { border-bottom: 1px solid rgb(255 255 255 / 24%); }
-.site-head.public-head > .wrap.bar { max-width: 1200px; padding-inline: clamp(16px, 5vw, 48px); gap: var(--s3); }
+.site-head.public-head > .wrap.bar { max-width: none; margin-inline: 0; padding-inline: clamp(16px, 2.5vw, 40px); gap: var(--s3); }
 .public-head .brand { gap: var(--s2); font-size: clamp(14px, 2.3vw, 18px); text-transform: none; letter-spacing: -.02em; }
 .public-head .nav-dropdown-menu { border-color: var(--line); border-radius: var(--control-radius); }
 .public-head .btn, .home-hero .btn, .inquiry-panel .btn { border-radius: var(--control-radius); }
 @media (max-width: 1023px) {
   .public-head .bar { min-height: 64px; }
+  .brand-logo { max-width: min(640px, calc(100vw - 150px)); max-height: 50px; }
   .public-head .nav-dropdown-button { width: 44px; }
   .public-head .nav-dropdown-menu { border-color: rgb(255 255 255 / 35%); border-radius: 0; }
 }
@@ -323,6 +324,7 @@ img { max-width: 100%; height: auto; }
 #impact-map-filters a:hover { text-decoration: underline; }
 #impact-project-list { border-top-width: 1px; }
 #impact-project-list .num { max-width: 11ch; white-space: normal; }
+#impact-projects-scroll { max-height: clamp(240px, calc(55vh - 48px), 532px); overflow-y: auto; overscroll-behavior: contain; }
 .impact-spending { margin-bottom: var(--s3); }
 .impact-spending > div:first-child { display: flex; justify-content: space-between; gap: var(--s3); }
 .impact-spending .progress { border-radius: var(--control-radius); }
@@ -407,6 +409,7 @@ fieldset { border: 0; padding: 0; margin: 0 0 var(--s5); }
 .admin-body { background: var(--paper); }
 .admin-head { background: var(--blue); color: var(--white); }
 .admin-head .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: 0 clamp(16px, 3vw, 28px); min-height: 60px; }
+.admin-head.admin-login-head .bar { min-height: 76px; }
 .admin-head .brand { font-size: 16px; margin-right: var(--s3); }
 .admin-nav { display: flex; overflow-x: auto; flex: 1; align-self: stretch; }
 .admin-nav a { display: flex; align-items: center; color: var(--white); text-decoration: none; padding: 0 var(--s4); min-height: 60px; white-space: nowrap; border-bottom: 3px solid transparent; }
@@ -455,6 +458,9 @@ body.inline-edit-mode .cover:hover::after { background: rgb(255 243 196 / 86%) !
   .admin-head .admin-nav { flex-basis: 100%; order: 1; }
   .admin-head .admin-nav a { min-height: 44px; padding-inline: var(--s3); font-size: 15px; }
   .admin-head .admin-nav a:focus-visible { outline-offset: -3px; }
+}
+@media (max-width: 1023px) {
+  .admin-head.admin-login-head .bar { min-height: 64px; }
 }
 .site-admin-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 0 clamp(16px, 3vw, 28px); background: var(--blue-lt); color: var(--ink); }
 .site-admin-toolbar .admin-nav { flex: 1 1 100%; gap: var(--s2); }

@@ -5,9 +5,15 @@
 <%- include('head') %>
 <body class="admin-body">
 <a class="skip" href="#main">Skip to content</a>
-<header class="admin-head">
+<header class="admin-head<%= !user ? ' admin-login-head' : '' %>">
   <div class="bar">
-    <a class="brand" href="/admin"><img class="brand-mark" src="/img/scra-logo.svg" alt="">Solomon Rise &amp; Care Staff</a>
+    <a class="brand" href="/admin">
+      <% if (!user) { %>
+        <img class="brand-logo" src="/img/srca-logo-lockup.svg" alt="Solomon Rise and Care">
+      <% } else { %>
+        <img class="brand-mark" src="/img/scra-logo.svg" width="54" height="36" alt="">Solomon Rise &amp; Care Staff
+      <% } %>
+    </a>
     <% if (user) { %>
     <nav class="admin-nav" aria-label="Admin">
       <% const links = [['/admin', 'Overview'], ['/admin/inquiries', 'Inbox'], ['/admin/field-entries', 'Field entries'], ['/admin/projects', 'Projects'], ['/admin/pillars', 'Pillars'], ['/admin/university-problems', 'University board'], ['/admin/stories', 'Stories and consent'], ['/admin/pages', 'Site content'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
