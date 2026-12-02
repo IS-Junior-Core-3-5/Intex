@@ -4,6 +4,8 @@
 // (same UUID), so a sync that is cut off half way can simply run again. Nothing is lost
 // or duplicated, which is the airplane-mode acceptance test.
 (() => {
+  // Opened from the home-screen shortcut: hide the website and admin menus so staff only see the field app.
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) document.documentElement.classList.add('installed-app');
   const main = document.getElementById('main');
   const view = document.getElementById('view');
   const net = document.getElementById('net');
@@ -134,7 +136,7 @@
       <h2 style="font-size:20px">Waiting to send (${waiting.length})</h2>
       ${waiting.length ? `<ul class="queue">${waiting.map(row).join('')}</ul>` : '<p class="muted">Nothing waiting. Entries you save appear here until the office receives them.</p>'}
       ${waiting.length ? '<p><button class="btn btn-small" data-sync>Send now</button></p>' : ''}
-      ${signedOut ? '<p class="notice">Your sign-in expired. <a href="/admin/login">Sign in again</a> while you have signal; your saved entries stay on this phone.</p>' : ''}
+      ${signedOut ? '<p class="notice">Your sign-in expired. <a href="/field">Sign in again</a> while you have signal; your saved entries stay on this phone.</p>' : ''}
       <h2 style="font-size:20px">Sent recently</h2>
       ${sent.length ? `<ul class="queue">${sent.map(row).join('')}</ul>` : '<p class="muted">Nothing sent yet.</p>'}`;
   }
