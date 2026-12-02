@@ -51,6 +51,13 @@ setTimeout(async () => {
   check(adminHome.includes('site-admin-toolbar') && /<a href="\/"(?: aria-current="page")?>Overview<\/a>/.test(adminHome) &&
     adminHome.includes('/admin/users') && /href="\/#site-admin-toolbar"[^>]*>Admin menu<\/a>/.test(adminHome),
     'admins see the toolbar and admin-only links on the public homepage');
+  check(adminHome.includes('data-banner-edit') && adminHome.includes('class="home-hero-photo"'),
+    'homepage banner is available for photo editing');
+  const aboutPage = await fetch(`${base}/about`, { headers: { cookie: adminLogin.cookie } });
+  const aboutHtml = await aboutPage.text();
+  check(aboutPage.status === 200 && aboutHtml.includes('class="page-head page-head-with-photo" data-banner-edit') &&
+    aboutHtml.includes('class="page-head-photo"'),
+    'photo banners on public pages are available for editing');
   const adminOverview = await fetch(`${base}/admin`, { headers: { cookie: adminLogin.cookie }, redirect: 'manual' });
   check(adminOverview.status === 302 && adminOverview.headers.get('location') === '/',
     'admin overview redirects to the public homepage');

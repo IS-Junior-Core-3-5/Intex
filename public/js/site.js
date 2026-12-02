@@ -57,7 +57,10 @@ document.addEventListener('DOMContentLoaded', () => {
       img.src = src;
     };
     const containImage = img => {
-      if (img.parentElement?.classList.contains('image-crop-frame')) return img.parentElement;
+      if (img.parentElement?.classList.contains('image-crop-frame')) {
+        if (img.dataset.pageEditKey) img.parentElement.classList.add('page-image-edit-frame');
+        return img.parentElement;
+      }
       const style = getComputedStyle(img);
       // Banner photos already fill a positioned, clipped page section. Wrapping
       // them in another absolutely positioned frame changes their containing
@@ -67,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rect = img.getBoundingClientRect();
       const frame = document.createElement('span');
       frame.className = 'image-crop-frame';
+      if (img.dataset.pageEditKey) frame.classList.add('page-image-edit-frame');
       frame.style.cssText = `display:${style.display === 'inline' ? 'inline-block' : 'block'};position:relative;overflow:hidden;vertical-align:${style.verticalAlign};width:${rect.width}px;height:${rect.height}px;max-width:100%;`;
       img.parentNode.insertBefore(frame, img);
       frame.appendChild(img);
@@ -212,9 +216,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.addEventListener('click', event => {
       if (!document.body.classList.contains('inline-edit-mode') || !pageRoot) return;
-      let target = event.target.closest('[data-page-edit-key]');
-      if (!target || target.dataset.inlineEdit) return;
+      const banner = event.target.closest('[data-banner-edit]');
+      let target = banner || event.target.closest('[data-page-edit-key]');
+      if (!target || (!banner && target.dataset.inlineEdit)) return;
       event.preventDefault();
+      if (banner) {
+        const image = banner.querySelector('.home-hero-photo, .page-head-photo');
+        if (!image) return;
+        target = image;
+      }
       if (target.classList.contains('page-head')) {
         const image = target.querySelector('.page-head-photo');
         if (!image) return;

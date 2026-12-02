@@ -12,7 +12,7 @@
   const heroX = cropPosition(copy.heroPositionX);
   const heroY = cropPosition(copy.heroPositionY);
 %>
-<section class="home-hero" aria-labelledby="hero-title" style="--hero-zoom:<%= heroZoom %>;--hero-x:<%= heroX %>%;--hero-y:<%= heroY %>%">
+<section class="home-hero" data-banner-edit aria-labelledby="hero-title" style="--hero-zoom:<%= heroZoom %>;--hero-x:<%= heroX %>%;--hero-y:<%= heroY %>%">
   <div class="wrap home-hero-inner">
     <div class="home-hero-copy">
       <p class="home-location">Solomon Islands</p>
@@ -23,17 +23,17 @@
         <a class="home-text-link" href="/impact">See our impact <span aria-hidden="true">→</span></a>
       </div>
     </div>
-    <div class="home-hero-photo-frame">
-      <% if (copy.heroImageData) { %>
-        <img class="home-hero-photo" src="<%= copy.heroImageData %>" alt="Homepage banner photo" fetchpriority="high">
-      <% } else if (photo) { %>
-        <img class="home-hero-photo" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" fetchpriority="high">
-      <% } else { %>
-        <img class="home-hero-photo" src="/img/photos/hero.jpg" srcset="/img/photos/hero-md.jpg 640w, /img/photos/hero.jpg 1400w"
-          sizes="(min-width: 1200px) 575px, (min-width: 900px) 50vw, 100vw" width="1400" height="1050"
-          alt="SR&amp;C families and staff gathered on a beach in the Solomon Islands" fetchpriority="high">
-      <% } %>
-    </div>
+  </div>
+  <div class="home-hero-photo-frame">
+    <% if (copy.heroImageData) { %>
+      <img class="home-hero-photo" src="<%= copy.heroImageData %>" alt="Homepage banner photo" fetchpriority="high">
+    <% } else if (photo) { %>
+      <img class="home-hero-photo" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" fetchpriority="high">
+    <% } else { %>
+      <img class="home-hero-photo" src="/img/photos/hero.jpg?v=coastal-wharf-1" srcset="/img/photos/hero-md.jpg?v=coastal-wharf-1 640w, /img/photos/hero.jpg?v=coastal-wharf-1 1400w"
+        sizes="100vw" width="1400" height="1050"
+        alt="Coastal village homes and a wooden wharf beside the water in the Solomon Islands" fetchpriority="high">
+    <% } %>
   </div>
 </section>
 
@@ -57,11 +57,32 @@
   </div>
 </section>
 
+<section class="wrap section" aria-label="Our vision and mission">
+  <div class="vision-mission">
+    <div>
+      <h2 data-inline-edit="home-details.visionHeading"><%= copy.visionHeading || 'Vision' %></h2>
+      <p data-inline-edit="home-details.vision"><%= copy.vision || 'To uplift families in the Solomon Islands by bridging the gap between need and opportunity, empowering lives of dignity, faith, and self-reliance.' %></p>
+    </div>
+    <div>
+      <h2 data-inline-edit="home-details.missionHeading"><%= copy.missionHeading || 'Mission' %></h2>
+      <p data-inline-edit="home-details.missionIntroduction"><%= copy.missionIntroduction || 'Solomon Rise and Care exists to serve vulnerable families and communities through:' %></p>
+      <ul>
+        <li data-inline-edit="home-details.missionEducation"><%= copy.missionEducation || 'Educational support from nursery to Form 7, ensuring every child has the chance to learn and grow.' %></li>
+        <li data-inline-edit="home-details.missionHousing"><%= copy.missionHousing || 'Housing repair and improvement, transforming shelters into safe and dignified homes.' %></li>
+        <li data-inline-edit="home-details.missionWater"><%= copy.missionWater || 'Clean water initiatives, providing tanks, sinks, and sanitation facilities for healthier living.' %></li>
+        <li data-inline-edit="home-details.missionAid"><%= copy.missionAid || 'Humanitarian aid, extending assistance in partnership with The Church of Jesus Christ of Latter-day Saints and charitable donors.' %></li>
+      </ul>
+      <p class="mission-close" data-inline-edit="home-details.missionClosing"><%= copy.missionClosing || 'Our mission is guided by gospel principles, humility, and a commitment to sustainable change, one family at a time.' %></p>
+    </div>
+  </div>
+</section>
+
 <section class="wrap section home-work" aria-labelledby="pillars-title">
   <div class="home-section-heading">
     <h2 id="pillars-title">Our work</h2>
     <a class="home-text-link" href="/our-work">Explore all programs <span aria-hidden="true">→</span></a>
   </div>
+  <p class="pillars-intro" data-inline-edit="home-details.pillarsIntro"><%= copy.pillarsIntro || 'Our mission advances our vision through these three pillars:' %></p>
   <%- include('../partials/program-list', { overview: false }) %>
 </section>
 

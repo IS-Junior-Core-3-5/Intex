@@ -1,14 +1,13 @@
 <% const { heading, introduction, headingEdit, introductionEdit, photo, alt, backToWork, imageKey, cropY } = pageHeading; %>
-<section class="page-head">
+<section class="page-head page-head-with-photo" data-banner-edit>
+  <img class="page-head-photo"<% if (imageKey) { %> data-image-key="<%= imageKey %>"<% } %><% if (cropY != null) { %> data-crop-x="50" data-crop-y="<%= cropY %>" style="object-position: 50% <%= cropY %>%"<% } %> src="/img/photos/<%= photo %>.jpg"
+    srcset="/img/photos/<%= photo %>-sm.jpg 360w, /img/photos/<%= photo %>-md.jpg 640w, /img/photos/<%= photo %>.jpg 1400w"
+    sizes="100vw" width="1400" height="1050" alt="<%= alt %>">
   <div class="wrap page-head-layout">
     <div>
       <% if (backToWork) { %><p class="kicker"><a href="/our-work">Our work</a></p><% } %>
       <h1<% if (headingEdit) { %> data-inline-edit="<%= headingEdit %>"<% } %>><%= heading %></h1>
       <% if (introduction) { %><p<% if (introductionEdit) { %> data-inline-edit="<%= introductionEdit %>"<% } %>><%= introduction %></p><% } %>
     </div>
-    <img class="page-head-photo"<% if (imageKey) { %> data-image-key="<%= imageKey %>"<% } %><% if (cropY != null) { %> data-crop-x="50" data-crop-y="<%= cropY %>" style="object-position: 50% <%= cropY %>%"<% } %> src="/img/photos/<%= photo %>-md.jpg"
-      srcset="/img/photos/<%= photo %>-sm.jpg 360w, /img/photos/<%= photo %>-md.jpg 640w"
-      sizes="(min-width: 1200px) 410px, (min-width: 720px) 36vw, 90vw"
-      width="640" height="480" alt="<%= alt %>">
   </div>
 </section>

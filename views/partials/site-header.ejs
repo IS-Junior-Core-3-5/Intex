@@ -15,7 +15,7 @@
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
-        <% if (!publicSite) { %><li><a href="/">Home</a></li><% } %>
+        <li><a href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>Home</a></li>
         <li><a href="/about" <%- path.startsWith('/about') ? 'aria-current="page"' : '' %>>About</a></li>
         <li class="nav-dropdown">
           <div class="nav-dropdown-label">
