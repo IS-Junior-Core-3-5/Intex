@@ -63,6 +63,7 @@ The app adds missing site content sections to an existing database at startup wh
 index.js              App setup: security headers, sessions, HTTPS redirect, /health
 routes/public.js      Public pages + the inquiry form (validation, spam checks, auto-reply)
 routes/admin.js       Login, inbox (Lite CRM), field entry review, stories/consent, pages, users, audit
+routes/content-records.js  Staff editors for projects, businesses, university problems
 routes/field.js       Field app page
 routes/field-api.js   Offline sync API (no duplicates, conflict handling)
 src/db.js             Knex setup: `pg` driver for RDS, PGlite for local in-memory
@@ -83,11 +84,22 @@ scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
 docs/architecture/    System architecture and data-flow diagrams (final FigJam exports)
 docs/database/        Normalization workbook (UNF → 3NF → surrogate keys)
+docs/README.md        Index of all documentation, by audience
+docs/handoff.md       Handoff readiness, open items, ownership and sign-off
+docs/developer-guide.md  Code layout, request lifecycle, common changes, debugging
+docs/data-dictionary.md  Every table, column, relationship and view
+docs/api-reference.md    Field sync API, impact-map API and photo endpoints
 docs/admin-guide.md   How SR&C staff use the site (no coding)
 docs/runbook.md       Common technical tasks: health, deploy, rollback, restore, email, secrets
 docs/threat-model.md  What we protect, threats and controls
 docs/build-vs-buy.md  CRM, site management and email: build, configure or buy
-intex_erd.png         ERD, matches db/schema.sql
+docs/running-costs.md Every paid service and the monthly estimate
+docs/backups.md       Backup configuration and the restore drill
+docs/email-delivery.md SES, SPF/DKIM/DMARC and delivery testing
+docs/privacy.md       Data inventory, consent, retention and privacy gaps
+docs/accessibility.md WCAG 2.2 AA evidence, gaps and the audit plan
+docs/staff-acceptance-test.md  The three tasks staff complete before sign-off
+intex_erd.png         ERD (23 tables; schema.sql now has 24 including verification_codes)
 ```
 
 Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/).
@@ -169,16 +181,18 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | AI donor update from field data | Not yet | |
 | AI accuracy test on 30+ inquiries | Not yet | Override log is in place to measure it |
 | University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
-| CRUD on all tables | Partial | Inquiries, contacts, notes, entries, stories, consents, pages, user roles. Users: create, approve, turn off, change role. Not yet: projects, businesses |
+| CRUD on all tables | Done | Inquiries, contacts, notes, entries, stories, consents, pages, user roles, projects, businesses and university problems. Users: create, approve, turn off, change role |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
-| WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. Needs a full Lighthouse/axe pass |
+| WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
-| Daily backups + tested restore | Not yet | Turn on RDS automated backups; restore once before launch |
-| SPF/DKIM/DMARC | Not yet | DNS records when SES is set up |
-| Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; full logo files not made |
+| Daily backups + tested restore | Partial | RDS automated backups, deletion protection and encryption are configured in `tools/devops/production/database.yml`; the restore drill has not been run yet: `docs/backups.md` |
+| SPF/DKIM/DMARC | Not yet | SES and DNS records still to set up: `docs/email-delivery.md` |
+| Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/`; full logo files not made |
 | Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
+| Developer guide, data dictionary, API reference | Done | `docs/developer-guide.md`, `docs/data-dictionary.md`, `docs/api-reference.md` |
+| Running costs, privacy, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/privacy.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; privacy has one form gap; audit and acceptance test are still open |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
-| IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables, matches `db/schema.sql`). Normalization steps: `docs/database/intex_database.xlsx` |
+| IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables; `db/schema.sql` has 24, including `verification_codes`). Normalization steps: `docs/database/intex_database.xlsx` |
 | IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
 
 ## AI features
@@ -202,6 +216,28 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 - New staff request an account at `/admin/register`. Requests can't sign in until an admin approves them on **Users and roles** (admins get an email for each request).
 
 ## Handoff
-This section is currently a work in progress. Documents about handoff to the client should be linked here.
+Start with **[docs/handoff.md](docs/handoff.md)** — what is ready, what is still open, who owns each account, and the sign-off checklist. The full document index is **[docs/README.md](docs/README.md)**.
+
+| Document | Audience | Covers |
+|---|---|---|
+| [docs/handoff.md](docs/handoff.md) | SRCA leadership, incoming maintainer | Readiness, open items, ownership, sign-off |
+| [docs/developer-guide.md](docs/developer-guide.md) | Incoming maintainer | Code layout, request lifecycle, common changes, debugging |
+| [docs/data-dictionary.md](docs/data-dictionary.md) | Developer, DBA | Every table, column, relationship and view |
+| [docs/api-reference.md](docs/api-reference.md) | Mobile/API developer | Field sync API, impact-map API, photo endpoints |
+| [docs/admin-guide.md](docs/admin-guide.md) | SRCA staff | Day-to-day use, no coding |
+| [docs/runbook.md](docs/runbook.md) | Operator | Health, deploy, rollback, restore, email, secrets |
+| [docs/build-vs-buy.md](docs/build-vs-buy.md) | Decision makers | Build, configure or buy for CRM, site, email |
+| [docs/running-costs.md](docs/running-costs.md) | Finance, SRCA leadership | Every paid service and the monthly estimate |
+| [docs/backups.md](docs/backups.md) | Operator | Backup settings and the required restore drill |
+| [docs/email-delivery.md](docs/email-delivery.md) | Operator | SES, SPF/DKIM/DMARC, delivery testing |
+| [docs/privacy.md](docs/privacy.md) | SRCA, developer | Data inventory, consent, retention, gaps |
+| [docs/accessibility.md](docs/accessibility.md) | Developer, tester | WCAG 2.2 AA evidence and audit plan |
+| [docs/staff-acceptance-test.md](docs/staff-acceptance-test.md) | SRCA staff, INTEX lead | The three no-help tasks before sign-off |
+
+**Before sign-off:** configure SES and DNS, enable MFA for every staff account, run one RDS
+restore drill, close the Contact-form consent gap, complete the accessibility audit, and pass the
+staff acceptance test. Owners and evidence are listed in
+[docs/handoff.md](docs/handoff.md#open-items-before-sign-off).
+
 ### Branding Handoff
 [![](/branding/download_button.svg)](/branding/deliverable_icons.zip)

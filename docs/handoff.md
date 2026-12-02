@@ -1,0 +1,119 @@
+# Handoff and readiness
+
+This is the entry point for handing the SRCA system to the association. It says what is ready,
+what is still open, who owns each account, and what must happen before sign-off.
+
+**Source revision:** `5e87637` (`main`) · **Prepared:** 2 December 2026 · **Prepared by:** INTEX Section 3, Group 5
+
+> Status key: **Ready** = built and checked; **Partial** = built but a configuration or test is outstanding; **Open** = not done yet.
+
+## System at a glance
+
+| Item | Value |
+|---|---|
+| Live site | <https://solomonrise.3-05.is404.net> |
+| Repository | <https://github.com/IS-Junior-Core-3-5/Intex> (`main`) |
+| Public site | `/` |
+| Staff site | `/admin` (admin and editor roles) |
+| Field app (installable PWA) | `/field` |
+| Native Android field app | `android/` (vertical slice) |
+| Stack | Node.js 20+, Express 5, EJS, Knex, PostgreSQL (RDS) / PGlite locally |
+| Hosting | AWS Elastic Beanstalk + RDS PostgreSQL, `us-east-1` |
+| Health check | `/health` → `{"status":"ok","database":"rds"}` |
+
+Architecture and data-flow diagrams: [architecture/README.md](architecture/README.md). Technical setup: [../README.md](../README.md).
+
+## Handoff requirements
+
+| Requirement | Status | Evidence / next action |
+|---|---|---|
+| **Build vs. buy** for CRM, site management and email | Ready | [build-vs-buy.md](build-vs-buy.md) compares build, configure and buy, recommends build/build/configure, and gives cost, maintainability and fit reasons |
+| **Running costs** within SRCA's budget | Partial | [running-costs.md](running-costs.md) lists every paid service. Total is inside the documented $59–$70/month one-instance target. Confirm SRCA's written ceiling and transfer billing ownership |
+| **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built; see [Security controls](#security-controls) and [threat-model.md](threat-model.md). MFA still needs working email/SMS delivery in production |
+| **Backups**: daily automated, one restore tested before launch | Partial | RDS retention and deletion protection are configured in `tools/devops/production/database.yml`; no restore has been executed yet. See [backups.md](backups.md) |
+| **Privacy**: published policy, consent on every form, only needed data | Partial | Policy is published at `/privacy`; partnership and photo consent are built. The general Contact form discloses CRM storage but has no explicit consent checkbox. See [privacy.md](privacy.md) |
+| **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
+| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Open | The app sends through Amazon SES SMTP, but SES production access and DNS records are not set. See [email-delivery.md](email-delivery.md) and [runbook.md](runbook.md#7-set-up-email-so-it-doesnt-land-in-spam) |
+| **Handoff documents**: admin guide, technical README, runbook | Ready | [admin-guide.md](admin-guide.md), [../README.md](../README.md), [runbook.md](runbook.md), [developer-guide.md](developer-guide.md), [data-dictionary.md](data-dictionary.md), [api-reference.md](api-reference.md). This page and [docs/README.md](README.md) index them |
+| **Staff acceptance test** without developer help | Open | Run [staff-acceptance-test.md](staff-acceptance-test.md): publish an update, approve a field entry, export the CRM. Record sign-off below |
+
+## Security controls
+
+| Control | How it works | Where |
+|---|---|---|
+| **HTTPS everywhere** | Production redirects HTTP → HTTPS; Helmet sets HSTS, CSP and security headers; the load balancer uses an ACM certificate | `index.js` (HTTPS redirect, Helmet), `scripts/check-site.js` |
+| **Role-based access** | Server-side checks on every staff route. `admin` = everything, export, users, audit; `editor` = records, review, publish. The read-only `viewer` role was removed in migration 002 | `src/auth.js`, `routes/admin.js`, `db/migrations/002-remove-viewer-accounts.sql` |
+| **Staff MFA** | Password + 6-digit one-time code by email or SMS. Codes expire in 10 minutes, allow 5 tries, and are stored as keyed hashes. Sign-in is rate limited | `src/auth.js`, `routes/admin.js`, `routes/field-api.js` |
+| **Audit log** | Records sign-in, approvals, edits, publishes, exports and role changes. The app database role can insert but **cannot update or delete** audit rows | `src/helpers.js`, `db/roles.sql`, `routes/admin.js`, `scripts/check-db.js` |
+| **Session safety** | Sessions stored in PostgreSQL, `httpOnly` + `secure` in production + `sameSite=lax`; session ID regenerated on sign-in; CSRF token on every staff form | `index.js`, `src/helpers.js` |
+| **Injection and XSS** | All SQL goes through Knex bindings; EJS escapes output; a strict Content Security Policy blocks inline scripts | `src/db.js`, `index.js`, `views/` |
+| **Least privilege** | The app connects as `srca_app` (no schema changes, no audit edits); secrets live in AWS Secrets Manager, never in the repo | `db/roles.sql`, `tools/devops/production/database.yml` |
+| **Abuse limits** | Inquiry form 5 per 15 minutes per IP; sign-in 10 per 15 minutes; sign-up 5 per hour; honeypot and spam keyword rules | `routes/public.js`, `routes/admin.js`, `src/ai.js` |
+
+Full threat analysis and remaining risks: [threat-model.md](threat-model.md).
+
+## Backups and recovery
+
+- **Configured in the database template:** automated backups retained **7 days**, point-in-time restore, deletion protection, storage encryption, final snapshot on delete.
+- **Recovery targets** (from the PRD): **RTO 4 hours**, **RPO 24 hours**.
+- **Limitation:** the production database template is **single-AZ** (`MultiAZ: false`).
+- **Outstanding:** execute the restore drill in [backups.md](backups.md) and attach the evidence before launch.
+
+## Privacy summary
+
+- A public privacy policy is live at `/privacy`.
+- Partnership inquiries require an explicit consent checkbox; newsletter is a separate opt-in.
+- Photos and stories are published only with recorded consent; children require a guardian's consent; withdrawal removes linked public content.
+- AI triage receives only the inquiry type, giving range and message text — never beneficiary details or photos.
+- The general Contact form stores messages in the staff CRM and links to the policy, but does **not** yet ask for a consent checkbox. See [privacy.md](privacy.md) for the recommended fix.
+
+## Accessibility summary
+
+Target: **WCAG 2.2 AA**. The implementation already includes alt text, semantic headings/labels/fieldsets, a skip link, visible 3px focus outlines, 44–48px controls, accessible error summaries, reduced-motion support and numeric one-time-code autofill. Contrast ratios for the main colour pairs are 7.28:1 to 13:1. A formal audit is still open. See [accessibility.md](accessibility.md).
+
+## Email summary
+
+The app sends sign-in codes, inquiry auto-replies, owner notifications, account-approval messages and staff replies through Amazon SES SMTP (`nodemailer`). Without SMTP settings it logs instead of sending, and the app keeps working. Production needs SES domain verification, production access, SPF/DKIM/DMARC records and SES credentials in Secrets Manager. See [email-delivery.md](email-delivery.md).
+
+## Ownership and accounts
+
+SRCA must own every account and domain before sign-off. The current deployment uses course infrastructure, so this is an action, not an assumption.
+
+| Account / asset | Current state | Action before sign-off |
+|---|---|---|
+| AWS account | Deployed in account `305740358700` (course account, per `.github/workflows/verify.yml`) | Create or transfer to an SRCA-owned AWS account; move Beanstalk, RDS, Secrets Manager, SES; update IAM/OIDC role ARNs and billing |
+| Domain and DNS | Live on the course subdomain `3-05.is404.net` | Register/transfer an SRCA domain, add an ACM certificate, Route 53 records, and update `MAIL_FROM` |
+| GitHub | `IS-Junior-Core-3-5/Intex` (course org) | Transfer the repository to an SRCA-owned org or account; enable 2FA for owners |
+| Amazon SES | Not configured | Verify the SRCA sending domain, request production access, store SMTP credentials in Secrets Manager |
+| Twilio (optional SMS) | Not configured | Create under SRCA if SMS codes are wanted; otherwise use email codes |
+| Anthropic (optional AI) | Optional | Create under SRCA if AI triage is enabled; remove the key to disable AI |
+| Google Fonts / OpenStreetMap / Open-Meteo | Not used at runtime / free, no account | No action; fonts are self-hosted, map tiles and weather are free services |
+
+Detailed cost and ownership notes: [running-costs.md](running-costs.md).
+
+## Open items before sign-off
+
+| # | Item | Owner | Evidence required |
+|---|---|---|---|
+| 1 | Configure SES and DNS: SPF, DKIM, DMARC, production access, SMTP secrets | Dev team + SRCA | `dig` output, test email headers with `spf=pass`, `dkim=pass`, `dmarc=pass` |
+| 2 | Enable MFA end to end for every staff account | SRCA | Each staff member signs in with password + code |
+| 3 | Run one RDS restore drill and record the result | Dev team + SRCA | Completed record in [backups.md](backups.md); row counts match; app health verified |
+| 4 | Add an explicit consent checkbox to the general Contact form (or record the agreed legal basis) and update the privacy policy | Dev team + SRCA | Updated form + policy, smoke test pass |
+| 5 | Run axe/Lighthouse plus manual keyboard and screen-reader checks; fix findings | Dev team | Audit report and retest |
+| 6 | Complete the three staff acceptance tasks without developer help | SRCA staff | Signed record in [staff-acceptance-test.md](staff-acceptance-test.md) |
+| 7 | Transfer accounts, domain and billing to SRCA; rotate the RDS master password; remove demo accounts | Both | Ownership confirmed in writing; old credentials revoked |
+| 8 | Confirm SRCA's monthly budget ceiling in writing | SRCA | Ceiling recorded; costs table re-checked against it |
+| 9 | Decide whether to add AWS WAF (optional, about $5+/month) | SRCA | Decision recorded in [threat-model.md](threat-model.md) |
+
+## Sign-off
+
+Sign-off means the open items above are closed or explicitly accepted, and the three staff tasks have passed.
+
+| Role | Name | Decision | Date | Notes |
+|---|---|---|---|---|
+| SRCA executive / director | | Approve / accept risks | | |
+| SRCA admin user | | Acceptance test passed | | |
+| Incoming technical maintainer | | Runbook and restore drill reviewed | | |
+| INTEX team lead | | Handoff complete | | |
+
+Attach: restore-drill record, email authentication headers, accessibility audit, and the signed acceptance-test sheet.

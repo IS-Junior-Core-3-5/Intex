@@ -42,6 +42,8 @@ SR&C asked us to compare building, configuring an existing tool, and buying one 
 
 **Recommendation: configure Amazon SES.** It's the cheapest reliable option and sits in the AWS account SR&C already owns. The app sends through standard SMTP (nodemailer), so switching to SendGrid or Postmark later only means changing `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS`. Text-message sign-in codes use **Twilio** (pay per message) for the same reason: no phone hardware to run, and it's optional (staff can use email codes).
 
+Setup steps, DNS records and delivery testing: [email-delivery.md](email-delivery.md). Every paid service and the monthly estimate: [running-costs.md](running-costs.md).
+
 ## Trade-offs we accept
 
 - A built CRM and editor means SR&C depends on this codebase. We reduced that risk with plain technology (Node.js, PostgreSQL, Knex), a README, an admin guide and a runbook.
