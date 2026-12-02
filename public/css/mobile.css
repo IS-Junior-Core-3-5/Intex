@@ -1,0 +1,35 @@
+/* Phone and tablet layout fixes, loaded after site.css. */
+
+/* ---- Mobile and tablet polish ---- */
+.back-link { display: none; }
+@media (max-width: 1023px) {
+  /* Inquiries: show the list, or the open inquiry, never both stacked. */
+  .inbox:not(.has-selected) .detail { display: none; }
+  .inbox.has-selected .inbox-list, .inbox-bar.has-selected { display: none; }
+  .inbox.has-selected .back-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: var(--s2); font-weight: 600; }
+  .inbox-list { border-right: 0; }
+}
+@media (max-width: 719px) {
+  /* Tab groups: equal tiles that fill the row instead of a ragged box. */
+  .path-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 2px; width: 100%; background: var(--ink); }
+  .path-tabs a { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: var(--s2); border-right: 0; background: var(--white); line-height: 1.2; }
+  .path-tabs a[aria-current="page"] { background: var(--blue); }
+  /* Data tables become cards: label on the left, value on the right. */
+  table.data, table.data tbody, table.data tr, table.data td { display: block; width: 100%; }
+  table.data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.data tr { border-bottom: 2px solid var(--line); padding: var(--s2) 0; }
+  table.data td { display: grid; grid-template-columns: 112px 1fr; gap: var(--s3); padding: var(--s2) var(--s3); border-bottom: 0; overflow-wrap: anywhere; }
+  table.data td::before { content: attr(data-label); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+  table.data td:not([data-label])::before { content: none; }
+  table.data td:not([data-label]) { display: block; }
+  .scroll { overflow-x: visible; }
+}
+/* Comfortable tap targets everywhere. */
+.inbox-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s1) var(--s2); }
+.list-rows li > a { display: inline-flex; align-items: center; min-height: 44px; }
+.row-actions > a, .site-admin-toolbar .me button, .detail button.linkish { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 719px) {
+  .path-tabs:has(> a:nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
+  .inbox-tabs { gap: 0 10px; padding-inline: var(--s3); }
+  .inbox-tabs a { padding-inline: 2px; }
+}

@@ -11,6 +11,12 @@ document.addEventListener('DOMContentLoaded', () => {
     password.type = showPassword.checked ? 'text' : 'password';
   });
 
+  // Phones: data tables become stacked cards; each cell gets its column name as a label.
+  document.querySelectorAll('table.data').forEach(table => {
+    const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; }));
+  });
+
   // Mobile menu toggle.
   const btn = document.querySelector('.menu-toggle');
   const nav = document.getElementById('site-nav');
