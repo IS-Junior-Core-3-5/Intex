@@ -77,7 +77,7 @@ Set `AI_API_KEY` (Anthropic) in Beanstalk environment properties to turn on AI t
 | AWS (EC2, load balancer, RDS, IPs, Secrets Manager) | $59–$70/month with one app server; $79–$90 with two |
 | Amazon SES email | About $0.10 per 1,000 emails |
 | Twilio texts (optional) | A phone number plus a few cents per text (international texts cost more) |
-| Anthropic AI (optional) | A few dollars a month at current inquiry volume |
+| Anthropic AI (optional) | Under $1/month at current inquiry volume (about $0.001 per inquiry) |
 | Domain name | About $10–$20/year for SR&C's own domain |
 | OpenStreetMap map tiles, Open-Meteo weather | Free |
 
