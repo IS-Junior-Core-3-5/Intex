@@ -255,7 +255,7 @@ const RANGES = ['Under $1k', '$1k to $5k', '$5k to $25k', '$25k to $50k', 'Over 
 const SUPPORT = ['funding', 'student projects', 'mentoring', 'expertise', 'in-kind'];
 const formMeta = { TYPES, RANGES, SUPPORT };
 
-router.get('/contact', (req, res) => res.render('public/contact', { title: 'Contact us', values: {}, errors: {}, deliveryError: false }));
+router.get('/contact', (req, res) => res.render('public/contact', { title: 'Contact us', values: {}, errors: {} }));
 
 // Rate limit: 5 submissions per IP per 15 minutes, to stop spam floods.
 const formLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
@@ -266,7 +266,7 @@ const asArray = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 router.post('/get-involved', formLimiter, async (req, res) => {
   const v = { ...req.body, pillars: asArray(req.body.pillars).map(Number), support: asArray(req.body.support) };
   // Honeypot: a hidden field people never see. Bots fill it in; we quietly drop those.
-  if (v.website) return res.redirect('/thanks?kind=inquiry');
+  if (v.form_extra_trap) return res.redirect('/thanks?kind=inquiry');
 
   // Only pillars and support types that exist count. An unknown pillar id used to fail the foreign key
   // with a 500, and made-up values could pass the "choose at least one" checks below.
@@ -353,12 +353,33 @@ router.post('/get-involved', formLimiter, async (req, res) => {
 
 router.post('/contact', formLimiter, async (req, res) => {
   const values = { name: String(req.body.name || '').trim(), email: String(req.body.email || '').trim().toLowerCase(), message: String(req.body.message || '').trim() };
-  if (req.body.website) return res.redirect('/thanks');
+  if (req.body.form_extra_trap) return res.redirect('/thanks');
   const errors = {};
   if (!values.name || values.name.length > 120) errors.name = 'Enter your name (up to 120 characters).';
   if (values.email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Enter an email address like name@example.com.';
   if (values.message.length < 10 || values.message.length > 5000) errors.message = 'Write a message between 10 and 5,000 characters.';
-  if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors, deliveryError: false });
+  if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors });
+
+  await knex.transaction(async trx => {
+    const [contact] = await trx('contacts')
+      .insert({
+        full_name: values.name,
+        email: values.email,
+        country: 'Not provided',
+        contact_type: 'other',
+      })
+      .onConflict('email')
+      .merge({ full_name: knex.raw('EXCLUDED.full_name') })
+      .returning('contact_id');
+    await trx('inquiries').insert({
+      contact_id: contact.contact_id,
+      inquiry_type: 'general',
+      message: values.message,
+      source_page: '/contact',
+      consent_to_contact: true,
+    });
+  });
+
   const recipient = res.locals.contact.email;
   const sent = recipient && await sendEmail({
     to: recipient,
@@ -366,13 +387,16 @@ router.post('/contact', formLimiter, async (req, res) => {
     subject: `Website message from ${values.name.slice(0, 100)}`,
     text: `From: ${values.name} <${values.email}>\n\n${values.message}`,
   });
-  if (!sent) return res.status(503).render('public/contact', { title: 'Contact us', values, errors, deliveryError: true });
-  res.redirect('/thanks');
+  res.redirect(sent ? '/thanks?kind=contact' : '/thanks?kind=contact&notification=failed');
 });
 
 router.get('/thanks', async (req, res) => {
   const [copy] = await pageContent('thanks');
-  res.render('public/thanks', { title: 'Message sent', confirmation: req.query.kind === 'inquiry' ? copy.inquiry : copy.message });
+  res.render('public/thanks', {
+    title: 'Message sent',
+    confirmation: req.query.kind === 'inquiry' ? copy.inquiry : copy.message,
+    notificationFailed: req.query.kind === 'contact' && req.query.notification === 'failed',
+  });
 });
 
 // Photos are served only while consent stands and the entry is approved.

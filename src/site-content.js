@@ -71,14 +71,14 @@ const sections = {
   } },
   privacy: { label: 'Privacy policy', fields: {
     introduction: 'What we collect, why, and how to ask us to remove it.',
-    whatWeCollect: 'The general message form collects your name, email, and message. The partnership inquiry form also asks for information about your interests and how to follow up. We use this information to respond and send updates if you opt in.',
+    whatWeCollect: 'The general message form collects your name, email, and message. The partnership inquiry form also asks for information about your interests and how to follow up. These details are stored in the staff CRM so we can respond. We send updates only if you opt in.',
     photoAndStoryConsent: 'We publish stories and photos only when we have a record of consent. Children need consent from a parent or guardian. You can ask us to withdraw consent at any time.',
     access: 'Authorized SRCA staff can access records through the staff site. The site logs changes and exports.',
     cookies: 'The site uses a session cookie to protect forms and keep staff signed in.',
     choices: 'Contact us to ask about seeing, correcting, or deleting your information.',
   } },
   thanks: { label: 'Form confirmations', fields: {
-    message: 'Thank you. Your message was sent to the SRCA team.',
+    message: 'Thank you. Your message was received by the SRCA team.',
     inquiry: 'Thank you. The SRCA team received your inquiry.',
   } },
 };

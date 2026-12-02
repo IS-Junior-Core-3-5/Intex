@@ -31,6 +31,44 @@ setTimeout(async () => {
   const anonymousHome = await (await fetch(`${base}/`)).text();
   check(!anonymousHome.includes('site-admin-toolbar'), 'signed-out visitors do not see the admin toolbar');
 
+  const contactFormPage = await fetch(`${base}/contact`);
+  const contactCookie = contactFormPage.headers.get('set-cookie')?.split(';')[0];
+  const contactFormHtml = await contactFormPage.text();
+  const contactToken = contactFormHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  if (!contactCookie || !contactToken) throw new Error('Contact form did not provide a session cookie and CSRF token');
+  check(contactFormHtml.includes('stored in our staff CRM') && contactFormHtml.includes('href="/privacy"')
+    && contactFormHtml.includes('name="form_extra_trap"') && !contactFormHtml.includes('name="website"'),
+    'Contact Us discloses CRM storage and links to the Privacy Notice');
+  const generalMessage = 'Automated general contact message for the CRM smoke test.';
+  const contactSubmission = await fetch(`${base}/contact`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie: contactCookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      _csrf: contactToken,
+      name: 'CRM Contact Smoke Test',
+      email: 'crm-contact-smoke@example.com',
+      message: generalMessage,
+      form_extra_trap: '',
+      website: 'https://autofilled.example',
+    }),
+  });
+  const contactRedirect = contactSubmission.headers.get('location') || '';
+  check(contactSubmission.status === 302 && /^\/thanks\?kind=contact(?:&notification=failed)?$/.test(contactRedirect),
+    'Contact Us accepts and confirms a saved general message');
+  const savedContact = await knex('contacts').where({ email: 'crm-contact-smoke@example.com' }).first();
+  const savedGeneral = savedContact
+    ? await knex('inquiries').where({ contact_id: savedContact.contact_id, inquiry_type: 'general' }).first()
+    : null;
+  check(Boolean(savedContact && savedGeneral && savedContact.country === 'Not provided'
+    && savedGeneral.source_page === '/contact' && savedGeneral.message === generalMessage),
+  'Contact Us stores its message as a general CRM inquiry');
+  if (contactRedirect.includes('notification=failed')) {
+    const contactThanks = await (await fetch(`${base}${contactRedirect}`)).text();
+    check(contactThanks.includes('saved for our staff') && contactThanks.includes('do not need to submit it again'),
+      'the confirmation explains that the CRM message was saved when email notification failed');
+  }
+
   async function signIn(email) {
     const page = await fetch(`${base}/admin/login`);
     const cookie = page.headers.get('set-cookie')?.split(';')[0];
@@ -80,6 +118,13 @@ setTimeout(async () => {
     inboxHtml.includes('site-head') && inboxHtml.includes('<main id="main" class="admin-main">') &&
     !inboxHtml.includes('admin-head'),
     'admin tools render inside the regular site shell');
+  const generalInboxPage = await fetch(`${base}/admin/inquiries?tab=general`, { headers: { cookie: adminLogin.cookie } });
+  const generalInboxHtml = await generalInboxPage.text();
+  check(generalInboxPage.status === 200 && generalInboxHtml.includes('General messages (1)')
+    && generalInboxHtml.includes(generalMessage)
+    && !generalInboxHtml.includes('We fund school access programs in the Pacific')
+    && /<option(?:\s+[^>]*)?>\s*General message\s*<\/option>/i.test(generalInboxHtml),
+  'the General messages filter shows only general contact submissions');
   const fieldPage = await fetch(`${base}/field`, { headers: { cookie: adminLogin.cookie } });
   const fieldHtml = await fieldPage.text();
   check(fieldPage.status === 200 && fieldHtml.includes('site-admin-toolbar') &&

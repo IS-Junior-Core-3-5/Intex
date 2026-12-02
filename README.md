@@ -124,7 +124,7 @@ Do these in order the first time:
    npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
    ```
 4. Deploy to Beanstalk. Set the email settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) so sign-in codes arrive; while SES is in sandbox mode it only delivers to verified addresses. For codes by text, also set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM`. Staff accounts need a real email (or phone) to sign in, so the `@srca.org` demo accounts can't sign in on RDS until their codes can be delivered.
-   **Existing database?** Take an RDS snapshot, then run `npm run db:migrate` once with the RDS master user. It applies the pending migrations, including removing viewer accounts while preserving linked records and audit names (the app tries this at startup, but `srca_app` isn't allowed to change tables).
+   **Existing database?** Take an RDS snapshot, then run `npm run db:migrate` once with the RDS master user. It applies the pending migrations, including removing viewer accounts while preserving linked records and audit names, and adding the `general` inquiry type used by Contact Us (the app tries this at startup, but `srca_app` isn't allowed to change tables).
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
    - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
@@ -146,6 +146,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Public pages: home, about, our work (per pillar), impact map, businesses, accountability, get involved (3 paths), contact | Done | |
 | Results calculated from approved field data, with as-of date | Done | `public_results` and `business_latest` views in `db/schema.sql` |
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
+| Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot field + keyword check + 5 per 15 min per IP |
 | Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
 | Staff login and roles (admin/editor) | Done | |

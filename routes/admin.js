@@ -13,7 +13,7 @@ const { sections } = require('../src/site-content');
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
 const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
-const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other', 'general'];
 const ROLES = ['admin', 'editor'];
 
 // ---------- login ----------
@@ -399,6 +399,7 @@ async function inboxRows(f, userId) {
     .limit(200);
   if (f.tab === 'mine') q.where('c.owner_user_id', userId);
   if (f.tab === 'needs-reply') q.whereNull('i.first_response_at').whereNotIn('c.status', ['Closed', 'Partner/Donor']);
+  if (f.tab === 'general') q.where('i.inquiry_type', 'general');
   if (TYPES.includes(f.type)) q.where('i.inquiry_type', f.type);
   if (STATUSES.includes(f.status)) q.where('c.status', f.status);
   if (/^\d+$/.test(f.pillar || '')) {
@@ -414,7 +415,7 @@ async function inboxRows(f, userId) {
 }
 
 // Filters are remembered in a cookie and in query strings so staff return to the same view.
-const INBOX_TABS = ['needs-reply', 'mine', 'all', 'spam'];
+const INBOX_TABS = ['needs-reply', 'mine', 'all', 'general', 'spam'];
 const FILTER_KEYS = ['tab', 'type', 'status', 'pillar', 'owner', 'q'];
 
 function buildFilterQuery(f, overrides = {}) {
@@ -453,6 +454,7 @@ async function inboxContext(req, res) {
     knex('inquiries').select(
       knex.raw('COUNT(*) FILTER (WHERE is_spam)::int AS spam'),
       knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs'),
+      knex.raw("COUNT(*) FILTER (WHERE NOT is_spam AND inquiry_type = 'general')::int AS general"),
     ).first(),
   ]);
   const filterQuery = buildFilterQuery(f);

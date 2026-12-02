@@ -1,4 +1,5 @@
 <%- include('../partials/site-header') %>
 <section class="page-head"><div class="wrap"><h1>Message sent</h1><p><%= confirmation %></p></div></section>
+<% if (notificationFailed) { %><div class="wrap section"><p class="notice" role="status">Your message was saved for our staff, but the email notification could not be sent. You do not need to submit it again.</p></div><% } %>
 <div class="wrap section"><a class="btn btn-primary" href="/impact">See where we work</a></div>
 <%- include('../partials/site-footer') %>

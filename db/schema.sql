@@ -125,7 +125,7 @@ CREATE TABLE contact_people (
 CREATE TABLE inquiries (
   inquiry_id         SERIAL PRIMARY KEY,
   contact_id         INT NOT NULL REFERENCES contacts(contact_id) ON DELETE CASCADE,
-  inquiry_type       VARCHAR(20) NOT NULL CHECK (inquiry_type IN ('donor','funder','university','business','volunteer','other')),
+  inquiry_type       VARCHAR(20) NOT NULL CHECK (inquiry_type IN ('donor','funder','university','business','volunteer','other','general')),
   message            TEXT NOT NULL,
   giving_range       VARCHAR(30),
   university_program VARCHAR(160),

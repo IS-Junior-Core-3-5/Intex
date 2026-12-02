@@ -9,9 +9,6 @@
 <div class="wrap involvement-content inquiry-layout">
   <section class="inquiry-panel" aria-labelledby="contact-form-title">
     <h2 id="contact-form-title">Send a general message</h2>
-    <% if (deliveryError) { %>
-      <p class="error-summary" role="alert">Your message could not be sent. Try again or email us directly.</p>
-    <% } %>
     <% if (Object.keys(errors).length) { %>
       <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
         <h3>Please check your message</h3>
@@ -20,12 +17,13 @@
     <% } %>
     <form method="post" action="/contact" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <div class="hp" aria-hidden="true"><label for="form-extra-trap">Leave this empty</label><input type="text" id="form-extra-trap" name="form_extra_trap" tabindex="-1" autocomplete="off"></div>
       <div class="form-grid">
         <div class="<%= cls('name') %>"><label for="name">Your name</label><input type="text" id="name" name="name" autocomplete="name" required value="<%= val('name') %>" <%- desc('name') %>><%- err('name') %></div>
         <div class="<%= cls('email') %>"><label for="email">Your email</label><input type="email" id="email" name="email" autocomplete="email" required value="<%= val('email') %>" <%- desc('email') %>><%- err('email') %></div>
       </div>
       <div class="<%= cls('message') %>"><label for="message">Message</label><textarea id="message" name="message" required <%- desc('message') %>><%= val('message') %></textarea><%- err('message') %></div>
+      <p class="small">Your message and contact details are stored in our staff CRM so our team can respond. See our <a href="/privacy">Privacy Notice</a>.</p>
       <p><button class="btn btn-primary" type="submit">Send message</button></p>
     </form>
   </section>
