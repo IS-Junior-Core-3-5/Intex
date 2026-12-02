@@ -6,7 +6,7 @@ delete process.env.DATABASE_URL;
 require('../index');
 
 const paths = ['/', '/about', '/our-work', '/our-work/education', '/our-work/basic-needs', '/our-work/jobs', 
-  '/impact-map', '/businesses', '/accountability', '/privacy', '/get-involved', '/get-involved/donors',
+  '/impact', '/impact-map', '/businesses', '/accountability', '/privacy', '/get-involved', '/get-involved/donors',
   '/get-involved/universities', '/get-involved/businesses', '/university-projects', '/contact', '/thanks', '/health', '/admin/login'];
 
 setTimeout(async () => {

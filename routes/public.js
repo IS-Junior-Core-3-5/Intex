@@ -148,11 +148,25 @@ async function impactMapProjects(filter) {
   return rows.map(project => ({ ...project, photo: photoByProject.get(project.project_id) }));
 }
 
-router.get('/impact-map', async (req, res) => {
+// Impact: key indicators, the project map and where the money goes, on one page.
+// Text still comes from the 'impact-map' and 'accountability' entries in Site pages.
+router.get('/impact', async (req, res) => {
   const filter = pillarSlugs.includes(req.query.pillar) ? req.query.pillar : null;
-  const [projects, r, [copy]] = await Promise.all([impactMapProjects(filter), results(), pageContent('impact-map')]);
-  res.render('public/map', { title: 'Impact map', projects, filter, r, copy });
+  const [projects, r, [mapCopy], [moneyCopy]] = await Promise.all([
+    impactMapProjects(filter), results(), pageContent('impact-map'), pageContent('accountability')]);
+  const breakdown = lines(moneyCopy.spendingBreakdown).map(line => {
+    const boundary = line.lastIndexOf('|');
+    return [line.slice(0, boundary).trim(), Number(line.slice(boundary + 1))];
+  });
+  res.render('public/impact', { title: 'Impact', projects, filter, r, mapCopy, moneyCopy, breakdown });
 });
+
+// Old addresses keep working.
+router.get('/impact-map', (req, res) => {
+  const pillar = pillarSlugs.includes(req.query.pillar) ? `?pillar=${req.query.pillar}` : '';
+  res.redirect(301, `/impact${pillar}#map`);
+});
+router.get('/accountability', (req, res) => res.redirect(301, '/impact#money'));
 
 router.get('/api/impact-map', async (req, res) => {
   const filter = req.query.pillar;
@@ -192,14 +206,6 @@ router.get('/businesses', async (req, res) => {
   res.render('public/businesses', { title: 'Our businesses', businesses, copy });
 });
 
-router.get('/accountability', async (req, res) => {
-  const [copy] = await pageContent('accountability');
-  const breakdown = lines(copy.spendingBreakdown).map(line => {
-    const boundary = line.lastIndexOf('|');
-    return [line.slice(0, boundary).trim(), Number(line.slice(boundary + 1))];
-  });
-  res.render('public/accountability', { title: 'Accountability', copy, breakdown });
-});
 router.get('/privacy', async (req, res) => {
   const [copy] = await pageContent('privacy');
   res.render('public/privacy', { title: 'Privacy policy', copy });

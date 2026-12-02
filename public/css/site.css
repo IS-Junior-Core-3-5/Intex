@@ -72,8 +72,8 @@ img { max-width: 100%; height: auto; }
 .site-nav a:hover { text-decoration: underline; }
 .site-nav a[aria-current="page"] { font-weight: 700; text-decoration: underline var(--gold); text-decoration-thickness: 2px; text-underline-offset: 8px; }
 .nav-dropdown { position: relative; }
-.nav-dropdown-label { display: flex; align-items: center; gap: 2px; }
-.nav-dropdown-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--white); cursor: pointer; }
+.nav-dropdown-label { display: flex; align-items: center; gap: 0; }
+.nav-dropdown-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--white); cursor: pointer; }
 .nav-dropdown-caret { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
 .nav-dropdown.open .nav-dropdown-caret { transform: rotate(225deg) translate(-2px, -1px); }
 .nav-dropdown-menu { display: none; position: absolute; z-index: 25; top: 100%; left: 0; min-width: 220px; margin: 0; padding: 0; list-style: none; flex-direction: column; background: var(--white); border: 2px solid var(--ink); }
@@ -154,10 +154,13 @@ img { max-width: 100%; height: auto; }
 .page-head { position: relative; background: var(--blue) center / cover no-repeat; color: var(--white); padding: 120px 0 var(--s7);
   background-image: linear-gradient(rgb(18 52 74 / 72%), rgb(18 52 74 / 72%)), var(--ph, none); }
 /* Real SR&C photos behind each page title. The body class comes from the URL (see site-header.ejs). */
-.pg-about, .pg-accountability, .pg-university-projects { --ph: url(/img/photos/team.jpg); }
-.pg-our-work, .pg-our-work-jobs { --ph: url(/img/photos/build.jpg); }
+.pg-about, .pg-university-projects { --ph: url(/img/photos/team.jpg); }
+.pg-our-work { --ph: url(/img/photos/work.jpg); }
+.pg-our-work-jobs { --ph: url(/img/photos/build.jpg); }
+/* Group photo of the team: show faces, not the ceiling. */
+.pg-about .page-head, .pg-university-projects .page-head { background-position: center 30%; }
 .pg-our-work-education, [class^="pg-get-involved"] { --ph: url(/img/photos/kids.jpg); }
-.pg-our-work-basic-needs, .pg-impact-map { --ph: url(/img/photos/water.jpg); }
+.pg-our-work-basic-needs, [class^="pg-impact"] { --ph: url(/img/photos/water.jpg); }
 .pg-businesses, .pg-contact { --ph: url(/img/photos/cafe.jpg); }
 .page-head p { color: var(--white); font-size: 19px; margin-bottom: 0; }
 .page-head .kicker { color: var(--gold); }
@@ -338,3 +341,17 @@ main:has(> .paths:last-child) + .site-foot { margin-top: 0; }
   .bar-row .n { grid-column: 2; font-size: 15px; color: var(--ink-2); }
   .bar-row .go { grid-column: 3; grid-row: 1 / 3; align-self: center; }
 }
+
+/* Pillar pages end with one big call to action. */
+.cta-band { margin-top: var(--s7); padding: var(--s6) var(--s5); background: var(--blue); color: var(--white); display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; justify-content: space-between; }
+.cta-band h2 { margin: 0; color: var(--white); }
+.btn-big { min-height: 56px; padding: 0 36px; font-size: 18px; }
+
+/* Desktop "Our work" menu: tight caret, compact items lined up with the label. */
+@media (min-width: 1024px) {
+  .nav-dropdown-menu { left: -16px; top: calc(100% - 8px); min-width: 230px; box-shadow: 0 8px 20px rgb(0 0 0 / 18%); }
+  .site-nav .nav-dropdown-menu a { padding: 12px 16px; font-size: 15px; white-space: nowrap; }
+  .site-nav .nav-dropdown-menu li:last-child a { border-bottom: 0; }
+}
+/* Our work list: the goal text sits between the name and the arrow. */
+.bar-row .work-goal { flex: 2 1 280px; font-size: 16px; color: var(--ink-2); }
