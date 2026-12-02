@@ -48,6 +48,8 @@ class EntryRepository(
     fun entries(): Flow<List<EntryEntity>> = dao.observeEntries()
     fun projects(): Flow<List<ProjectEntity>> = dao.observeProjects()
 
+    suspend fun entry(uuid: String): EntryEntity? = dao.entry(uuid)
+
     suspend fun cachedProjectCount(): Int = dao.projectCount()
 
     suspend fun refreshProjects(): ApiResult<Unit> = when (val result = api.projects()) {
@@ -106,5 +108,62 @@ class EntryRepository(
             )
         }
         return uuid
+    }
+
+    /**
+     * Applies an edit to an entry already on the phone. Sent entries go back to SAVED so the
+     * next sync sends the new version; photos already accepted by the office stay attached and
+     * only newly added photos are queued.
+     */
+    suspend fun update(uuid: String, draft: EntryDraft, photos: List<ByteArray>): Boolean {
+        val existing = dao.entry(uuid) ?: return false
+        val now = System.currentTimeMillis()
+        val consentName = draft.consentPersonName?.trim()?.takeIf { it.isNotEmpty() }
+        val guardianName = draft.consentGuardianName?.trim()?.takeIf { it.isNotEmpty() }
+        val consentChanged = existing.consentPersonName != consentName ||
+            existing.consentIsMinor != draft.consentIsMinor ||
+            existing.consentGuardianName != guardianName
+
+        // UPDATE (not REPLACE) so the entry's existing photo rows are not cascade-deleted.
+        dao.updateEntry(
+            existing.copy(
+                projectId = draft.projectId,
+                projectName = draft.projectName,
+                entryType = draft.entryType.code,
+                entryDate = draft.entryDate.toString(),
+                latitude = draft.latitude,
+                longitude = draft.longitude,
+                note = draft.note.trim(),
+                peopleServed = draft.peopleServed,
+                employees = draft.employees,
+                hoursWorked = draft.hoursWorked,
+                monthlyRevenue = draft.monthlyRevenue,
+                consentPersonName = consentName,
+                consentIsMinor = draft.consentIsMinor,
+                consentGuardianName = guardianName,
+                status = SyncStatus.SAVED,
+                error = null,
+                // A changed person needs a fresh consent record; unchanged details reuse the old one.
+                consentId = if (consentChanged) null else existing.consentId,
+                photoCount = existing.photoCount + photos.size,
+                syncedAt = null,
+            ),
+        )
+        if (photos.isNotEmpty()) {
+            dao.upsertPhotos(
+                photos.mapIndexed { index, bytes ->
+                    PhotoEntity(
+                        clientUuid = UUID.randomUUID().toString(),
+                        entryUuid = uuid,
+                        bytes = bytes,
+                        caption = null,
+                        sent = false,
+                        createdAt = now + index,
+                    )
+                },
+            )
+        }
+        dao.refreshPhotoCount(uuid)
+        return true
     }
 }
