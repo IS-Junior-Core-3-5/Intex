@@ -76,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (genericTargets.length) fetch(`/admin/inline-edit/page-values?path=${encodeURIComponent(pagePath)}&preview=${enabled ? '1' : '0'}&sessionId=${encodeURIComponent(editSessionId || '')}`)
       .then(response => response.ok ? response.json() : {}).then(values => genericTargets.forEach(el => {
         const value = values[el.dataset.pageEditKey];
-        if (typeof value === 'string') el.textContent = value;
+        if (typeof value === 'string') { el.textContent = value; el.dataset.pageEditOriginal = value; }
         if (el.tagName === 'IMG' && value?.src) { containImage(el); el.src = value.src; applyImageCrop(el, value.zoom, value.x, value.y); }
         if (el.classList.contains('page-head') && !el.classList.contains('about-page-head') && value?.src) {
           let overlay = el.querySelector(':scope > .page-head-photo-edit');
