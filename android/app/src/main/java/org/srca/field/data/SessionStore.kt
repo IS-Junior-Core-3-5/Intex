@@ -17,7 +17,7 @@ data class SessionUser(
     val email: String,
     val role: String,
 ) {
-    val canRecord: Boolean get() = role != "viewer"
+    val canRecord: Boolean get() = role == "admin" || role == "editor"
 }
 
 @Serializable

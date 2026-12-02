@@ -300,7 +300,7 @@ router.post('/get-involved', formLimiter, async (req, res) => {
   const triage = await aiTriage({ inquiry_type: v.inquiry_type, message: v.message, giving_range: v.giving_range });
   // The suggested owner is a fixed user id (src/ai.js). Only keep it if that person exists, is active and can
   // reply (editor/admin). Otherwise a fresh RDS database with one admin failed the foreign key (500 on the form),
-  // and with the sample data "other"/"volunteer" inquiries went to the read-only viewer.
+  // and with the sample data "other"/"volunteer" inquiries were left unassigned.
   if (triage.ownerId && !(await knex('staff_users').where({ user_id: triage.ownerId, is_active: true })
     .whereIn('role', ['admin', 'editor']).first('user_id'))) triage.ownerId = null;
   // `max` matches the column width in db/schema.sql; longer text used to fail the insert with a 500.

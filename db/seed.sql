@@ -4,7 +4,6 @@
 INSERT INTO staff_users (email, full_name, role, password_hash) VALUES
  ('admin@srca.org',  'Mere Tafe',      'admin',  '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS'),
  ('editor@srca.org', 'John Kiriau',    'editor', '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS'),
- ('viewer@srca.org', 'Ruth Aleve',     'viewer', '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS'),
  ('field@srca.org',  'Grace Tanaboe',  'editor', '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS');
 
 INSERT INTO pillars (slug, name, goal) VALUES
@@ -38,11 +37,11 @@ INSERT INTO support_types (name) VALUES ('funding'),('student projects'),('mento
 INSERT INTO contacts (full_name, email, phone, organization, org_role, country, state_region, contact_type, status, owner_user_id, newsletter_opt_in, list_as_partner, created_at) VALUES
  ('Karen Whitfield', 'karen@harborlight.org', NULL, 'Harbor Light Family Foundation', 'Program Officer', 'United States', 'Utah', 'funder', 'In conversation', 1, TRUE, FALSE, NOW() - INTERVAL '4 days'),
  ('Ana Lopes', 'ana.lopes@byu.edu', NULL, 'BYU Marriott School', 'Assistant Professor', 'United States', 'Utah', 'university', 'New', NULL, FALSE, FALSE, NOW() - INTERVAL '9 days'),
- ('Tom Becker', 'tom@beckersolar.com', '+1 801 555 0144', 'Becker Solar Supply', 'Owner', 'United States', 'Idaho', 'business', 'New', 3, FALSE, FALSE, NOW() - INTERVAL '8 days'),
+ ('Tom Becker', 'tom@beckersolar.com', '+1 801 555 0144', 'Becker Solar Supply', 'Owner', 'United States', 'Idaho', 'business', 'New', NULL, FALSE, FALSE, NOW() - INTERVAL '8 days'),
  ('Lucy Fa''arodo', 'lucy.faarodo@gmail.com', NULL, NULL, NULL, 'Australia', 'Queensland', 'donor', 'New', 1, TRUE, FALSE, NOW() - INTERVAL '2 hours'),
  ('Pacific Water Trust', 'hello@pacificwatertrust.org', NULL, 'Pacific Water Trust', 'Partnerships', 'New Zealand', NULL, 'funder', 'Partner/Donor', 2, TRUE, TRUE, NOW() - INTERVAL '60 days'),
  ('Orchard Charities', 'grants@orchardcharities.org', NULL, 'Orchard Charities', 'Grants team', 'United States', 'Utah', 'funder', 'Partner/Donor', 1, TRUE, TRUE, NOW() - INTERVAL '300 days'),
- ('Sam O''Neil', 'sam.oneil@outlook.com', NULL, NULL, NULL, 'United States', 'Arizona', 'volunteer', 'Contacted', 3, FALSE, FALSE, NOW() - INTERVAL '10 days'),
+ ('Sam O''Neil', 'sam.oneil@outlook.com', NULL, NULL, NULL, 'United States', 'Arizona', 'volunteer', 'Contacted', NULL, FALSE, FALSE, NOW() - INTERVAL '10 days'),
  ('USU Engineers Without Borders', 'ewb@usu.edu', NULL, 'Utah State University', 'Chapter lead', 'United States', 'Utah', 'university', 'Partner/Donor', 2, FALSE, TRUE, NOW() - INTERVAL '40 days');
 
 INSERT INTO contact_people (contact_id, full_name, email, org_role) VALUES
@@ -57,7 +56,7 @@ INSERT INTO inquiries (contact_id, inquiry_type, message, giving_range, universi
   'Hi Tom, thank you for the offer. Solar power would help our water stations. Could you share the panel model and quantity so our field team can check the sites?'),
  (4, 'donor', 'I''d like to give monthly toward school fees. How does that work?', 'Under $1k', NULL, '/get-involved/donors', TRUE, NOW() - INTERVAL '2 hours', NULL, 'low', 1,
   'Hi Lucy, thank you. Monthly gifts toward school fees go straight to our education pillar. I will send you the details for setting up a monthly gift.'),
- (7, 'volunteer', 'I run a small business and could mentor your business managers over video calls.', NULL, NULL, '/contact', TRUE, NOW() - INTERVAL '10 days', NOW() - INTERVAL '9 days', 'low', 3, NULL);
+ (7, 'volunteer', 'I run a small business and could mentor your business managers over video calls.', NULL, NULL, '/contact', TRUE, NOW() - INTERVAL '10 days', NOW() - INTERVAL '9 days', 'low', NULL, NULL);
 
 INSERT INTO inquiry_pillars VALUES (1,1),(2,3),(3,2),(4,1),(5,3);
 INSERT INTO inquiry_support_types VALUES (1,1),(2,2),(3,5),(4,1),(5,3);
@@ -66,23 +65,23 @@ INSERT INTO contact_notes (contact_id, user_id, body, created_at) VALUES
  (1, 1, 'Call booked for Thursday. She wants 2026 education numbers by school.', NOW() - INTERVAL '3 days');
 
 INSERT INTO consents (person_name, is_minor, guardian_name, given_on, recorded_by) VALUES
- ('Grace Tanaboe', FALSE, NULL, '2026-10-12', 4),
- ('Joseph Ramo', FALSE, NULL, '2026-10-12', 4),
- ('Mary Haununu', TRUE, 'Peter Haununu', '2026-09-03', 4);
+ ('Grace Tanaboe', FALSE, NULL, '2026-10-12', 3),
+ ('Joseph Ramo', FALSE, NULL, '2026-10-12', 3),
+ ('Mary Haununu', TRUE, 'Peter Haununu', '2026-09-03', 3);
 
 -- Approved entries feed the public results. Numbers are sample data.
 INSERT INTO field_entries (client_uuid, project_id, entry_type, entry_date, latitude, longitude, note, recorded_by, review_status, reviewed_by, reviewed_at) VALUES
- ('11111111-0000-4000-8000-000000000001', 1, 'people served', '2026-10-12', -8.768, 160.703, 'Opening day. 46 families now collect water here.', 4, 'approved', 1, '2026-10-14'),
- ('11111111-0000-4000-8000-000000000002', 2, 'people served', '2026-09-20', -8.145, 159.592, 'Market day count.', 4, 'approved', 1, '2026-09-22'),
- ('11111111-0000-4000-8000-000000000003', 3, 'people served', '2026-11-02', -10.452, 161.920, 'Tanks full after rain.', 4, 'approved', 1, '2026-11-05'),
- ('11111111-0000-4000-8000-000000000004', 4, 'people served', '2026-08-01', -9.430, 159.915, 'Term 3 fees paid.', 4, 'approved', 1, '2026-08-03'),
- ('11111111-0000-4000-8000-000000000005', 5, 'people served', '2026-08-15', -8.103, 156.842, 'Fees and uniforms.', 4, 'approved', 1, '2026-08-18'),
- ('11111111-0000-4000-8000-000000000006', 6, 'people served', '2026-09-01', -8.354, 160.638, 'Form 5 exam fees.', 4, 'approved', 1, '2026-09-02'),
- ('11111111-0000-4000-8000-000000000007', 7, 'business metrics', '2026-11-01', -9.433, 159.955, 'October numbers.', 4, 'approved', 1, '2026-11-28'),
- ('11111111-0000-4000-8000-000000000008', 8, 'business metrics', '2026-11-01', -8.360, 160.645, 'October numbers.', 4, 'approved', 1, '2026-11-20'),
- ('11111111-0000-4000-8000-000000000009', 1, 'visit', '2026-11-26', -8.768, 160.703, 'Tap 2 leaking; crew fixed it.', 4, 'pending', NULL, NULL),
- ('11111111-0000-4000-8000-000000000010', 8, 'business metrics', '2026-11-29', -8.360, 160.645, 'November numbers so far.', 4, 'pending', NULL, NULL),
- ('11111111-0000-4000-8000-000000000011', 5, 'story', '2026-11-27', -8.103, 156.842, 'Mary passed her Form 3 exam.', 4, 'pending', NULL, NULL);
+ ('11111111-0000-4000-8000-000000000001', 1, 'people served', '2026-10-12', -8.768, 160.703, 'Opening day. 46 families now collect water here.', 3, 'approved', 1, '2026-10-14'),
+ ('11111111-0000-4000-8000-000000000002', 2, 'people served', '2026-09-20', -8.145, 159.592, 'Market day count.', 3, 'approved', 1, '2026-09-22'),
+ ('11111111-0000-4000-8000-000000000003', 3, 'people served', '2026-11-02', -10.452, 161.920, 'Tanks full after rain.', 3, 'approved', 1, '2026-11-05'),
+ ('11111111-0000-4000-8000-000000000004', 4, 'people served', '2026-08-01', -9.430, 159.915, 'Term 3 fees paid.', 3, 'approved', 1, '2026-08-03'),
+ ('11111111-0000-4000-8000-000000000005', 5, 'people served', '2026-08-15', -8.103, 156.842, 'Fees and uniforms.', 3, 'approved', 1, '2026-08-18'),
+ ('11111111-0000-4000-8000-000000000006', 6, 'people served', '2026-09-01', -8.354, 160.638, 'Form 5 exam fees.', 3, 'approved', 1, '2026-09-02'),
+ ('11111111-0000-4000-8000-000000000007', 7, 'business metrics', '2026-11-01', -9.433, 159.955, 'October numbers.', 3, 'approved', 1, '2026-11-28'),
+ ('11111111-0000-4000-8000-000000000008', 8, 'business metrics', '2026-11-01', -8.360, 160.645, 'October numbers.', 3, 'approved', 1, '2026-11-20'),
+ ('11111111-0000-4000-8000-000000000009', 1, 'visit', '2026-11-26', -8.768, 160.703, 'Tap 2 leaking; crew fixed it.', 3, 'pending', NULL, NULL),
+ ('11111111-0000-4000-8000-000000000010', 8, 'business metrics', '2026-11-29', -8.360, 160.645, 'November numbers so far.', 3, 'pending', NULL, NULL),
+ ('11111111-0000-4000-8000-000000000011', 5, 'story', '2026-11-27', -8.103, 156.842, 'Mary passed her Form 3 exam.', 3, 'pending', NULL, NULL);
 
 INSERT INTO entry_metrics (entry_id, people_served, employees, hours_worked, monthly_revenue) VALUES
  (1, 46, NULL, NULL, NULL), (2, 31, NULL, NULL, NULL), (3, 120, NULL, NULL, NULL),

@@ -20,7 +20,7 @@ CREATE TABLE staff_users (
   user_id        SERIAL PRIMARY KEY,
   email          VARCHAR(255) NOT NULL UNIQUE,
   full_name      VARCHAR(120) NOT NULL,
-  role           VARCHAR(10)  NOT NULL CHECK (role IN ('admin','editor','viewer')),
+  role           VARCHAR(10)  NOT NULL CHECK (role IN ('admin','editor')),
   password_hash  VARCHAR(100) NOT NULL,
   is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -159,7 +159,7 @@ CREATE TABLE inquiry_support_types (
 CREATE TABLE contact_notes (
   note_id     SERIAL PRIMARY KEY,
   contact_id  INT NOT NULL REFERENCES contacts(contact_id) ON DELETE CASCADE,
-  user_id     INT NOT NULL REFERENCES staff_users(user_id),
+  user_id     INT REFERENCES staff_users(user_id),
   body        TEXT NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -171,7 +171,7 @@ CREATE TABLE ai_overrides (
   field_name   VARCHAR(30) NOT NULL,
   ai_value     VARCHAR(60),
   staff_value  VARCHAR(60),
-  user_id      INT NOT NULL REFERENCES staff_users(user_id),
+  user_id      INT REFERENCES staff_users(user_id),
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -182,7 +182,7 @@ CREATE TABLE consents (
   is_minor       BOOLEAN NOT NULL DEFAULT FALSE,
   guardian_name  VARCHAR(120),
   given_on       DATE NOT NULL,
-  recorded_by    INT NOT NULL REFERENCES staff_users(user_id),
+  recorded_by    INT REFERENCES staff_users(user_id),
   withdrawn_at   TIMESTAMPTZ,
   CHECK (NOT is_minor OR guardian_name IS NOT NULL)
 );
@@ -197,7 +197,7 @@ CREATE TABLE field_entries (
   latitude       NUMERIC(8,5),
   longitude      NUMERIC(8,5),
   note           TEXT,
-  recorded_by    INT NOT NULL REFERENCES staff_users(user_id),
+  recorded_by    INT REFERENCES staff_users(user_id),
   review_status  VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending','approved','rejected')),
   reviewed_by    INT REFERENCES staff_users(user_id),
   reviewed_at    TIMESTAMPTZ,
@@ -252,7 +252,7 @@ CREATE TABLE page_versions (
   title         VARCHAR(160) NOT NULL,
   body          TEXT NOT NULL,
   status        VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
-  created_by    INT NOT NULL REFERENCES staff_users(user_id),
+  created_by    INT REFERENCES staff_users(user_id),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   published_by  INT REFERENCES staff_users(user_id),
   published_at  TIMESTAMPTZ
@@ -263,6 +263,7 @@ CREATE UNIQUE INDEX one_published_version ON page_versions(page_slug) WHERE stat
 CREATE TABLE audit_log (
   audit_id    SERIAL PRIMARY KEY,
   user_id     INT REFERENCES staff_users(user_id),
+  actor_name  VARCHAR(120),
   action      VARCHAR(40) NOT NULL,
   entity      VARCHAR(40) NOT NULL,
   entity_id   VARCHAR(40),

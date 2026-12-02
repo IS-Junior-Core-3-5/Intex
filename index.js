@@ -89,7 +89,8 @@ app.use(async (req, res, next) => {
   if (!req.session.user) return next();
   const fresh = await knex('staff_users').where({ user_id: req.session.user.user_id, is_active: true, approval_status: 'approved' }).first('role');
   if (!fresh) delete req.session.user;
-  else req.session.user.role = fresh.role;
+  else if (['admin', 'editor'].includes(fresh.role)) req.session.user.role = fresh.role;
+  else delete req.session.user;
   next();
 });
 

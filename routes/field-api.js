@@ -53,6 +53,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
   const state = auth.accountState(user);
   if (state !== 'ok') return res.status(403).json({ error: state === 'inactive' ? 'account_inactive' : 'account_pending' });
+  if (!['admin', 'editor'].includes(user.role)) return res.status(403).json({ error: 'unsupported_account_role' });
   const sent = await auth.sendCode(user, 'login');
   if (!sent.sent && !sent.devCode) return res.status(503).json({ error: 'code_not_sent' });
   req.session.pendingCode = { userId: user.user_id, purpose: 'login', sentTo: sent.to, at: Date.now() };
@@ -67,7 +68,7 @@ router.post('/verify', loginLimiter, async (req, res) => {
   const result = await auth.verifyCode(pending.userId, 'login', req.body && req.body.code);
   if (result !== 'ok') return res.status(401).json({ error: `code_${result}` });
   const user = await knex('staff_users').where({ user_id: pending.userId, is_active: true, approval_status: 'approved' }).first();
-  if (!user) return res.status(403).json({ error: 'account_inactive' });
+  if (!user || !['admin', 'editor'].includes(user.role)) return res.status(403).json({ error: 'account_inactive' });
   const sessionUser = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
   // Regenerate so an old session id can't be reused (same protection as the browser login).
   req.session.regenerate(async err => {
@@ -87,7 +88,7 @@ router.post('/logout', (req, res) => req.session.destroy(() => res.json({ ok: tr
 
 router.use((req, res, next) => {
   if (!req.session.user) return res.status(401).json({ error: 'signed_out' });
-  if (req.session.user.role === 'viewer') return res.status(403).json({ error: 'viewer_cannot_record' });
+  if (!['admin', 'editor'].includes(req.session.user.role)) return res.status(403).json({ error: 'unsupported_account_role' });
   next();
 });
 

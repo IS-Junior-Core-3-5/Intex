@@ -178,7 +178,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
 
         Spacer(Modifier.height(20.dp))
         Text(
-            "Staff only. If you are a viewer, you can sign in but cannot record entries.",
+            "Staff only.",
             style = MaterialTheme.typography.bodyMedium,
             color = Ink2,
         )

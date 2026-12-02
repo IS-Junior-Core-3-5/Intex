@@ -45,7 +45,7 @@ With no database settings, Knex uses an **in-memory PostgreSQL** (PGlite) loaded
 
 To keep local content edits across restarts, set `LOCAL_DB_DIR` before starting the app and use the same directory each time. In PowerShell, run `$env:LOCAL_DB_DIR = Join-Path $env:LOCALAPPDATA 'SRCA\local-db'` before `npm start`. This is a local database with demo records. The production database continues to use its RDS settings.
 
-Open **Staff site → Site pages** to edit public copy. Save a draft and publish it from version history. An earlier version can be republished from the same history. **Content records** edits projects, business profiles, and university problem listings. Use **Field entries** to correct reported numbers and approve them for public results, and **Stories and consent** to manage story drafts and publishing.
+Open the **staff workspace → Site pages** to edit public copy. Save a draft and publish it from version history. An earlier version can be republished from the same history. **Content records** edits projects, business profiles, and university problem listings. Use **Field entries** to correct reported numbers and approve them for public results, and **Stories and consent** to manage story drafts and publishing.
 
 The app adds missing site content sections to an existing database at startup when an active admin exists. Published copy already in the database is kept. Creating the first admin also adds those sections.
 
@@ -56,7 +56,6 @@ The app adds missing site content sections to an existing database at startup wh
 | admin@srca.org | admin | Everything, CSV export, users, audit log |
 | editor@srca.org | editor | Reply, update records, approve field entries, publish |
 | field@srca.org | editor | Same as editor; use this one for the field app |
-| viewer@srca.org | viewer | Read only |
 
 ## Folder map (where to change things)
 
@@ -117,16 +116,15 @@ Do these in order the first time:
 3. Create the first staff login (a fresh database has none):
    `ADMIN_PASSWORD='at least 12 characters' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... npm run db:create-admin -- you@srca.org "Your Name"`
    The password is read from `ADMIN_PASSWORD`, never printed, and stored only as a bcrypt hash. Running it again for the same email resets that account's password.
-   An optional third argument sets the role (`admin`, `editor` or `viewer`; default `admin`). To recreate the four test accounts on RDS:
+   An optional third argument sets the role (`admin` or `editor`; default `admin`). To recreate the three test accounts on RDS:
    ```bash
    export ADMIN_PASSWORD='ChangeMe!2026' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=...
    npm run db:create-admin -- admin@srca.org  "Mere Tafe"     admin
    npm run db:create-admin -- editor@srca.org "John Kiriau"   editor
    npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
-   npm run db:create-admin -- viewer@srca.org "Ruth Aleve"    viewer
    ```
 4. Deploy to Beanstalk. Set the email settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) so sign-in codes arrive; while SES is in sandbox mode it only delivers to verified addresses. For codes by text, also set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM`. Staff accounts need a real email (or phone) to sign in, so the `@srca.org` demo accounts can't sign in on RDS until their codes can be delivered.
-   **Existing database?** Run `npm run db:migrate` once with the RDS master user. It adds the sign-up and 2-step columns and the `verification_codes` table without touching data (the app tries this at startup, but `srca_app` isn't allowed to change tables).
+   **Existing database?** Take an RDS snapshot, then run `npm run db:migrate` once with the RDS master user. It applies the pending migrations, including removing viewer accounts while preserving linked records and audit names (the app tries this at startup, but `srca_app` isn't allowed to change tables).
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
    - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
@@ -150,7 +148,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot field + keyword check + 5 per 15 min per IP |
 | Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
-| Staff login and roles (admin/editor/viewer) | Done | |
+| Staff login and roles (admin/editor) | Done | |
 | MFA for staff | Done | Password + 6-digit code by email (SES) or text (Twilio). Codes expire in 10 min, 5 tries, stored hashed. Field app API uses the same two steps |
 | Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email/phone with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |

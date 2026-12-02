@@ -3,8 +3,8 @@
 <a class="skip" href="#main">Skip to content</a>
 <%
   const publicSite = !path.startsWith('/admin') && path !== '/field';
-  const staffHref = user && user.role === 'admin' ? '/#site-admin-toolbar' : (user ? '/admin' : '/admin/login');
-  const staffLabel = user && user.role === 'admin' ? 'Admin menu' : (user ? 'Staff site' : 'Staff sign in');
+  const staffHref = user && user.role === 'admin' ? '/#site-admin-toolbar' : '/admin/login';
+  const staffLabel = user && user.role === 'admin' ? 'Admin menu' : 'Staff sign in';
 %>
 <header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && ['admin', 'editor'].includes(user.role) ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
@@ -31,11 +31,11 @@
         <li><a href="/impact" <%- path.startsWith('/impact') ? 'aria-current="page"' : '' %>>Impact</a></li>
         <li><a href="/contact" <%- path.startsWith('/contact') ? 'aria-current="page"' : '' %>>Contact</a></li>
         <% if (publicSite) { %><li class="nav-mobile-involve"><a href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a></li><% } %>
-<% if (!user || user.role !== 'editor') { %>        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
+<% if (!user || user.role === 'admin') { %>        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
       </ul>
     </nav>
     <div class="head-actions">
-<% if (!user || user.role !== 'editor') { %>      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
+<% if (!user || user.role === 'admin') { %>      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
       <a class="btn btn-small btn-ochre" href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a>
     </div>
   </div>

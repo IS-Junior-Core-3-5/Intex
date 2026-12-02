@@ -1,5 +1,5 @@
 <%- include('../partials/admin-header') %>
-<% const canEdit = user.role !== 'viewer'; %>
+<% const canEdit = ['admin', 'editor'].includes(user.role); %>
 <div class="toolbar">
   <h1 style="font-size:32px;margin:0">Inquiries (CRM)</h1>
   <% if (user.role === 'admin') { %><a class="btn btn-small" href="/admin/export.csv">Export contacts as CSV</a><% } %>

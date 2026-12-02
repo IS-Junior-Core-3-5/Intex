@@ -1,6 +1,6 @@
 <%- include('../partials/admin-header') %>
 <%
-  const canEdit = user.role !== 'viewer';
+  const canEdit = ['admin', 'editor'].includes(user.role);
   const statusHelp = {
     pending: 'Waiting for staff review. Pending entries do not count in public results yet.',
     approved: 'Approved entries count toward public results, pillar pages, and the impact map.',

@@ -3,10 +3,10 @@
 //
 // Usage (from CloudShell or a laptop that can reach RDS; same settings as db:setup):
 //   RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... ADMIN_PASSWORD='a long passphrase' \
-//     npm run db:create-admin -- admin@yourdomain.org "Full Name" [admin|editor|viewer]
+//     npm run db:create-admin -- admin@yourdomain.org "Full Name" [admin|editor]
 //
-// The optional third argument sets the role (default admin), so the editor/field/viewer
-// test accounts from README.md can be created on RDS the same way.
+// The optional third argument sets the role (default admin), so editor test accounts can be
+// created on RDS the same way.
 //
 // - The password comes from the ADMIN_PASSWORD environment variable, never the command line,
 //   so it does not end up in shell history or process lists. It is never printed.
@@ -18,7 +18,7 @@ const bcrypt = require('bcryptjs');
 
 const MIN_LENGTH = 12;
 const BCRYPT_ROUNDS = 12; // higher = slower to crack; 12 takes about a quarter second
-const ROLES = ['admin', 'editor', 'viewer']; // must match the role check in db/schema.sql
+const ROLES = ['admin', 'editor']; // must match the role check in db/schema.sql
 
 // Checks the inputs and returns a list of problems (empty list = all good).
 function validate({ email, fullName, password, role = 'admin' }) {
@@ -62,7 +62,7 @@ async function cli() {
   const problems = validate({ email, fullName, password, role });
   if (problems.length) {
     problems.forEach(p => console.error(p));
-    console.error('Usage: ADMIN_PASSWORD=... npm run db:create-admin -- admin@yourdomain.org "Full Name" [admin|editor|viewer]');
+    console.error('Usage: ADMIN_PASSWORD=... npm run db:create-admin -- admin@yourdomain.org "Full Name" [admin|editor]');
     process.exit(1);
   }
   // Without RDS settings the app uses a throwaway in-memory database, so saving there is pointless.

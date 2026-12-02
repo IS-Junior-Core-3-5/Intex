@@ -4,9 +4,14 @@ const { knex } = require('./db');
 
 // Record who changed or exported what. Never put personal details in `detail`.
 async function audit(req, action, entity, entityId, detail) {
-  const userId = req.session && req.session.user ? req.session.user.user_id : null;
+  const user = req.session && req.session.user;
   await knex('audit_log').insert({
-    user_id: userId, action, entity, entity_id: entityId == null ? null : String(entityId), detail: detail || null,
+    user_id: user ? user.user_id : null,
+    actor_name: user ? user.full_name : null,
+    action,
+    entity,
+    entity_id: entityId == null ? null : String(entityId),
+    detail: detail || null,
   });
 }
 

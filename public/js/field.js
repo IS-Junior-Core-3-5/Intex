@@ -83,7 +83,7 @@
     const row = e => `<li><b>${esc(e.project_name)}</b><small>${esc(e.payload.entry_type)}, ${esc(e.payload.entry_date)}${e.photo_count ? `, ${e.photo_count} photo${e.photo_count > 1 ? 's' : ''}` : ''}${note(e)}</small><span class="q-status q-${e.status}">${label[e.status]}</span>${CAN_RECORD && e.status !== 'sending' ? `<button type="button" class="linkish q-edit" data-edit="${esc(e.client_uuid)}">Edit</button>` : ''}</li>`;
     view.innerHTML = `
       ${CAN_RECORD ? `<h2 style="font-size:20px">Record something</h2>
-      <div class="tiles">${TYPES.map(([k, t, s]) => `<button class="tile" data-new="${k}">${t}<small>${s}</small></button>`).join('')}</div>` : '<p class="notice">Viewers can see entries but not record them.</p>'}
+      <div class="tiles">${TYPES.map(([k, t, s]) => `<button class="tile" data-new="${k}">${t}<small>${s}</small></button>`).join('')}</div>` : '<p class="notice">This account cannot record entries. Ask an admin to review your staff access.</p>'}
       <h2 style="font-size:20px">Waiting to send (${waiting.length})</h2>
       ${waiting.length ? `<ul class="queue">${waiting.map(row).join('')}</ul>` : '<p class="muted">Nothing waiting. Entries you save appear here until the office receives them.</p>'}
       ${waiting.length ? '<p><button class="btn btn-small" data-sync>Send now</button></p>' : ''}

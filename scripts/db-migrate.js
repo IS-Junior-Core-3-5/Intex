@@ -1,5 +1,5 @@
-// Applies the files in db/migrations to an existing RDS database, in name order, without
-// touching any data. Every migration is written to be safe to run more than once.
+// Applies the files in db/migrations to an existing RDS database, in name order.
+// Some migrations change existing records; take a database snapshot before running them.
 // Run with the master user (it changes tables):
 //   RDS_HOSTNAME=... RDS_USERNAME=postgres RDS_PASSWORD=... npm run db:migrate
 const fs = require('fs');
