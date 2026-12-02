@@ -7,7 +7,10 @@
 %>
 <header class="site-head<%= path === '/' ? ' over' : '' %><%= user && ['admin', 'editor'].includes(user.role) ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
-    <a class="brand" href="/">Solomon Rise &amp; Care</a>
+    <a class="brand" href="/">
+      <img class="brand-logo" src="/img/srca-ocean-hibiscus.png" alt="" aria-hidden="true">
+      <span>Solomon Rise &amp; Care</span>
+    </a>
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
@@ -27,11 +30,15 @@
         <li><a href="/businesses" <%- path.startsWith('/businesses') ? 'aria-current="page"' : '' %>>Businesses</a></li>
         <li><a href="/impact" <%- path.startsWith('/impact') ? 'aria-current="page"' : '' %>>Impact</a></li>
         <li><a href="/contact" <%- path.startsWith('/contact') ? 'aria-current="page"' : '' %>>Contact</a></li>
-        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li>
+        <% if (!user || user.role !== 'editor') { %>
+          <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li>
+        <% } %>
       </ul>
     </nav>
     <div class="head-actions">
-      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a>
+      <% if (!user || user.role !== 'editor') { %>
+        <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a>
+      <% } %>
       <a class="btn btn-small btn-ochre" href="/get-involved">Get involved</a>
     </div>
   </div>
