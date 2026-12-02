@@ -1,91 +1,8 @@
 <%- include('../partials/admin-header') %>
-<%
-  const canEdit = user.role !== 'viewer';
-  const activeConsents = consents.filter(c => !c.withdrawn_at);
-  const publishedCount = stories.filter(s => s.status === 'published' && !s.withdrawn_at).length;
-  const draftCount = stories.filter(s => s.status === 'draft' && !s.withdrawn_at).length;
-  const withdrawnStoriesCount = stories.filter(s => s.withdrawn_at).length;
-%>
-<h1 style="font-size:32px">Stories and consent</h1>
-<p class="muted">A story or photo is public only while the person's consent stands. Withdrawing consent removes every linked item from the public site at once.</p>
-<p class="muted small">
-  <b>Stories:</b> <%= publishedCount %> published · <%= draftCount %> draft<%= withdrawnStoriesCount ? ` · ${withdrawnStoriesCount} blocked (consent withdrawn)` : '' %>
-  &nbsp;|&nbsp;
-  <b>Consent records:</b> <%= activeConsents.length %> active · <%= consents.length - activeConsents.length %> withdrawn
-</p>
-<h2 style="font-size:22px;margin-top:24px">Stories</h2>
-<% if (canEdit) { %>
-  <details class="card">
-    <summary>Create a story draft</summary>
-    <% if (!activeConsents.length) { %>
-      <p class="muted" style="margin-top:12px">No active consent records are available yet. Record consent before creating a story draft.</p>
-    <% } else { %>
-      <form method="post" action="/admin/stories/draft" style="margin-top:12px">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <div class="field"><label for="story-project">Project</label><select id="story-project" name="project_id" required>
-          <option value="">Choose a project</option><% projects.forEach(p => { %><option value="<%= p.project_id %>"><%= p.name %></option><% }) %>
-        </select></div>
-        <div class="field"><label for="story-consent">Active consent</label><select id="story-consent" name="consent_id" required>
-          <option value="">Choose a consent record</option><% activeConsents.forEach(c => { %><option value="<%= c.consent_id %>"><%= c.person_name %>, <%= fmtDate(c.given_on) %></option><% }) %>
-        </select></div>
-        <div class="field"><label for="new-story-title">Title</label><input id="new-story-title" name="title" maxlength="160" required></div>
-        <div class="field"><label for="new-story-body">Story text</label><textarea id="new-story-body" name="body" maxlength="20000" required></textarea></div>
-        <p class="muted small">New stories are saved as drafts and stay off the public site until published.</p>
-        <button class="btn btn-small" type="submit">Save draft</button>
-      </form>
-    <% } %>
-  </details>
-<% } %>
-<div class="scroll"><table class="data">
-  <thead><tr><th>Title</th><th>Project</th><th>Consent</th><th>Story status</th><th><span class="sr">Actions</span></th></tr></thead>
-  <tbody>
-    <% if (!stories.length) { %>
-      <tr><td colspan="5" class="muted">No stories yet.</td></tr>
-    <% } %>
-    <% stories.forEach(s => { %>
-    <tr>
-      <td><b><%= s.title %></b>
-        <% if (canEdit && s.status === 'draft' && !s.withdrawn_at) { %><details style="margin-top:6px"><summary>Edit draft</summary>
-          <form method="post" action="/admin/stories/draft" style="margin-top:8px">
-            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="story_id" value="<%= s.story_id %>">
-            <div class="field"><label for="story-title-<%= s.story_id %>">Title</label><input id="story-title-<%= s.story_id %>" name="title" maxlength="160" value="<%= s.title %>" required></div>
-            <div class="field"><label for="story-body-<%= s.story_id %>">Story text</label><textarea id="story-body-<%= s.story_id %>" name="body" maxlength="20000" required><%= s.body %></textarea></div>
-            <button class="btn btn-small" type="submit">Save draft</button>
-          </form>
-        </details><% } %>
-      </td>
-      <td><%= s.project %></td>
-      <td>
-        <% if (s.withdrawn_at) { %>
-          <span class="status-dot s-rejected"><%= s.person_name %> — withdrawn <%= fmtDate(s.withdrawn_at) %></span>
-        <% } else { %>
-          <span class="status-dot s-approved"><%= s.person_name %> — active</span>
-        <% } %>
-      </td>
-      <td>
-        <% if (s.withdrawn_at) { %>
-          <span class="status-dot s-rejected">Not public (consent withdrawn)</span>
-        <% } else if (s.status === 'published') { %>
-          <span class="status-dot s-approved">Published (public)<%= s.published_at ? ' · ' + fmtDate(s.published_at) : '' %></span>
-        <% } else { %>
-          <span class="status-dot s-pending">Draft (not public)</span>
-        <% } %>
-      </td>
-      <td>
-        <% if (s.withdrawn_at) { %>
-          <span class="muted small">Locked (consent withdrawn)</span>
-        <% } else if (canEdit) { %>
-          <form method="post" action="/admin/stories/<%= s.story_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="btn btn-small" name="action" value="<%= s.status === 'published' ? 'unpublish' : 'publish' %>"><%= s.status === 'published' ? 'Unpublish' : 'Publish' %></button>
-          </form>
-        <% } else { %>
-          <span class="muted small">View only</span>
-        <% } %>
-      </td>
-    </tr>
-  <% }) %></tbody>
-</table></div>
-<h2 style="font-size:22px;margin-top:32px">Consent records</h2>
+<% const canEdit = user.role !== 'viewer'; const active = consents.filter(c => !c.withdrawn_at).length; %>
+<h1 class="staff-page-title">Consent</h1>
+<p class="staff-intro">Withdrawing consent removes linked photos and stories from the public site.</p>
+<p class="small"><strong><%= active %> active</strong> · <%= consents.length - active %> withdrawn</p>
 <div class="scroll"><table class="data">
   <thead><tr><th>Person</th><th>Given</th><th>Guardian (children)</th><th>Recorded by</th><th>Used in</th><th>Consent status</th><th><span class="sr">Actions</span></th></tr></thead>
   <tbody>
@@ -98,7 +15,7 @@
       <td><%= fmtDate(c.given_on) %></td>
       <td><%= c.guardian_name || (c.is_minor ? 'Not recorded' : 'n/a') %></td>
       <td><%= c.recorded_by_name %></td>
-      <td><%= c.photos %> <%= c.photos === 1 ? 'photo' : 'photos' %>, <%= c.stories %> <%= c.stories === 1 ? 'story' : 'stories' %></td>
+      <td><%= c.photos %> <%= c.photos === 1 ? 'photo' : 'photos' %></td>
       <td>
         <% if (c.withdrawn_at) { %>
           <span class="status-dot s-rejected">Withdrawn <%= fmtDate(c.withdrawn_at) %> (items removed from public)</span>

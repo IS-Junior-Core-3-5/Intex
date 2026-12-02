@@ -1,5 +1,5 @@
 <%- include('../partials/site-header') %>
-<%- include('../partials/photo-page-head', { pageHeading: { heading: 'University project board', introduction: copy.introduction, photo: 'work', alt: 'Community members gathered outside a home in the Solomon Islands' } }) %>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: 'University project board', introduction: copy.introduction, introductionEdit: 'university-projects.introduction', photo: 'work', alt: 'Community members gathered outside a home in the Solomon Islands' } }) %>
 <div class="wrap section">
   <% problems.forEach(p => { %>
     <article class="card">
@@ -9,6 +9,6 @@
       <a class="btn btn-small btn-primary" href="/get-involved/universities#inquiry-form">Send a team inquiry</a>
     </article>
   <% }) %>
-  <p class="muted" style="margin-top:24px"><%= copy.applicationGuidance %></p>
+  <p class="muted" style="margin-top:24px" data-inline-edit="university-projects.applicationGuidance"><%= copy.applicationGuidance %></p>
 </div>
 <%- include('../partials/site-footer') %>

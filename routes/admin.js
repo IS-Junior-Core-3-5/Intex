@@ -2,12 +2,13 @@
 // consent, page drafts with version history, users and the audit log.
 // Roles: viewer = read only; editor = change records, review entries, publish; admin = everything + CSV export + users.
 const express = require('express');
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { knex } = require('../src/db');
 const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
-const { sections, sectionFields, lines } = require('../src/site-content');
+const { sections } = require('../src/site-content');
 
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
@@ -76,7 +77,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
       // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
       const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
-      const destination = safeReturn === '/field' ? '/field' : (user.role === 'admin' ? '/' : (safeReturn || '/admin'));
+      const destination = safeReturn === '/field' ? '/field' : (user.role === 'admin' || user.role === 'editor' ? '/' : (safeReturn || '/admin'));
       res.redirect(destination);
     } catch (e) { next(e); }
   });
@@ -87,6 +88,136 @@ router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')
 // Everything below needs a signed-in staff member.
 router.use(requireStaff);
 router.use(require('./content-records'));
+
+const inlinePageSlug = path => `inline-${crypto.createHash('sha256').update(path).digest('hex').slice(0, 32)}`;
+const validInlineEditSession = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
+const inlineEditSessionSuffix = id => ` [edit-session:${id}]`;
+router.get('/inline-edit/page-values', async (req, res) => {
+  const page = String(req.query.path || '');
+  if (!/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(page) || /^\/(admin|field)(\/|$)/.test(page)) return res.status(400).json({ error: 'invalid_page' });
+  const query = knex('page_versions').where({ page_slug: inlinePageSlug(page) }).where('status', 'published');
+  const sessionId = req.query.sessionId;
+  if (req.query.preview === '1' && validInlineEditSession(sessionId) && req.session.user && ['editor', 'admin'].includes(req.session.user.role)) {
+    query.orWhere({ page_slug: inlinePageSlug(page), status: 'draft', title: `Inline edits: ${page}${inlineEditSessionSuffix(sessionId)}` });
+  }
+  const current = await query.orderBy('version_id', 'desc').first('body');
+  let values = {}; try { values = current?.body ? JSON.parse(current.body) : {}; } catch { /* empty page edits */ }
+  res.json(values);
+});
+router.get('/inline-edit/section-values', requireRole('editor'), async (req, res) => {
+  const slug = String(req.query.section || '');
+  const schema = sections[slug];
+  if (!schema) return res.status(400).json({ error: 'invalid_section' });
+  const query = knex('page_versions').where({ page_slug: slug }).where('status', 'published');
+  const sessionId = req.query.sessionId;
+  if (validInlineEditSession(sessionId)) query.orWhere({ page_slug: slug, status: 'draft', title: `${schema.label}${inlineEditSessionSuffix(sessionId)}` });
+  const current = await query.orderBy('version_id', 'desc').first('body');
+  if (!current) return res.json({});
+  if (slug === 'home-intro') return res.json({ body: current.body });
+  try { res.json(JSON.parse(current.body)); } catch { res.json({}); }
+});
+router.post('/inline-edit/page-draft', requireRole('editor'), async (req, res) => {
+  const { path, key, value, sessionId } = req.body || {};
+  if (typeof path !== 'string' || !/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(path) || /^\/(admin|field)(\/|$)/.test(path) ||
+      !validInlineEditSession(sessionId) || typeof key !== 'string' || !/^element-\d+$/.test(key) || (typeof value !== 'string' && (!value || typeof value !== 'object')) || JSON.stringify(value).length > 3000000) return res.status(400).json({ error: 'invalid_edit' });
+  if (value && typeof value === 'object') {
+    const dataImage = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value.src || '');
+    const siteImage = /^\/(?:photos\/\d+|img\/photos\/[a-z0-9-]+(?:-sm)?\.jpg)$/.test(value.src || '');
+    if ((!dataImage && !siteImage) || (dataImage && Buffer.from(value.src.split(',')[1], 'base64').length > 2 * 1024 * 1024) || !Number.isFinite(value.zoom) || value.zoom < 1 || value.zoom > 2 || !Number.isFinite(value.x) || value.x < 0 || value.x > 100 || !Number.isFinite(value.y) || value.y < 0 || value.y > 100) return res.status(400).json({ error: 'invalid_image_edit' });
+  }
+  const slug = inlinePageSlug(path);
+  const latest = await knex('page_versions').where({ page_slug: slug }).where(q => q.where('status', 'published').orWhere({ status: 'draft', title: `Inline edits: ${path}${inlineEditSessionSuffix(sessionId)}` })).orderBy('version_id', 'desc').first('body');
+  let values = {}; try { values = latest?.body ? JSON.parse(latest.body) : {}; } catch { /* empty page edits */ }
+  values[key] = value;
+  const [version] = await knex('page_versions').insert({ page_slug: slug, title: `Inline edits: ${path}${inlineEditSessionSuffix(sessionId)}`, body: JSON.stringify(values), status: 'draft', created_by: req.session.user.user_id }).returning('version_id');
+  await audit(req, 'save_draft', 'page', slug, `Inline page edit ${key}`);
+  res.json({ ok: true, version: version.version_id });
+});
+router.post('/inline-edit/publish-page', requireRole('editor'), async (req, res) => {
+  const page = String(req.body.path || '');
+  const sessionId = req.body.sessionId;
+  if (!/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(page) || /^\/(admin|field)(\/|$)/.test(page) || !validInlineEditSession(sessionId)) return res.status(400).json({ error: 'invalid_page' });
+  const slugs = [inlinePageSlug(page)];
+  const pageSections = {
+    '/': ['home-intro', 'home-details'], '/about': ['about', 'about-profile'], '/our-work': ['our-work'],
+    '/impact': ['impact-map', 'accountability'], '/privacy': ['privacy'], '/university-projects': ['university-projects'],
+    '/businesses': ['businesses'], '/contact': ['contact'],
+  };
+  slugs.push(...(pageSections[page] || []));
+  const pillar = page.match(/^\/our-work\/(education|basic-needs|jobs)$/);
+  if (pillar) slugs.push(`pillar-${pillar[1]}`);
+  if (page.startsWith('/get-involved')) slugs.push('get-involved');
+  const drafts = await knex('page_versions').whereIn('page_slug', slugs).where('status', 'draft').where('title', 'like', `%${inlineEditSessionSuffix(sessionId)}`)
+    .distinctOn('page_slug').orderBy('page_slug').orderBy('version_id', 'desc').select('version_id', 'page_slug');
+  if (!drafts.length) return res.status(404).json({ error: 'no_draft' });
+  await knex.transaction(async trx => {
+    for (const draft of drafts) {
+      await trx('page_versions').where({ page_slug: draft.page_slug, status: 'published' }).update({ status: 'archived' });
+      await trx('page_versions').where('version_id', draft.version_id).update({ status: 'published', published_by: req.session.user.user_id, published_at: knex.fn.now() });
+    }
+  });
+  await Promise.all(drafts.map(draft => audit(req, 'publish', 'page', draft.page_slug, `Published inline edits for ${page}`)));
+  res.json({ ok: true, count: drafts.length });
+});
+
+router.post('/inline-edit', requireRole('editor'), async (req, res) => {
+  const { section: slug, field, value, sessionId } = req.body || {};
+  const schema = sections[slug];
+  const plainBody = slug === 'home-intro' && field === 'body';
+  const imageUpload = slug === 'home-details' && field === 'heroImageData';
+  if (!schema || !validInlineEditSession(sessionId) || (!plainBody && (!schema.fields || !Object.hasOwn(schema.fields, field))) || typeof value !== 'string' || (!imageUpload && value.length > 6000)) {
+    return res.status(400).json({ error: 'invalid_content_field' });
+  }
+  if (imageUpload) {
+    const match = value.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/);
+    if (!match || Buffer.from(match[2], 'base64').length > 2 * 1024 * 1024) return res.status(400).json({ error: 'invalid_or_large_image' });
+  }
+  if (slug === 'home-details' && field === 'heroPhotoId') {
+    if (!/^[1-9]\d*$/.test(value) || Number(value) > 2147483647) return res.status(400).json({ error: 'invalid_photo' });
+    const allowed = await knex('photos as ph').join('field_entries as e', 'e.entry_id', 'ph.entry_id')
+      .where({ 'ph.photo_id': Number(value), 'e.review_status': 'approved' })
+      .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
+      .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
+        .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at')).first('ph.photo_id');
+    if (!allowed) return res.status(400).json({ error: 'photo_requires_active_consent' });
+  }
+  if (slug === 'home-details' && field === 'heroZoom' && (!/^(?:1(?:\.\d{1,2})?|2(?:\.0{1,2})?)$/.test(value) || Number(value) < 1 || Number(value) > 2)) {
+    return res.status(400).json({ error: 'invalid_zoom' });
+  }
+  if (slug === 'home-details' && ['heroPositionX', 'heroPositionY'].includes(field) && (!/^\d{1,3}$/.test(value) || Number(value) > 100)) {
+    return res.status(400).json({ error: 'invalid_crop_position' });
+  }
+  const latest = await knex('page_versions').where({ page_slug: slug }).where(q => q.where('status', 'published').orWhere({ status: 'draft', title: `${schema.label}${inlineEditSessionSuffix(sessionId)}` }))
+    .orderBy('version_id', 'desc').first('body');
+  let body;
+  if (plainBody) body = value.trim();
+  else {
+    let fields = { ...schema.fields };
+    try { if (latest?.body) fields = { ...fields, ...JSON.parse(latest.body) }; } catch { /* use schema defaults */ }
+    fields[field] = value.trim();
+    if (imageUpload) fields.heroPhotoId = '';
+    if (slug === 'home-details' && field === 'heroPhotoId') fields.heroImageData = '';
+    body = JSON.stringify(fields);
+  }
+  const [version] = await knex('page_versions').insert({
+    page_slug: slug, title: `${schema.label}${inlineEditSessionSuffix(sessionId)}`, body, status: 'draft',
+    created_by: req.session.user.user_id,
+  }).returning('version_id');
+  await audit(req, 'save_draft', 'page', slug, `Inline edit: ${field}; version ${version.version_id}`);
+  res.json({ ok: true, version: version.version_id });
+});
+
+router.get('/inline-edit/photos', requireRole('editor'), async (req, res) => {
+  const photos = await knex('photos as ph')
+    .join('field_entries as e', 'e.entry_id', 'ph.entry_id')
+    .join('projects as p', 'p.project_id', 'e.project_id')
+    .where('e.review_status', 'approved')
+    .whereExists(knex('photo_consents as pc').whereRaw('pc.photo_id = ph.photo_id'))
+    .whereNotExists(knex('photo_consents as pc').join('consents as c', 'c.consent_id', 'pc.consent_id')
+      .whereRaw('pc.photo_id = ph.photo_id').whereNotNull('c.withdrawn_at'))
+    .select('ph.photo_id', 'ph.caption', 'p.name as project').orderBy('ph.photo_id', 'desc').limit(200);
+  res.json(photos);
+});
 
 // Forms send back the page they came from (helmet hides the Referer header). Only allow admin paths.
 const safeBack = req => {
@@ -422,65 +553,14 @@ router.post('/photos/:id/caption', requireRole('editor'), async (req, res, next)
   res.redirect(`/admin/field-entries?status=${status}#photo-${id}`);
 });
 
-// ---------- stories and consent ----------
+// ---------- consent ----------
 router.get('/stories', async (req, res) => {
-  const [stories, consents, projects] = await Promise.all([
-    knex('stories as s')
-      .join('projects as p', 'p.project_id', 's.project_id')
-      .join('consents as c', 'c.consent_id', 's.consent_id')
-      .select('s.story_id', 's.title', 's.body', 's.status', 's.published_at', 'p.name as project', 'c.person_name', 'c.withdrawn_at')
-      .orderBy('s.story_id', 'desc'),
-    knex('consents as c')
+  const consents = await knex('consents as c')
       .join('staff_users as u', 'u.user_id', 'c.recorded_by')
       .select('c.*', 'u.full_name as recorded_by_name',
-        knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'),
-        knex('stories as s').whereRaw('s.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('stories'))
-      .orderBy('c.given_on', 'desc'),
-    knex('projects').select('project_id', 'name').orderBy('name'),
-  ]);
-  res.render('admin/stories', { title: 'Stories and consent', stories, consents, projects });
-});
-
-router.post('/stories/draft', requireRole('editor'), async (req, res) => {
-  const id = Number(req.body.story_id) || 0;
-  const title = String(req.body.title || '').trim();
-  const body = String(req.body.body || '').trim();
-  if (!title || title.length > 160 || !body || body.length > 20000) {
-    req.session.flash = 'Enter a title and story text.';
-    return res.redirect('/admin/stories');
-  }
-  if (id) {
-    const saved = await knex('stories').where({ story_id: id, status: 'draft' }).update({ title, body });
-    if (saved) await audit(req, 'save_draft', 'story', id);
-    req.session.flash = saved ? 'Story draft saved.' : 'Unpublish the story before editing it.';
-  } else {
-    const projectId = Number(req.body.project_id) || 0;
-    const consentId = Number(req.body.consent_id) || 0;
-    const [project, consent] = await Promise.all([
-      knex('projects').where('project_id', projectId).first('project_id'),
-      knex('consents').where('consent_id', consentId).whereNull('withdrawn_at').first('consent_id'),
-    ]);
-    if (!project || !consent) {
-      req.session.flash = 'Choose an existing project and active consent record.';
-      return res.redirect('/admin/stories');
-    }
-    const [story] = await knex('stories').insert({ project_id: projectId, consent_id: consentId, title, body }).returning('story_id');
-    await audit(req, 'save_draft', 'story', story.story_id);
-    req.session.flash = 'Story draft created.';
-  }
-  res.redirect('/admin/stories');
-});
-
-router.post('/stories/:id/publish', requireRole('editor'), async (req, res) => {
-  const id = Number(req.params.id);
-  const publish = req.body.action === 'publish';
-  if (!publish && req.body.action !== 'unpublish') return res.redirect('/admin/stories');
-  const query = knex('stories').where('story_id', id);
-  if (publish) query.whereIn('consent_id', knex('consents').whereNull('withdrawn_at').select('consent_id'));
-  const changed = await query
-    .update(publish ? { status: 'published', published_at: knex.fn.now() } : { status: 'draft' });
-  if (changed) await audit(req, publish ? 'publish' : 'unpublish', 'story', id);
-  res.redirect('/admin/stories');
+        knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'))
+      .orderBy('c.given_on', 'desc');
+  res.render('admin/stories', { title: 'Consent', consents });
 });
 
 // Withdrawing consent removes every photo and story linked to that person from the public site at once.
@@ -493,80 +573,6 @@ router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) =>
   await audit(req, 'withdraw_consent', 'consent', id, 'Linked photos and stories removed from public site');
   req.session.flash = 'Consent withdrawn. Linked photos and stories are no longer public.';
   res.redirect('/admin/stories');
-});
-
-// ---------- site content: drafts, publish, version history ----------
-router.get('/pages', async (req, res) => {
-  const slug = typeof req.query.page === 'string' && Object.hasOwn(sections, req.query.page) ? req.query.page : 'home-intro';
-  const section = sections[slug];
-  const versions = await knex('page_versions as v')
-    .join('staff_users as a', 'a.user_id', 'v.created_by')
-    .leftJoin('staff_users as p', 'p.user_id', 'v.published_by')
-    .where('v.page_slug', slug)
-    .select('v.*', 'a.full_name as author', 'p.full_name as publisher')
-    .orderBy('v.version_id', 'desc');
-  const published = versions.find(v => v.status === 'published');
-  const current = (req.session.user.role !== 'viewer' && versions.find(v => v.status === 'draft' && v.version_id > (published?.version_id || 0)))
-    || published || { title: section.label, body: '' };
-  res.render('admin/pages', { title: 'Site pages', sections, slug, versions, current, fields: sectionFields(section, current.body) });
-});
-
-router.post('/pages/:slug/draft', requireRole('editor'), async (req, res) => {
-  const slug = req.params.slug;
-  if (!Object.hasOwn(sections, slug)) return res.redirect('/admin/pages');
-  const section = sections[slug];
-  const fields = section.fields && Object.fromEntries(Object.keys(section.fields).map(key => [
-    key, String(req.body[key] || '').trim().slice(0, 6000),
-  ]));
-  if (slug === 'home-details' && fields.heroPhotoId &&
-      (!/^[1-9]\d*$/.test(fields.heroPhotoId) || Number(fields.heroPhotoId) > 2147483647)) {
-    req.session.flash = 'Enter a valid photo ID or leave it empty to use the team photo.';
-    return res.redirect('/admin/pages?page=home-details');
-  }
-  if (slug === 'contact') {
-    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(fields.email) || fields.email.length > 254) {
-      req.session.flash = 'Enter one valid organization email address before saving the draft.';
-      return res.redirect('/admin/pages?page=contact');
-    }
-    fields.email = fields.email.toLowerCase();
-  }
-  if (slug === 'accountability' && lines(fields.spendingBreakdown).some(line => !/^.+\|\s*(?:100|\d{1,2})\s*$/.test(line))) {
-    req.session.flash = 'Enter each spending row as category | percentage, between 0 and 100.';
-    return res.redirect('/admin/pages?page=accountability');
-  }
-  if (slug === 'accountability' && [fields.annualReportUrl, fields.governanceUrl].some(value => {
-    if (!value) return false;
-    try {
-      const url = new URL(value);
-      return url.protocol !== 'https:' || !!url.username || !!url.password;
-    } catch { return true; }
-  })) {
-    req.session.flash = 'Use a valid HTTPS link for reports and governance documents.';
-    return res.redirect('/admin/pages?page=accountability');
-  }
-  await knex('page_versions').insert({
-    page_slug: slug, title: fields ? section.label : String(req.body.title || section.label).slice(0, 160),
-    body: fields ? JSON.stringify(fields) : String(req.body.body || '').slice(0, 20000),
-    status: 'draft', created_by: req.session.user.user_id,
-  });
-  await audit(req, 'save_draft', 'page', slug);
-  req.session.flash = 'Draft saved. It is not public until an editor or admin publishes it.';
-  res.redirect(`/admin/pages?page=${slug}`);
-});
-
-router.post('/pages/versions/:id/publish', requireRole('editor'), async (req, res) => {
-  const id = Number(req.params.id);
-  const v = await knex('page_versions').where('version_id', id).select('page_slug').first();
-  if (!v) return res.redirect('/admin/pages');
-  // Archive the old published version and publish the new one together, so there is never zero or two live versions.
-  await knex.transaction(async trx => {
-    await trx('page_versions').where({ page_slug: v.page_slug, status: 'published' }).update({ status: 'archived' });
-    await trx('page_versions').where('version_id', id)
-      .update({ status: 'published', published_by: req.session.user.user_id, published_at: knex.fn.now() });
-  });
-  await audit(req, 'publish', 'page', v.page_slug, `Published version ${id}`);
-  req.session.flash = 'Published. The public page now shows this version.';
-  res.redirect(`/admin/pages?page=${v.page_slug}`);
 });
 
 // ---------- users and audit log (admins) ----------

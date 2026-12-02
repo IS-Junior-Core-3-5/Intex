@@ -68,10 +68,12 @@ setTimeout(async () => {
     'admin field app renders inside the regular site shell');
 
   const editorLogin = await signIn('editor@srca.org');
-  check(editorLogin.response.status === 302 && editorLogin.response.headers.get('location') === '/admin',
-    'non-admin staff keep the existing sign-in destination');
+  check(editorLogin.response.status === 302 && editorLogin.response.headers.get('location') === '/',
+    'editors land on the public site after sign-in');
   const editorHome = await (await fetch(`${base}/`, { headers: { cookie: editorLogin.cookie } })).text();
-  check(!editorHome.includes('site-admin-toolbar'), 'non-admin staff do not see the admin toolbar');
+  check(editorHome.includes('id="edit-mode-toggle"') && editorHome.includes('>Sign out</button>')
+    && !editorHome.includes('href="/admin/inquiries"') && !editorHome.includes('href="/admin/field-entries"')
+    && !editorHome.includes('href="/admin/stories"'), 'editors see only edit mode and sign out in the site toolbar');
 
   // The native Android app signs in through the JSON field API and pushes the same payloads
   // as the browser field app. These checks guard that wire contract.

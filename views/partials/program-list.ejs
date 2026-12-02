@@ -3,7 +3,7 @@
   <% Object.entries(pillarPages).forEach(([slug, pillar]) => { if (!pillar.name) return; %>
     <li>
       <a class="program-row" href="/our-work/<%= slug %>">
-        <img src="/img/photos/<%= pillarPhotos[slug] %>-md.jpg" alt="" width="640" height="480" loading="lazy">
+        <img data-image-key="<%= overview ? 'work' : 'home' %>-pillar-<%= slug %>" src="/img/photos/<%= pillarPhotos[slug] %>-md.jpg" alt="" width="640" height="480" loading="lazy">
         <div>
           <div class="program-row-heading">
             <% if (overview) { %><h2><%= pillar.name %></h2><% } else { %><h3><%= pillar.name %></h3><% } %><span aria-hidden="true">→</span>

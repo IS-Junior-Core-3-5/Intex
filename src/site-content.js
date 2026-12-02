@@ -17,6 +17,10 @@ const sections = {
   'home-details': { label: 'Home: additional copy', fields: {
     heading: 'School. Water. Work.',
     heroPhotoId: '',
+    heroImageData: '',
+    heroZoom: '1',
+    heroPositionX: '50',
+    heroPositionY: '50',
     involvementHeading: '',
     involvementText: '',
   } },

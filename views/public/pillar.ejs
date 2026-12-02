@@ -7,7 +7,7 @@
   }[pillar.slug];
 %>
 <%- include('../partials/photo-page-head', { pageHeading: {
-  heading: pillar.name, introduction: pillar.goal, photo: pillarPhoto[0], alt: pillarPhoto[1], backToWork: true,
+  heading: pillar.name, introduction: pillar.goal, photo: pillarPhoto[0], alt: pillarPhoto[1], backToWork: true, imageKey: 'pillar-placeholder-' + pillar.slug,
 } }) %>
 <div class="wrap section">
   <section aria-labelledby="pillar-program-heading">
@@ -46,7 +46,7 @@
       <h2 id="pillar-photos-heading">Photos</h2>
       <div class="pillar-photo-grid">
         <% photos.forEach(photo => { %>
-          <figure class="pillar-photo"><img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
+          <figure class="pillar-photo"><img data-image-key="pillar-<%= pillar.slug %>-<%= photo.photo_id %>" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
         <% }) %>
       </div>
     </section>

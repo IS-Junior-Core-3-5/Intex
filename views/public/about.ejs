@@ -1,11 +1,11 @@
 <%- include('../partials/site-header') %>
-<%- include('../partials/photo-page-head', { pageHeading: { heading: copy.heading || title, introduction: copy.introduction, photo: 'team', alt: 'The Solomon Rise & Care team together indoors' } }) %>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: copy.heading || title, introduction: copy.introduction, headingEdit: 'about-profile.heading', introductionEdit: 'about-profile.introduction', photo: 'team', cropY: 30, alt: 'The Solomon Rise & Care team together indoors' } }) %>
 <div class="wrap section two-col">
   <div>
     <h2>Our story</h2>
-    <% lines(copy.history).forEach(para => { %><p><%= para %></p><% }) %>
+    <% lines(copy.history).forEach(para => { %><p data-inline-edit="about-profile.history"><%= para %></p><% }) %>
     <h2>Founders and leadership</h2>
-    <% lines(copy.leadership).forEach(para => { %><p><%= para %></p><% }) %>
+    <% lines(copy.leadership).forEach(para => { %><p data-inline-edit="about-profile.leadership"><%= para %></p><% }) %>
     <% if (about.body) { %>
       <h2>From our team</h2>
       <% about.body.split(/\n+/).filter(Boolean).forEach(para => { %><p><%= para %></p><% }) %>

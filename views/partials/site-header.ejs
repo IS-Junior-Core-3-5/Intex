@@ -6,9 +6,12 @@
   const staffHref = user && user.role === 'admin' ? '/#site-admin-toolbar' : (user ? '/admin' : '/admin/login');
   const staffLabel = user && user.role === 'admin' ? 'Admin menu' : (user ? 'Staff site' : 'Staff sign in');
 %>
-<header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && user.role === 'admin' ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
+<header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && ['admin', 'editor'].includes(user.role) ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
-    <a class="brand" href="/" <%- path === '/' ? 'aria-current="page"' : '' %>><% if (publicSite) { %><img class="public-brand-icon" src="/img/icon-192.png" width="42" height="42" alt=""><% } %>Solomon Rise &amp; Care</a>
+    <a class="brand" href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>
+      <img class="brand-logo" src="/img/srca-ocean-hibiscus.png" width="54" height="36" alt="">
+      <span>Solomon Rise &amp; Care</span>
+    </a>
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
@@ -29,17 +32,18 @@
         <li><a href="/impact" <%- path.startsWith('/impact') ? 'aria-current="page"' : '' %>>Impact</a></li>
         <li><a href="/contact" <%- path.startsWith('/contact') ? 'aria-current="page"' : '' %>>Contact</a></li>
         <% if (publicSite) { %><li class="nav-mobile-involve"><a href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a></li><% } %>
-        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li>
+<% if (!user || user.role !== 'editor') { %>        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
       </ul>
     </nav>
     <div class="head-actions">
-      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a>
+<% if (!user || user.role !== 'editor') { %>      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
       <a class="btn btn-small btn-ochre" href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a>
     </div>
   </div>
-  <% if (user && user.role === 'admin') { %>
+  <% if (user && ['admin', 'editor'].includes(user.role)) { %>
   <div class="site-admin-toolbar" id="site-admin-toolbar">
-    <%- include('admin-menu', { publicSite: true }) %>
+    <% if (user.role === 'admin') { %><%- include('admin-menu', { publicSite: true }) %><% } else { %><nav class="admin-nav editor-toolbar-spacer" aria-hidden="true"></nav><% } %>
+    <button class="btn btn-small" id="edit-mode-toggle" type="button" aria-pressed="false">Edit mode</button><button class="btn btn-small" id="save-page-changes" type="button" hidden>Publish changes</button><span id="edit-mode-status" class="small" role="status" aria-live="polite"></span>
     <div class="me">
       <span><%= user.full_name %>, <%= user.role %></span>
       <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" type="submit">Sign out</button></form>

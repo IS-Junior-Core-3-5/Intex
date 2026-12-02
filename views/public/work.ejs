@@ -1,5 +1,5 @@
 <%- include('../partials/site-header') %>
-<%- include('../partials/photo-page-head', { pageHeading: { heading: 'Our work', introduction: copy.introduction, photo: 'work', alt: 'Community members gathered outside a home in the Solomon Islands' } }) %>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: 'Our work', introduction: copy.introduction, introductionEdit: 'our-work.introduction', photo: 'work', alt: 'Community members gathered outside a home in the Solomon Islands' } }) %>
 <div class="wrap section">
   <%- include('../partials/program-list', { overview: true }) %>
   <% if (r.as_of) { %><p class="asof program-asof">Results on each page come from approved field reports, as of <%= fmtDate(r.as_of) %>.</p><% } %>
