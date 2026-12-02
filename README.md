@@ -83,6 +83,10 @@ scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test)
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
 docs/architecture/    System architecture and data-flow diagrams (final FigJam exports)
 docs/database/        Normalization workbook (UNF → 3NF → surrogate keys)
+docs/admin-guide.md   How SR&C staff use the site (no coding)
+docs/runbook.md       Common technical tasks: health, deploy, rollback, restore, email, secrets
+docs/threat-model.md  What we protect, threats and controls
+docs/build-vs-buy.md  CRM, site management and email: build, configure or buy
 intex_erd.png         ERD, matches db/schema.sql
 ```
 
@@ -171,7 +175,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Daily backups + tested restore | Not yet | Turn on RDS automated backups; restore once before launch |
 | SPF/DKIM/DMARC | Not yet | DNS records when SES is set up |
 | Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; full logo files not made |
-| Threat model, admin guide, runbook | Not yet | |
+| Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
 | IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables, matches `db/schema.sql`). Normalization steps: `docs/database/intex_database.xlsx` |
 | IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
