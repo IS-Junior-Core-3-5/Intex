@@ -367,3 +367,12 @@ main:has(> .paths:last-child) + .site-foot { margin-top: 0; }
 .f-install[hidden], .f-install-help[hidden] { display: none; }
 .f-install-help { margin: var(--s2) 0 0; font-size: 15px; }
 .f-app-head + .f-install-wrap { max-width: 560px; margin: 0 auto var(--s4); }
+
+/* CRM: tabs + filters in one bar above the list, list beside the reading pane. */
+.inbox-bar { background: var(--white); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-bottom: 0; }
+.inbox-bar .inbox-tabs { border-bottom: 1px solid var(--line); }
+.inbox-bar + .inbox { border-top: 1px solid var(--line); }
+@media (min-width: 1024px) {
+  .inbox-bar .filters { grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto; align-items: center; }
+  .inbox-bar .filters .wide { grid-column: auto; }
+}
