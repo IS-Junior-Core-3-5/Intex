@@ -1,8 +1,8 @@
 // Service worker: keeps the field app usable with no signal.
 // The field page is network-first (fresh when online, cached copy when offline).
 // CSS, JS and icons are cache-first. API calls are never cached.
-const CACHE = 'srca-field-v5';
-const SHELL = ['/field', '/css/site.css?v=ocean-admin-full-nav', '/js/field.js', '/js/site.js', '/img/icon.svg', '/img/icon-192.png', '/img/icon-512.png', '/manifest.webmanifest'];
+const CACHE = 'srca-field-v6';
+const SHELL = ['/field', '/css/site.css?v=admin-grid-1', '/js/field.js', '/js/site.js', '/img/icon-192.png', '/img/icon-512.png', '/img/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
