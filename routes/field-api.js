@@ -7,8 +7,10 @@
 //    stored as a separate "conflict" entry linked to the original. Staff see both and choose.
 const crypto = require('crypto');
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { knex } = require('../src/db');
 const { audit } = require('../src/helpers');
+const auth = require('../src/auth');
 
 const router = express.Router();
 const TYPES = ['visit', 'people served', 'business metrics', 'story'];
@@ -21,6 +23,39 @@ const METRIC_MAX = { people_served: 2147483647, employees: 2147483647, hours_wor
 // A real calendar date in YYYY-MM-DD form (the regex alone let 2026-13-45 reach the database and fail with a 500).
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
+// ---------- Android app sign-in ----------
+// The browser field app uses the staff HTML form. The native Android app needs JSON in and out,
+// but it shares the same server-side session, role checks and audit log.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler: (req, res) => res.status(429).json({ error: 'too_many_attempts' }),
+});
+
+router.post('/login', loginLimiter, async (req, res) => {
+  const email = req.body && req.body.email;
+  const password = req.body && req.body.password;
+  const user = await auth.findUserByEmail(email || '');
+  if (!(await auth.checkPassword(user, password || ''))) {
+    return res.status(401).json({ error: 'invalid_credentials' });
+  }
+  const sessionUser = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
+  // Regenerate so an old session id can't be reused (same protection as the browser login).
+  req.session.regenerate(async err => {
+    if (err) return res.status(500).json({ error: 'session_failed' });
+    req.session.user = sessionUser;
+    try { await audit(req, 'login', 'staff_user', user.user_id, 'Signed in from the Android app'); } catch (e) { /* login still succeeds */ }
+    res.json({ user: sessionUser });
+  });
+});
+
+router.get('/me', (req, res) => {
+  if (!req.session.user) return res.status(401).json({ error: 'signed_out' });
+  res.json({ user: req.session.user });
+});
+
+router.post('/logout', (req, res) => req.session.destroy(() => res.json({ ok: true })));
+
 router.use((req, res, next) => {
   if (!req.session.user) return res.status(401).json({ error: 'signed_out' });
   if (req.session.user.role === 'viewer') return res.status(403).json({ error: 'viewer_cannot_record' });
@@ -28,7 +63,13 @@ router.use((req, res, next) => {
 });
 
 router.get('/projects', async (req, res) => {
-  res.json(await knex('projects').where('is_active', true).select('project_id', 'name').orderBy('name'));
+  const projects = await knex('projects as p')
+    .join('pillars as pl', 'pl.pillar_id', 'p.pillar_id')
+    .join('provinces as pv', 'pv.province_id', 'p.province_id')
+    .where('p.is_active', true)
+    .select('p.project_id as id', 'p.name', 'pl.slug as pillar', 'pv.name as province')
+    .orderBy(['pv.name', 'p.name']);
+  res.json(projects);
 });
 
 // Receives one entry (with its photos) at a time, so a big upload can resume entry by entry.

@@ -73,6 +73,70 @@ setTimeout(async () => {
   const editorHome = await (await fetch(`${base}/`, { headers: { cookie: editorLogin.cookie } })).text();
   check(!editorHome.includes('site-admin-toolbar'), 'non-admin staff do not see the admin toolbar');
 
+  // The native Android app signs in through the JSON field API and pushes the same payloads
+  // as the browser field app. These checks guard that wire contract.
+  let fieldCookie = '';
+  async function fieldPost(path, payload) {
+    const response = await fetch(`${base}${path}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/json', ...(fieldCookie ? { cookie: fieldCookie } : {}) },
+      body: JSON.stringify(payload),
+    });
+    const setCookie = response.headers.get('set-cookie')?.split(';')[0];
+    if (setCookie) fieldCookie = setCookie;
+    return response;
+  }
+  const fieldGet = path => fetch(`${base}${path}`, { headers: fieldCookie ? { cookie: fieldCookie } : {} });
+
+  let fieldRes = await fetch(`${base}/api/field/me`);
+  check(fieldRes.status === 401, 'field API reports signed out before login');
+
+  fieldRes = await fieldPost('/api/field/login', { email: 'field@srca.org', password: 'wrong-password' });
+  check(fieldRes.status === 401, 'field API rejects a wrong password');
+
+  fieldRes = await fieldPost('/api/field/login', { email: 'field@srca.org', password: 'ChangeMe!2026' });
+  let fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.user && fieldBody.user.role === 'editor', 'field API signs in an editor');
+
+  fieldRes = await fieldGet('/api/field/me');
+  fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.user.email === 'field@srca.org', 'field API keeps the session for /me');
+
+  fieldRes = await fieldGet('/api/field/projects');
+  const projects = await fieldRes.json();
+  check(fieldRes.status === 200 && Array.isArray(projects) && projects.length > 0, 'field API lists projects');
+  check(Boolean(projects[0] && projects[0].id && projects[0].name && projects[0].pillar && projects[0].province),
+    'field API projects include id, name, pillar and province');
+
+  const entryBody = {
+    client_uuid: '5b0f0c9e-3a5d-4a0f-9a4e-2f7b1c8d6e21',
+    project_id: projects[0].id,
+    entry_type: 'visit',
+    entry_date: new Date().toISOString().slice(0, 10),
+    latitude: -9.43,
+    longitude: 159.95,
+    note: 'Created by the automated smoke test.',
+  };
+  fieldRes = await fieldPost('/api/field/entries', entryBody);
+  fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.status === 'created', 'field API accepts a phone entry');
+
+  fieldRes = await fieldPost('/api/field/entries', entryBody);
+  fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.status === 'already_saved', 'a retried entry is not duplicated');
+
+  fieldRes = await fieldPost('/api/field/entries', {
+    ...entryBody, client_uuid: '5b0f0c9e-3a5d-4a0f-9a4e-2f7b1c8d6e22', entry_date: '2026-13-45',
+  });
+  check(fieldRes.status === 422, 'field API rejects an impossible date');
+
+  const oldCookie = fieldCookie;
+  fieldRes = await fieldPost('/api/field/logout', {});
+  check(fieldRes.status === 200, 'field API signs out');
+  fieldRes = await fetch(`${base}/api/field/me`, { headers: oldCookie ? { cookie: oldCookie } : {} });
+  check(fieldRes.status === 401, 'field API reports signed out after logout');
+
   console.log(failed ? `${failed} failed` : 'All smoke tests passed');
   process.exit(failed ? 1 : 0);
 }, 3000);

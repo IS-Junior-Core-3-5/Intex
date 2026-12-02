@@ -1,0 +1,110 @@
+package org.srca.field.data
+
+import kotlinx.coroutines.flow.Flow
+import org.srca.field.data.local.AppDatabase
+import org.srca.field.data.local.EntryEntity
+import org.srca.field.data.local.PhotoEntity
+import org.srca.field.data.local.ProjectEntity
+import org.srca.field.data.local.SyncStatus
+import org.srca.field.data.remote.ApiResult
+import org.srca.field.data.remote.FieldApi
+import java.time.LocalDate
+import java.util.UUID
+
+enum class EntryType(val code: String) {
+    VISIT("visit"),
+    PEOPLE("people served"),
+    BUSINESS("business metrics"),
+    STORY("story");
+
+    companion object {
+        fun fromCode(code: String): EntryType = entries.first { it.code == code }
+    }
+}
+
+data class EntryDraft(
+    val projectId: Int,
+    val projectName: String,
+    val entryType: EntryType,
+    val entryDate: LocalDate,
+    val latitude: Double?,
+    val longitude: Double?,
+    val note: String,
+    val peopleServed: Int? = null,
+    val employees: Int? = null,
+    val hoursWorked: Double? = null,
+    val monthlyRevenue: Double? = null,
+    val consentPersonName: String? = null,
+    val consentIsMinor: Boolean = false,
+    val consentGuardianName: String? = null,
+)
+
+class EntryRepository(
+    private val db: AppDatabase,
+    private val api: FieldApi,
+) {
+    private val dao = db.dao()
+
+    fun entries(): Flow<List<EntryEntity>> = dao.observeEntries()
+    fun projects(): Flow<List<ProjectEntity>> = dao.observeProjects()
+
+    suspend fun cachedProjectCount(): Int = dao.projectCount()
+
+    suspend fun refreshProjects(): ApiResult<Unit> = when (val result = api.projects()) {
+        is ApiResult.Ok -> {
+            dao.upsertProjects(result.value.map { ProjectEntity(it.id, it.name, it.pillar, it.province) })
+            ApiResult.Ok(Unit)
+        }
+        is ApiResult.Failure -> result
+    }
+
+    /**
+     * Writes the entry and its photos to the encrypted database first. Only after both are
+     * committed does the caller show "saved", so a force-quit cannot lose the record.
+     */
+    suspend fun enqueue(draft: EntryDraft, photos: List<ByteArray>): String {
+        val uuid = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        dao.upsertEntry(
+            EntryEntity(
+                clientUuid = uuid,
+                projectId = draft.projectId,
+                projectName = draft.projectName,
+                entryType = draft.entryType.code,
+                entryDate = draft.entryDate.toString(),
+                latitude = draft.latitude,
+                longitude = draft.longitude,
+                note = draft.note.trim(),
+                peopleServed = draft.peopleServed,
+                employees = draft.employees,
+                hoursWorked = draft.hoursWorked,
+                monthlyRevenue = draft.monthlyRevenue,
+                consentPersonName = draft.consentPersonName?.trim()?.takeIf { it.isNotEmpty() },
+                consentIsMinor = draft.consentIsMinor,
+                consentGuardianName = draft.consentGuardianName?.trim()?.takeIf { it.isNotEmpty() },
+                status = SyncStatus.SAVED,
+                error = null,
+                serverEntryId = null,
+                consentId = null,
+                photoCount = photos.size,
+                createdAt = now,
+                syncedAt = null,
+            ),
+        )
+        if (photos.isNotEmpty()) {
+            dao.upsertPhotos(
+                photos.mapIndexed { index, bytes ->
+                    PhotoEntity(
+                        clientUuid = UUID.randomUUID().toString(),
+                        entryUuid = uuid,
+                        bytes = bytes,
+                        caption = null,
+                        sent = false,
+                        createdAt = now + index,
+                    )
+                },
+            )
+        }
+        return uuid
+    }
+}

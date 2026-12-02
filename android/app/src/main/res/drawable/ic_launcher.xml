@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple launcher mark: blue square, white rising bars. Replace with the real SR&C logo
+     when the brand files land (see views/partials/logo.ejs on the web side). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#111111"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#0047A3"
+        android:pathData="M22,76h12v10h-12zM38,62h12v24h-12zM54,48h12v38h-12zM70,30h16v56h-16z" />
+</vector>
