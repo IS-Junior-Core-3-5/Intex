@@ -1,4 +1,9 @@
 // Small progressive enhancements. Every page still works without JavaScript.
+// Older versions registered the offline worker for the whole site, which could serve stale
+// menu code. Remove that one; the field app registers its own, limited to /field.
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(regs => regs
+  .filter(reg => new URL(reg.scope).pathname === '/').forEach(reg => reg.unregister())).catch(() => {});
+
 document.addEventListener('DOMContentLoaded', () => {
   const password = document.getElementById('password');
   const showPassword = document.getElementById('show-password');

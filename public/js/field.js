@@ -281,6 +281,7 @@
   }
 
   // Offline support: the service worker keeps this page and its files on the phone.
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+  // Scope is /field only, so the cache never serves old files to the public website.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/field' });
   render().then(refreshNet).then(sync);
 })();
