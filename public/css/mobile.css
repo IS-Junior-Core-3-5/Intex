@@ -1,5 +1,21 @@
 /* Phone and tablet layout fixes, loaded after site.css. */
 
+/* Self-hosted Archivo (SIL Open Font License, see /fonts/OFL.txt). Latin only, 400/600/800. */
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/archivo-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/archivo-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 800; font-display: swap; src: url(/fonts/archivo-latin-800-normal.woff2) format("woff2"); }
+
+/* Phones get 640px header photos (about 50 KB each) instead of the desktop size. */
+@media (max-width: 719px) {
+  .pg-about, .pg-university-projects { --ph: url(/img/photos/team-md.jpg); }
+  .pg-our-work { --ph: url(/img/photos/work-md.jpg); }
+  .pg-our-work-jobs { --ph: url(/img/photos/build-md.jpg); }
+  .pg-our-work-education, [class^="pg-get-involved"] { --ph: url(/img/photos/kids-md.jpg); }
+  .pg-our-work-basic-needs, [class^="pg-impact"] { --ph: url(/img/photos/water-md.jpg); }
+  .pg-businesses, .pg-contact { --ph: url(/img/photos/cafe-md.jpg); }
+}
+
+
 /* ---- Mobile and tablet polish ---- */
 .back-link { display: none; }
 @media (max-width: 1023px) {
@@ -33,3 +49,7 @@
   .inbox-tabs { gap: 0 10px; padding-inline: var(--s3); }
   .inbox-tabs a { padding-inline: 2px; }
 }
+/* Field app: edit link on each saved or sent entry. */
+.queue li:has(.q-edit) .q-status { grid-row: 1; align-self: start; }
+.queue .q-edit { grid-column: 2; grid-row: 2 / 4; justify-self: end; align-self: center; min-height: 44px; font-size: 15px; }
+.q-conflict { color: var(--warn); }
