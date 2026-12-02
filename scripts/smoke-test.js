@@ -127,6 +127,8 @@ setTimeout(async () => {
   fieldRes = await fieldPost('/api/field/entries', entryBody);
   fieldBody = await fieldRes.json();
   check(fieldRes.status === 200 && fieldBody.status === 'already_saved', 'a retried entry is not duplicated');
+  check(typeof fieldBody.version === 'number' && fieldBody.version >= 1,
+    'a retried upload returns the stored version used as an older-server probe');
 
   fieldRes = await fieldPost('/api/field/entries', {
     ...entryBody, client_uuid: '5b0f0c9e-3a5d-4a0f-9a4e-2f7b1c8d6e22', entry_date: '2026-13-45',

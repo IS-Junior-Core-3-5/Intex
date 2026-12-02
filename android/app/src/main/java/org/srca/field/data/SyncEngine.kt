@@ -45,13 +45,13 @@ class SyncEngine(
             // before editing so the server can detect a simultaneous office change.
             var baseVersion = entry.serverVersion
             if (entry.serverEntryId != null && baseVersion == null) {
-                when (val versionResult = api.entryVersion(entry.clientUuid)) {
-                    is ApiResult.Ok -> versionResult.value.version?.let {
-                        baseVersion = it
-                        dao.setServerVersion(entry.clientUuid, it)
+                when (val resolved = resolveBaseVersion(entry)) {
+                    is ApiResult.Ok -> {
+                        baseVersion = resolved.value
+                        dao.setServerVersion(entry.clientUuid, resolved.value)
                     }
                     is ApiResult.Failure -> {
-                        if (versionResult.code == 401) {
+                        if (resolved.code == 401) {
                             dao.setStatus(entry.clientUuid, SyncStatus.SAVED, null)
                             return@withContext SyncReport(
                                 sent = sent,
@@ -61,7 +61,7 @@ class SyncEngine(
                                 message = "Sign in again to send",
                             )
                         }
-                        dao.setStatus(entry.clientUuid, SyncStatus.SAVED, friendlyError(versionResult))
+                        dao.setStatus(entry.clientUuid, SyncStatus.SAVED, friendlyError(resolved))
                         failed++
                         continue
                     }
@@ -133,6 +133,30 @@ class SyncEngine(
             signedOut = false,
             message = null,
         )
+    }
+
+    /**
+     * Finds the version the office currently holds. The dedicated route is one request. A
+     * server deployed before that route answers with its HTML 404 page; there, re-uploading
+     * the entry with no base_version is an idempotent retry that changes nothing and returns
+     * the stored version, so it works as a version probe.
+     */
+    private suspend fun resolveBaseVersion(entry: EntryEntity): ApiResult<Int> {
+        return when (val result = api.entryVersion(entry.clientUuid)) {
+            is ApiResult.Ok -> result.value.version?.let { ApiResult.Ok(it) }
+                ?: ApiResult.Failure(0, "missing_version")
+            is ApiResult.Failure -> {
+                if (result.code == 404 && result.error == null) {
+                    when (val probe = api.postEntry(entry.toRequest(null))) {
+                        is ApiResult.Ok -> probe.value.version?.let { ApiResult.Ok(it) }
+                            ?: ApiResult.Failure(0, "missing_version")
+                        is ApiResult.Failure -> probe
+                    }
+                } else {
+                    result
+                }
+            }
+        }
     }
 
     private fun EntryEntity.toRequest(baseVersion: Int?) = EntryRequest(
