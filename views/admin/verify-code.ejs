@@ -1,0 +1,25 @@
+<%- include('../partials/admin-header') %>
+<div class="auth-card">
+  <h1 style="font-size:32px"><%= purpose === 'signup' ? 'Confirm your account' : 'Enter your code' %></h1>
+  <p class="muted">We sent a 6-digit code to your <b><%= sentTo %></b>. It expires in 10 minutes.</p>
+  <% if (devCode) { %>
+    <p class="notice">Test mode: email and text aren't set up on this server, so the code is <b><%= devCode %></b>. This never shows in production.</p>
+  <% } %>
+  <% if (error) { %>
+    <div class="error-summary" role="alert" tabindex="-1"><p style="margin:0;font-weight:700"><a href="#code"><%= error %></a></p></div>
+  <% } %>
+  <form method="post" action="/admin/verify" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="<%= error ? 'field has-error' : 'field' %>">
+      <label for="code">6-digit code</label>
+      <input id="code" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="one-time-code" required autofocus
+        <%- error ? 'aria-invalid="true"' : '' %>>
+    </div>
+    <button class="btn btn-primary" type="submit" style="width:100%"><%= purpose === 'signup' ? 'Confirm' : 'Sign in' %></button>
+  </form>
+  <form method="post" action="/admin/verify/resend" style="margin-top:16px">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <p>No code? <button class="linkish" type="submit">Send a new code</button> or <a href="/admin/login">start over</a>.</p>
+  </form>
+</div>
+<%- include('../partials/admin-footer') %>

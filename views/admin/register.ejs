@@ -1,0 +1,55 @@
+<%- include('../partials/admin-header') %>
+<%
+  const err = k => errors[k] ? `<span class="error-text" id="${k}-error">${errors[k]}</span>` : '';
+  const cls = k => errors[k] ? 'field has-error' : 'field';
+  const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
+  const v = k => values[k] || '';
+%>
+<div class="auth-card">
+  <h1 style="font-size:32px">Request a staff account</h1>
+  <p class="muted">For SR&amp;C staff and board members. After you confirm your email or phone, an admin reviews your request and sets your access.</p>
+  <% if (error) { %>
+    <div class="error-summary" role="alert" tabindex="-1">
+      <p style="margin:0;font-weight:700"><%= error %></p>
+      <% if (Object.keys(errors).length) { %><ul style="margin:8px 0 0;padding-left:20px">
+        <% Object.keys(errors).forEach(k => { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %>
+      </ul><% } %>
+    </div>
+  <% } %>
+  <form method="post" action="/admin/register" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="<%= cls('full_name') %>">
+      <label for="full_name">Full name</label>
+      <input id="full_name" name="full_name" autocomplete="name" required maxlength="120" value="<%= v('full_name') %>" <%- desc('full_name') %>>
+      <%- err('full_name') %>
+    </div>
+    <div class="<%= cls('email') %>">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" autocomplete="email" required value="<%= v('email') %>" <%- desc('email') %>>
+      <%- err('email') %>
+    </div>
+    <div class="<%= cls('phone') %>">
+      <label for="phone">Mobile phone <span class="hint">Optional unless you want codes by text. Include the country code, like +677 7412345.</span></label>
+      <input type="tel" id="phone" name="phone" autocomplete="tel" value="<%= v('phone') %>" <%- desc('phone') %>>
+      <%- err('phone') %>
+    </div>
+    <fieldset>
+      <legend>Send my sign-in codes by</legend>
+      <label class="check" for="mfa-email"><input type="radio" id="mfa-email" name="mfa_method" value="email" <%= values.mfa_method !== 'sms' ? 'checked' : '' %>>Email</label>
+      <label class="check" for="mfa-sms"><input type="radio" id="mfa-sms" name="mfa_method" value="sms" <%= values.mfa_method === 'sms' ? 'checked' : '' %>>Text message (SMS)</label>
+    </fieldset>
+    <div class="<%= cls('password') %>">
+      <label for="password">Password <span class="hint">At least <%= minPassword %> characters. A short sentence works well.</span></label>
+      <input type="password" id="password" name="password" autocomplete="new-password" required minlength="<%= minPassword %>" <%- desc('password') %>>
+      <%- err('password') %>
+    </div>
+    <div class="<%= cls('password_confirm') %>">
+      <label for="password_confirm">Confirm password</label>
+      <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required <%- desc('password_confirm') %>>
+      <%- err('password_confirm') %>
+    </div>
+    <button class="btn btn-primary" type="submit" style="width:100%">Send my code</button>
+  </form>
+  <p style="margin-top:24px">Already have an account? <a href="/admin/login">Sign in</a>.</p>
+</div>
+<%- include('../partials/admin-footer') %>
