@@ -13,7 +13,13 @@
       <h2 style="font-size:22px;margin:0"><%= e.project %>: <%= e.entry_type %></h2>
       <span class="status-dot s-<%= e.review_status %>"><%= e.review_status %></span>
     </div>
-    <% if (e.conflict_of) { %><p class="notice"><b>Two versions of the same entry.</b> This version was edited on a phone after entry #<%= e.conflict_of %> changed. Approve the one that is correct; the other is rejected automatically.</p><% } %>
+    <% if (e.otherVersion) { const o = e.otherVersion; %>
+      <div class="notice">
+        <p><b>Two versions of the same entry.</b> <%= e.conflict_of ? `This version was edited on a phone after entry #${e.conflict_of} changed in the office.` : `A phone sent a different version (entry #${o.entry_id}).` %> Approve the correct one; the other is rejected automatically.</p>
+        <p class="small"><b>Other version (#<%= o.entry_id %>, <%= o.review_status %>):</b>
+          <%= [o.people_served != null && `${o.people_served} people served`, o.employees != null && `${o.employees} employees`, o.hours_worked != null && `${o.hours_worked} hours`, o.monthly_revenue != null && `SBD ${fmtNum(o.monthly_revenue)} revenue`, fmtDate(o.entry_date)].filter(Boolean).join(', ') %><%= o.note ? `. Note: ${o.note}` : '' %></p>
+      </div>
+    <% } %>
     <p class="muted small">Recorded by <%= e.recorded_by_name %> on <%= fmtDate(e.entry_date) %><%= e.latitude ? `, at ${Number(e.latitude).toFixed(3)}, ${Number(e.longitude).toFixed(3)}` : '' %>. Entry #<%= e.entry_id %>.</p>
     <dl class="facts">
       <% if (e.people_served != null) { %><div><dt>People served</dt><dd><%= e.people_served %></dd></div><% } %>
