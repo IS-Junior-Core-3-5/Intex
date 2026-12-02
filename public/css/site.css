@@ -386,5 +386,13 @@ html.installed-app body.field-body .skip, html.installed-app body.field-body .f-
 @media (display-mode: standalone) {
   body.field-body .site-head, body.field-body .site-foot, body.field-body .skip, body.field-body .f-link { display: none !important; }
 }
-/* Admin menu row on small screens: keep each link whole and let the row scroll sideways. */
+/* Admin menu on phones and tablets: a tidy grid of tap targets, nothing overlaps or hides off-screen. */
 .site-admin-toolbar .admin-nav a { flex: none; }
+@media (max-width: 1023px) {
+  .site-admin-toolbar { padding-block: var(--s2); }
+  .site-head .site-admin-toolbar .admin-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; overflow: visible; flex-wrap: nowrap; }
+  .site-head .site-admin-toolbar .admin-nav a { min-height: 44px; padding: 0 var(--s3); white-space: normal; line-height: 1.2; background: var(--white); border: 1px solid rgb(18 52 74 / 15%); border-bottom: 3px solid transparent; font-size: 15px; }
+  .site-head .site-admin-toolbar .admin-nav a[aria-current="page"] { border-bottom-color: var(--gold); }
+  .site-admin-toolbar .me { flex-wrap: wrap; padding-top: var(--s2); padding-bottom: 0; }
+}
+@media (min-width: 1024px) { .site-head .site-admin-toolbar .admin-nav { flex-wrap: wrap; overflow: visible; } }
