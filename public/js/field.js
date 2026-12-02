@@ -271,9 +271,10 @@
         if (outcome === 'accepted') installBtn.hidden = true;
         return;
       }
-      installHelp.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
-        ? 'On iPhone: tap the Share button, then "Add to Home Screen".'
-        : 'Tap the ⋮ menu at the top right of Chrome, then "Install app" or "Add to Home screen".';
+      // Fixed text only (no user data), so innerHTML is safe here.
+      installHelp.innerHTML = /iphone|ipad|ipod/i.test(navigator.userAgent)
+        ? '<strong class="f-install-title">To install the field app on iPhone:</strong><ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>'
+        : '<strong class="f-install-title">To install the field app:</strong><ol><li>Tap <b>⋮</b> at the top right of Chrome.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li></ol>';
       installHelp.hidden = false;
     });
     addEventListener('appinstalled', () => { installBtn.hidden = true; installHelp.hidden = true; });
