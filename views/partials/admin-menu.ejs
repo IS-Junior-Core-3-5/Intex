@@ -3,7 +3,8 @@
      const links = [[overviewHref, 'Overview'], ['/admin/inquiries', 'Inquiries (CRM)'], ['/admin/field-entries', 'Field entries'], ['/admin/stories', 'Consent'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
      if (user.role === 'admin') links.push(['/admin/users', 'Users'], ['/admin/audit', 'Audit log']);
      links.forEach(([href, label]) => {
-       const active = href === '/' ? path === '/' : href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/'); %>
+       const base = href === '/admin/content-records/projects' ? '/admin/content-records' : href;
+       const active = base === '/' || base === '/admin' ? path === base : path === base || path.startsWith(base + '/'); %>
     <a href="<%= href %>" <%- active ? 'aria-current="page"' : '' %>><%= label %></a>
   <% }) %>
 </nav>

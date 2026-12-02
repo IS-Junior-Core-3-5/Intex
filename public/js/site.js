@@ -48,9 +48,13 @@ document.addEventListener('DOMContentLoaded', () => {
       img.style.setProperty('--image-zoom', zoom);
       img.style.setProperty('--crop-shift-x', `${(50 - x) * (zoom - 1)}%`);
       img.style.setProperty('--crop-shift-y', `${(50 - y) * (zoom - 1)}%`);
-      img.style.objectPosition = `${x}% ${y}%`;
+      img.style.setProperty('object-position', `${x}% ${y}%`, 'important');
       img.style.transform = 'translate(var(--crop-shift-x,0%),var(--crop-shift-y,0%)) scale(var(--image-zoom,1))';
       img.dataset.cropX = x; img.dataset.cropY = y;
+    };
+    const setImageSource = (img, src) => {
+      img.removeAttribute('srcset');
+      img.src = src;
     };
     const containImage = img => {
       if (img.parentElement?.classList.contains('image-crop-frame')) return img.parentElement;
@@ -76,15 +80,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (genericTargets.length) fetch(`/admin/inline-edit/page-values?path=${encodeURIComponent(pagePath)}&preview=${enabled ? '1' : '0'}&sessionId=${encodeURIComponent(editSessionId || '')}`)
       .then(response => response.ok ? response.json() : {}).then(values => genericTargets.forEach(el => {
         const value = values[el.dataset.pageEditKey];
-        if (typeof value === 'string') { el.textContent = value; el.dataset.pageEditOriginal = value; }
-        if (el.tagName === 'IMG' && value?.src) { containImage(el); el.src = value.src; applyImageCrop(el, value.zoom, value.x, value.y); }
-        if (el.classList.contains('page-head') && !el.classList.contains('about-page-head') && value?.src) {
-          let overlay = el.querySelector(':scope > .page-head-photo-edit');
-          if (!overlay) { overlay = document.createElement('img'); overlay.className = 'page-head-photo-edit'; el.prepend(overlay); }
-          overlay._bannerParent = el; overlay._originalBannerBackground = el.style.backgroundImage; overlay._newBannerOverlay = false;
-          el.style.backgroundImage = 'none';
-          el.classList.add('has-page-head-photo-edit');
-          containImage(overlay); overlay.src = value.src; applyImageCrop(overlay, value.zoom, value.x, value.y);
+        if (typeof value === 'string' && !el.dataset.inlineEdit && el.tagName !== 'IMG' && el.children.length === 0) {
+          el.textContent = value;
+          el.dataset.pageEditOriginal = value;
+        }
+        const image = el.tagName === 'IMG' ? el : el.querySelector('.page-head-photo');
+        if (image && value?.src) {
+          containImage(image);
+          setImageSource(image, value.src);
+          applyImageCrop(image, value.zoom, value.x, value.y);
         }
       })).catch(() => {});
     if (enabled) {
@@ -159,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch { status.textContent = 'Upload could not be saved. Try an image under 2 MB.'; }
       imageUpload.value = '';
     });
-    const cover = document.querySelector('.cover');
+    const cover = document.querySelector('.home-hero');
     const cropControls = [
       ['hero-zoom', 'heroZoom', '--hero-zoom', value => value],
       ['hero-x', 'heroPositionX', '--hero-x', value => `${value}%`],
@@ -212,35 +216,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!target || target.dataset.inlineEdit) return;
       event.preventDefault();
       if (target.classList.contains('page-head')) {
-        let overlay = target.querySelector(':scope > .page-head-photo-edit');
-        if (!overlay) {
-          const bg = getComputedStyle(target).backgroundImage;
-          const photoVar = getComputedStyle(document.body).getPropertyValue('--ph');
-          const cssUrls = `${photoVar} ${bg}`.match(/url\(\s*["']?([^"')\s]+)["']?\s*\)/g) || [];
-          const urls = cssUrls.map(value => value.replace(/^url\(\s*["']?/, '').replace(/["']?\s*\)$/, ''));
-          const defaults = {
-            '/about': '/img/photos/team.jpg', '/university-projects': '/img/photos/team.jpg',
-            '/our-work': '/img/photos/work.jpg', '/our-work/education': '/img/photos/kids.jpg',
-            '/our-work/basic-needs': '/img/photos/water.jpg', '/our-work/jobs': '/img/photos/build.jpg',
-            '/businesses': '/img/photos/cafe.jpg', '/contact': '/img/photos/cafe.jpg', '/impact': '/img/photos/water.jpg',
-          };
-          const fallback = location.pathname.startsWith('/get-involved') ? '/img/photos/kids.jpg' : (defaults[location.pathname] || '/img/photos/work.jpg');
-          const bgPosition = getComputedStyle(target).backgroundPosition.split(',').at(-1).trim().split(/\s+/).map(value => {
-            if (value === 'center') return 50;
-            if (value === 'left' || value === 'top') return 0;
-            if (value === 'right' || value === 'bottom') return 100;
-            return Math.max(0, Math.min(100, parseFloat(value) || 50));
-          });
-          overlay = document.createElement('img'); overlay.className = 'page-head-photo-edit'; overlay._newBannerOverlay = true; overlay._bannerParent = target; overlay._originalBannerBackground = target.style.backgroundImage;
-          overlay.dataset.cropX = bgPosition[0] ?? 50; overlay.dataset.cropY = bgPosition[1] ?? 50;
-          overlay.src = urls.length ? new URL(urls[0], location.href).pathname : fallback;
-          overlay.style.visibility = 'hidden';
-          target.prepend(overlay);
-        }
-        overlay.dataset.pageEditKey = target.dataset.pageEditKey;
-        target.dataset.photoFrame = 'true';
-        containImage(overlay);
-        target = overlay;
+        const image = target.querySelector('.page-head-photo');
+        if (!image) return;
+        target = image;
       }
       if (target.tagName === 'IMG') {
         containImage(target);
@@ -251,8 +229,10 @@ document.addEventListener('DOMContentLoaded', () => {
           panel.addEventListener('click', async actionEvent => {
             const image = panel._activeTarget;
             if (actionEvent.target.closest('[data-img-cancel]')) {
-              actionEvent.preventDefault(); image.src = panel._original.src; applyImageCrop(image, panel._original.zoom, panel._original.x, panel._original.y);
-              if (image._bannerParent) { image._bannerParent.style.backgroundImage = panel._original.bannerBackground; image._bannerParent.classList.toggle('has-page-head-photo-edit', panel._original.bannerClass); if (image._newBannerOverlay) image.remove(); }
+              actionEvent.preventDefault();
+              setImageSource(image, panel._original.src);
+              if (panel._original.srcset) image.setAttribute('srcset', panel._original.srcset);
+              applyImageCrop(image, panel._original.zoom, panel._original.x, panel._original.y);
               panel.hidden = true; return;
             }
             if (!actionEvent.target.closest('[data-img-save]')) return;
@@ -269,10 +249,6 @@ document.addEventListener('DOMContentLoaded', () => {
           panel.addEventListener('input', inputEvent => {
             const image = panel._activeTarget;
             if (!inputEvent.target.matches('[data-img-zoom],[data-img-x],[data-img-y]')) return;
-            if (image._bannerParent) {
-              image._bannerParent.style.backgroundImage = 'none'; image._bannerParent.classList.add('has-page-head-photo-edit');
-              image.style.visibility = 'visible';
-            }
             const zoom = Number(panel.querySelector('[data-img-zoom]').value), x = Number(panel.querySelector('[data-img-x]').value), y = Number(panel.querySelector('[data-img-y]').value);
             applyImageCrop(image, zoom, x, y);
             const map = panel.querySelector('.photo-crop-map'), crop = panel.querySelector('[data-crop-window]');
@@ -288,7 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!file) return;
             if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { panel.querySelector('[data-photo-status]').textContent = 'Choose JPEG, PNG, or WebP up to 2 MB.'; return; }
             const reader = new FileReader();
-            reader.onload = () => { panel._imageData = reader.result; panel._activeTarget.src = reader.result; if (panel._activeTarget._bannerParent) { panel._activeTarget._bannerParent.style.backgroundImage = 'none'; panel._activeTarget._bannerParent.classList.add('has-page-head-photo-edit'); panel._activeTarget.style.visibility = 'visible'; } const mapImage = panel.querySelector('[data-crop-map]'); mapImage.src = reader.result; mapImage.onload = () => { panel._naturalRatio = mapImage.naturalWidth / Math.max(mapImage.naturalHeight, 1); panel.querySelector('[data-img-zoom]').dispatchEvent(new Event('input', { bubbles: true })); }; panel.querySelector('[data-photo-status]').textContent = 'Previewing upload. Save or Cancel.'; };
+            reader.onload = () => { panel._imageData = reader.result; setImageSource(panel._activeTarget, reader.result); const mapImage = panel.querySelector('[data-crop-map]'); mapImage.src = reader.result; mapImage.onload = () => { panel._naturalRatio = mapImage.naturalWidth / Math.max(mapImage.naturalHeight, 1); panel.querySelector('[data-img-zoom]').dispatchEvent(new Event('input', { bubbles: true })); }; panel.querySelector('[data-photo-status]').textContent = 'Previewing upload. Save or Cancel.'; };
             reader.readAsDataURL(file);
           });
           document.body.append(panel);
@@ -296,6 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
         panel.hidden = false; panel.dataset.key = target.dataset.pageEditKey; panel.dataset.path = pagePath;
         const file = panel.querySelector('input[type=file]'), zoom = panel.querySelector('[data-img-zoom]'), x = panel.querySelector('[data-img-x]'), y = panel.querySelector('[data-img-y]');
         const photoStatus = panel.querySelector('[data-photo-status]');
+        containImage(target);
         panel._activeTarget = target;
         const currentSrc = target.getAttribute('src');
         panel._imageData = currentSrc.startsWith('data:') ? currentSrc : new URL(currentSrc, location.href).pathname;
@@ -305,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
         panel._naturalRatio = target.naturalWidth / Math.max(target.naturalHeight, 1);
         mapImage.onload = () => { panel._naturalRatio = mapImage.naturalWidth / Math.max(mapImage.naturalHeight, 1); zoom.dispatchEvent(new Event('input', { bubbles: true })); };
         const imagePosition = getComputedStyle(target).objectPosition.split(/\s+/).map(value => parseFloat(value) || 50);
-        panel._original = { src: target.src, zoom: Number(target.style.getPropertyValue('--image-zoom') || 1), x: Number(target.dataset.cropX || imagePosition[0] || 50), y: Number(target.dataset.cropY || imagePosition[1] || 50), bannerBackground: target._bannerParent?.style.backgroundImage, bannerClass: target._bannerParent?.classList.contains('has-page-head-photo-edit') };
+        panel._original = { src: target.src, zoom: Number(target.style.getPropertyValue('--image-zoom') || 1), x: Number(target.dataset.cropX || imagePosition[0] || 50), y: Number(target.dataset.cropY || imagePosition[1] || 50), srcset: target.getAttribute('srcset') };
         zoom.value = panel._original.zoom;
         x.value = panel._original.x; y.value = panel._original.y;
         zoom.dispatchEvent(new Event('input', { bubbles: true }));

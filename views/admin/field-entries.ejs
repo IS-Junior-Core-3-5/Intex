@@ -1,17 +1,29 @@
 <%- include('../partials/admin-header') %>
-<% const canEdit = user.role !== 'viewer'; %>
+<%
+  const canEdit = user.role !== 'viewer';
+  const statusHelp = {
+    pending: 'Waiting for staff review. Pending entries do not count in public results yet.',
+    approved: 'Approved entries count toward public results, pillar pages, and the impact map.',
+    rejected: 'Rejected entries are kept for audit history and excluded from public results.',
+  };
+  const statusLabels = {
+    pending: 'Pending review',
+    approved: 'Approved (public)',
+    rejected: 'Rejected (excluded)',
+  };
+%>
 <div class="toolbar"><h1 style="font-size:32px;margin:0">Field entries</h1>
   <nav class="inbox-tabs" style="border:0;padding:0" aria-label="Entry status">
     <% ['pending', 'approved', 'rejected'].forEach(s => { %><a href="/admin/field-entries?status=<%= s %>" <%- status === s ? 'aria-current="page"' : '' %>><%= s[0].toUpperCase() + s.slice(1) %></a><% }) %>
   </nav>
 </div>
-<p class="muted">Only approved entries count toward public results, pillar pages and the impact map.</p>
+<p class="muted"><%= statusHelp[status] %> Showing <%= entries.length %> <%= status %> <%= entries.length === 1 ? 'entry' : 'entries' %>.</p>
 <% if (!entries.length) { %><p class="card empty">No <%= status %> entries. New entries appear here after field staff sync their phones.</p><% } %>
 <% entries.forEach(e => { %>
   <article class="card">
     <div class="toolbar" style="margin-bottom:8px">
       <h2 style="font-size:22px;margin:0"><%= e.project %>: <%= e.entry_type %></h2>
-      <span class="status-dot s-<%= e.review_status %>"><%= e.review_status %></span>
+      <span class="status-dot s-<%= e.review_status %>"><%= statusLabels[e.review_status] || e.review_status %></span>
     </div>
     <% if (e.otherVersion) { const o = e.otherVersion; %>
       <div class="notice">
@@ -20,21 +32,23 @@
           <%= [o.people_served != null && `${o.people_served} people served`, o.employees != null && `${o.employees} employees`, o.hours_worked != null && `${o.hours_worked} hours`, o.monthly_revenue != null && `SBD ${fmtNum(o.monthly_revenue)} revenue`, fmtDate(o.entry_date)].filter(Boolean).join(', ') %><%= o.note ? `. Note: ${o.note}` : '' %></p>
       </div>
     <% } %>
-    <p class="muted small">Recorded by <%= e.recorded_by_name %> on <%= fmtDate(e.entry_date) %><%= e.latitude ? `, at ${Number(e.latitude).toFixed(3)}, ${Number(e.longitude).toFixed(3)}` : '' %>. Entry #<%= e.entry_id %>.</p>
+    <p class="muted small">
+      Entry #<%= e.entry_id %> · Recorded by <b><%= e.recorded_by_name %></b> on <%= fmtDate(e.entry_date) %><%= e.latitude ? ` · GPS ${Number(e.latitude).toFixed(3)}, ${Number(e.longitude).toFixed(3)}` : '' %><% if (e.reviewed_at && e.review_status !== 'pending') { %> · Reviewed <%= fmtDate(e.reviewed_at) %><% } %>
+    </p>
     <dl class="facts">
-      <% if (e.people_served != null) { %><div><dt>People served</dt><dd><%= e.people_served %></dd></div><% } %>
-      <% if (e.employees != null) { %><div><dt>Employees</dt><dd><%= e.employees %></dd></div><% } %>
+      <% if (e.people_served != null) { %><div><dt>People served</dt><dd><%= fmtNum(e.people_served) %></dd></div><% } %>
+      <% if (e.employees != null) { %><div><dt>Employees</dt><dd><%= fmtNum(e.employees) %></dd></div><% } %>
       <% if (e.hours_worked != null) { %><div><dt>Hours worked</dt><dd><%= e.hours_worked %></dd></div><% } %>
       <% if (e.monthly_revenue != null) { %><div><dt>Monthly revenue (SBD)</dt><dd><%= fmtNum(e.monthly_revenue) %></dd></div><% } %>
-      <div><dt>Photos</dt><dd><%= e.photo_count %><%= e.photos_without_consent ? ` (${e.photos_without_consent} without consent, never public)` : '' %></dd></div>
+      <div><dt>Photos</dt><dd><%= e.photo_count %><%= e.photos_without_consent ? ` (${e.photos_without_consent} without consent — never public)` : e.photo_count ? ' (consent recorded)' : '' %></dd></div>
     </dl>
-    <% if (e.note) { %><p><%= e.note %></p><% } %>
-    <% if (photosByEntry.has(e.entry_id)) { %>
-      <details>
-        <summary>Photos and captions</summary>
-        <% photosByEntry.get(e.entry_id).forEach(photo => { %>
-          <div id="photo-<%= photo.photo_id %>">
-            <a href="/admin/photos/<%= photo.photo_id %>">View photo <%= photo.photo_id %></a>
+    <% if (e.note) { %><p><b>Field note:</b> <%= e.note %></p><% } %>
+    <% if (photosByEntry.has(e.entry_id)) { const entryPhotos = photosByEntry.get(e.entry_id); %>
+      <details style="margin-top:12px">
+        <summary>Photos and captions (<%= entryPhotos.length %>)</summary>
+        <% entryPhotos.forEach(photo => { %>
+          <div id="photo-<%= photo.photo_id %>" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+            <p style="margin:0 0 8px"><a href="/admin/photos/<%= photo.photo_id %>">View photo #<%= photo.photo_id %></a><% if (!photo.caption) { %> <span class="muted small">(no caption yet)</span><% } %></p>
             <% if (canEdit) { %>
               <form method="post" action="/admin/photos/<%= photo.photo_id %>/caption">
                 <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="status" value="<%= status %>">
@@ -43,15 +57,15 @@
                 </div>
                 <button class="btn btn-small" type="submit">Save caption</button>
               </form>
-            <% } else if (photo.caption) { %><p><%= photo.caption %></p><% } %>
+            <% } else if (photo.caption) { %><p style="margin:0"><%= photo.caption %></p><% } %>
           </div>
         <% }) %>
       </details>
     <% } %>
     <% if (canEdit && ['people served', 'business metrics'].includes(e.entry_type)) { %>
-      <details>
+      <details style="margin-top:12px">
         <summary>Edit reported results</summary>
-        <form method="post" action="/admin/field-entries/<%= e.entry_id %>/metrics">
+        <form method="post" action="/admin/field-entries/<%= e.entry_id %>/metrics" style="margin-top:12px">
           <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= e.version %>">
           <% const metrics = e.entry_type === 'people served' ? [['people_served', 'People served', 1]] :
             [['employees', 'Employees', 1], ['hours_worked', 'Hours worked', 0.1], ['monthly_revenue', 'Monthly revenue (SBD)', 0.01]];
@@ -60,17 +74,21 @@
                 <input id="<%= key %>-<%= e.entry_id %>" type="number" name="<%= key %>" value="<%= e[key] ?? '' %>" min="0" step="<%= step %>">
               </div>
           <% } %>
-          <p class="muted small">Corrected results need approval before they count on the public site.</p>
+          <p class="muted small">Saving sets this entry to <b>Pending review</b>. Approve it afterward to update public results.</p>
           <button class="btn btn-small" type="submit">Save for review</button>
         </form>
       </details>
     <% } %>
-    <% if (canEdit && e.review_status === 'pending') { %>
-      <form method="post" action="/admin/field-entries/<%= e.entry_id %>/review" class="row-actions">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn btn-small btn-primary" name="decision" value="approve" type="submit">Approve entry</button>
-        <button class="btn btn-small btn-danger" name="decision" value="reject" type="submit">Reject entry</button>
-      </form>
+    <% if (e.review_status === 'pending') { %>
+      <% if (canEdit) { %>
+        <form method="post" action="/admin/field-entries/<%= e.entry_id %>/review" class="row-actions" style="margin-top:14px">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-small btn-primary" name="decision" value="approve" type="submit">Approve entry</button>
+          <button class="btn btn-small btn-danger" name="decision" value="reject" type="submit">Reject entry</button>
+        </form>
+      <% } else { %>
+        <p class="muted small" style="margin-top:12px">View-only access. An editor or admin must approve or reject this entry.</p>
+      <% } %>
     <% } %>
   </article>
 <% }) %>

@@ -5,38 +5,41 @@
   const desc = k => errors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
   const val = k => values[k] == null ? '' : values[k];
 %>
-<section class="page-head"><div class="wrap"><h1>Contact us</h1><p><%= contact.introduction %></p></div></section>
-<div class="weave" role="presentation"></div>
-<div class="wrap section" style="max-width:760px">
-  <% if (contact.contactName) { %><h2>Contact <%= contact.contactName %></h2><% } %>
-  <p>
-    <% if (contact.email) { %><a href="mailto:<%= contact.email %>"><%= contact.email %></a><br><% } %>
-    <% [contact.phone, contact.alternatePhone].filter(Boolean).forEach(phone => { %>
-      <a href="tel:<%= phone.replace(/[^+0-9]/g, '') %>"><%= phone %></a><br>
-    <% }) %>
-    <% if (contact.streetAddress) { %><%= contact.streetAddress %><br><% } %>
-    <%= contact.postalAddress %>
-  </p>
-  <p>For donations or partnerships, use the <a href="/get-involved#inquiry-form">partnership inquiry form</a>.</p>
-  <h2>Send a general message</h2>
-  <% if (deliveryError) { %>
-    <p class="error-summary" role="alert">Your message could not be sent. Try again or email us directly.</p>
-  <% } %>
-  <% if (Object.keys(errors).length) { %>
-    <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
-      <h2 style="font-size:20px">Please check your message</h2>
-      <ul><% Object.keys(errors).forEach(k => { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
-    </div>
-  <% } %>
-  <form method="post" action="/contact" novalidate>
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
-    <div class="form-grid">
-      <div class="<%= cls('name') %>"><label for="name">Your name</label><input type="text" id="name" name="name" autocomplete="name" required value="<%= val('name') %>" <%- desc('name') %>><%- err('name') %></div>
-      <div class="<%= cls('email') %>"><label for="email">Your email</label><input type="email" id="email" name="email" autocomplete="email" required value="<%= val('email') %>" <%- desc('email') %>><%- err('email') %></div>
-    </div>
-    <div class="<%= cls('message') %>"><label for="message">Message</label><textarea id="message" name="message" required <%- desc('message') %>><%= val('message') %></textarea><%- err('message') %></div>
-    <p><button class="btn btn-primary" type="submit">Send message</button></p>
-  </form>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: 'Contact us', introduction: contact.introduction, photo: 'team', alt: 'The Solomon Rise & Care team together indoors' } }) %>
+<div class="wrap involvement-content inquiry-layout">
+  <section class="inquiry-panel" aria-labelledby="contact-form-title">
+    <h2 id="contact-form-title">Send a general message</h2>
+    <% if (deliveryError) { %>
+      <p class="error-summary" role="alert">Your message could not be sent. Try again or email us directly.</p>
+    <% } %>
+    <% if (Object.keys(errors).length) { %>
+      <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
+        <h3>Please check your message</h3>
+        <ul><% Object.keys(errors).forEach(k => { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
+      </div>
+    <% } %>
+    <form method="post" action="/contact" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <div class="form-grid">
+        <div class="<%= cls('name') %>"><label for="name">Your name</label><input type="text" id="name" name="name" autocomplete="name" required value="<%= val('name') %>" <%- desc('name') %>><%- err('name') %></div>
+        <div class="<%= cls('email') %>"><label for="email">Your email</label><input type="email" id="email" name="email" autocomplete="email" required value="<%= val('email') %>" <%- desc('email') %>><%- err('email') %></div>
+      </div>
+      <div class="<%= cls('message') %>"><label for="message">Message</label><textarea id="message" name="message" required <%- desc('message') %>><%= val('message') %></textarea><%- err('message') %></div>
+      <p><button class="btn btn-primary" type="submit">Send message</button></p>
+    </form>
+  </section>
+  <aside class="inquiry-aside" aria-labelledby="contact-details-title">
+    <h2 id="contact-details-title"><%= contact.contactName ? 'Contact ' + contact.contactName : 'Contact details' %></h2>
+    <p>
+      <% if (contact.email) { %><a href="mailto:<%= contact.email %>"><%= contact.email %></a><br><% } %>
+      <% [contact.phone, contact.alternatePhone].filter(Boolean).forEach(phone => { %>
+        <a href="tel:<%= phone.replace(/[^+0-9]/g, '') %>"><%= phone %></a><br>
+      <% }) %>
+      <% if (contact.streetAddress) { %><%= contact.streetAddress %><br><% } %>
+      <%= contact.postalAddress %>
+    </p>
+    <p>For donations or partnerships, use the <a href="/get-involved#inquiry-form">partnership inquiry form</a>.</p>
+  </aside>
 </div>
 <%- include('../partials/site-footer') %>

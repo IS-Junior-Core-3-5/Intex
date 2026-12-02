@@ -1,6 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>University project board</h1><p data-inline-edit="university-projects.introduction"><%= copy.introduction %></p></div></section>
-<div class="weave" role="presentation"></div>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: 'University project board', introduction: copy.introduction, introductionEdit: 'university-projects.introduction', photo: 'work', alt: 'Community members gathered outside a home in the Solomon Islands' } }) %>
 <div class="wrap section">
   <% problems.forEach(p => { %>
     <article class="card">

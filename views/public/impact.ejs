@@ -1,16 +1,25 @@
 <%- include('../partials/site-header') %>
 <%# Impact: one page with the key indicators, the project map and where the money goes (formerly /impact-map and /accountability). %>
-<section class="page-head"><div class="wrap"><h1>Impact</h1><p data-inline-edit="impact-map.introduction"><%= mapCopy.introduction %></p></div></section>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: 'Impact', introduction: mapCopy.introduction, introductionEdit: 'impact-map.introduction', photo: 'water', alt: 'Four people standing beside a water tank' } }) %>
 
 <section class="wrap section" aria-labelledby="indicators-title">
-  <h2 id="indicators-title">Key indicators</h2>
-  <div class="stat-row">
-    <div class="stat"><b><%= fmtNum(r.students_supported) %></b><span>students supported</span></div>
-    <div class="stat"><b><%= fmtNum(r.people_with_water) %></b><span>people with clean water</span></div>
-    <div class="stat"><b><%= fmtNum(r.water_shelter_sites) %></b><span>water and shelter sites</span></div>
-    <div class="stat"><b><%= fmtNum(r.employed) %></b><span>people employed</span></div>
+  <div class="results-heading">
+    <h2 id="indicators-title">Results at a glance</h2>
+    <p><%= r.as_of ? 'From approved field reports as of ' + fmtDate(r.as_of) + '.' : 'Results will appear as field reports are approved.' %></p>
   </div>
-  <p class="asof">From approved field reports, as of <%= fmtDate(r.as_of) %>. <a href="#how-we-count">How we count</a></p>
+  <% if (r.as_of) { %>
+    <ul class="impact-stats">
+      <li><strong><%= fmtNum(r.students_supported) %></strong><span>students supported</span></li>
+      <li><strong><%= fmtNum(r.people_with_water) %></strong><span>people with clean water</span></li>
+      <li><strong><%= fmtNum(r.water_shelter_sites) %></strong><span>water and shelter sites</span></li>
+      <li><strong><%= fmtNum(r.employed) %></strong><span>people employed</span></li>
+    </ul>
+  <% } %>
+  <nav class="results-links" aria-label="On this page">
+    <a class="home-text-link" href="#map">Project map</a>
+    <a class="home-text-link" href="#money">Where the money goes</a>
+    <a class="home-text-link" href="#how-we-count">How we count results</a>
+  </nav>
 </section>
 
 <section id="map" class="wrap section" aria-labelledby="map-title">
@@ -22,7 +31,7 @@
     <% }) %>
   </nav>
   <div class="map-wrap">
-    <figure style="margin:0">
+    <figure class="impact-map-figure">
       <div id="impact-map" class="map impact-map" role="region" aria-label="Interactive map of projects in the Solomon Islands"
         data-source="/api/impact-map" hidden></div>
       <p id="impact-map-status" class="small muted" role="status" hidden></p>
@@ -34,7 +43,7 @@
       </figcaption>
     </figure>
     <div id="impact-map-results">
-      <h3 id="impact-project-count" aria-live="polite" style="font-size:28px">Projects (<%= projects.length %>)</h3>
+      <h3 id="impact-project-count" aria-live="polite">Projects (<%= projects.length %>)</h3>
       <p id="impact-project-empty" <%= projects.length ? 'hidden' : '' %>>No projects are listed for this filter.</p>
       <ul id="impact-project-list" class="list-rows">
         <% projects.forEach(p => {
@@ -68,12 +77,15 @@
     <p data-inline-edit="accountability.spending"><%= moneyCopy.spending %></p>
     <% if (breakdown.length && moneyCopy.sampleSpendingNote) { %><p class="muted small"><%= moneyCopy.sampleSpendingNote %></p><% } %>
     <% breakdown.forEach(([label, pct]) => { %>
-      <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px"><span><%= label %></span><b><%= pct %>%</b></div><div class="progress"><i style="width:<%= pct %>%"></i></div></div>
+      <div class="impact-spending">
+        <div><span><%= label %></span><b><%= pct %>%</b></div>
+        <div class="progress" aria-hidden="true"><i style="width:<%= pct %>%"></i></div>
+      </div>
     <% }) %>
-    <h2 id="how-we-count" style="margin-top:40px">How we count results</h2>
+    <h2 id="how-we-count">How we count results</h2>
     <p data-inline-edit="accountability.methodology"><%= moneyCopy.methodology %></p>
   </div>
-  <aside>
+  <aside class="impact-documents" aria-label="Reports and governance">
     <div class="card"><h3>Annual reports</h3><p><%= moneyCopy.annualReports %> <a href="<%= moneyCopy.annualReportUrl || '/contact' %>"><%= moneyCopy.annualReportUrl ? 'Open annual report' : 'Contact us' %></a></p></div>
     <div class="card"><h3>Governance documents</h3><p><%= moneyCopy.governance %> <a href="<%= moneyCopy.governanceUrl || '/contact' %>"><%= moneyCopy.governanceUrl ? 'Open governance document' : 'Contact us' %></a></p></div>
   </aside>

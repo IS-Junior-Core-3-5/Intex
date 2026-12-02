@@ -1,8 +1,12 @@
 <%- include('../partials/admin-header') %>
-<h1 style="font-size:32px">Audit log</h1>
-<p class="muted">Every change, publish, export and sign-in. Entries cannot be edited or deleted.</p>
-<div class="scroll"><table class="data">
-  <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Detail</th></tr></thead>
-  <tbody><% rows.forEach(a => { %><tr><td style="white-space:nowrap"><%= new Date(a.created_at).toISOString().replace('T', ' ').slice(0, 16) %> UTC</td><td><%= a.full_name || 'Public form' %></td><td><%= a.action %></td><td><%= a.entity %> <%= a.entity_id || '' %></td><td><%= a.detail || '' %></td></tr><% }) %></tbody>
-</table></div>
+<h1 class="staff-page-title">Audit log</h1>
+<p class="staff-intro">Review recorded changes, publishes, exports, and sign-ins. Times are shown in UTC.</p>
+<% if (!rows.length) { %><p>No activity has been recorded yet.</p><% } else { %>
+  <div class="scroll"><table class="data staff-table">
+    <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">Detail</th></tr></thead>
+    <tbody><% rows.forEach(a => { const timestamp = new Date(a.created_at).toISOString(); %>
+      <tr><td><time datetime="<%= timestamp %>"><%= timestamp.replace('T', ' ').slice(0, 16) %></time></td><td><%= a.full_name || 'Public form' %></td><td><%= a.action %></td><td><%= a.entity %> <%= a.entity_id || '' %></td><td><%= a.detail || '' %></td></tr>
+    <% }) %></tbody>
+  </table></div>
+<% } %>
 <%- include('../partials/admin-footer') %>

@@ -17,15 +17,55 @@ const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'
 
 // ---------- login ----------
 // Email + password only (the team decided two-step sign-in isn't needed for this site).
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
-  handler: (req, res) => res.status(429).render('admin/login', { title: 'Staff sign in', error: 'Too many attempts. Wait 15 minutes and try again.' }) });
+function loginNotice(req) {
+  const returnTo = req.session?.returnTo;
+  if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) return null;
+  if (returnTo === '/field') return 'Sign in to open the Field app.';
+  if (returnTo.startsWith('/admin')) return 'Sign in to continue to the staff portal.';
+  return null;
+}
 
-router.get('/login', (req, res) => res.render('admin/login', { title: 'Staff sign in', error: null }));
+function renderLogin(res, status, { error = null, errors = {}, email = '', returnNotice = null } = {}) {
+  return res.status(status).render('admin/login', {
+    title: 'Staff sign in',
+    error,
+    errors,
+    email,
+    returnNotice,
+  });
+}
+
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  handler: (req, res) => renderLogin(res, 429, {
+    error: 'Too many sign-in attempts. Wait 15 minutes and try again.',
+    email: String(req.body?.email || '').trim(),
+  }) });
+
+router.get('/login', (req, res) => renderLogin(res, 200, { returnNotice: loginNotice(req) }));
 
 router.post('/login', loginLimiter, async (req, res, next) => {
-  const user = await auth.findUserByEmail(req.body.email || '');
-  if (!(await auth.checkPassword(user, req.body.password || ''))) {
-    return res.status(401).render('admin/login', { title: 'Staff sign in', error: 'That email and password don\'t match. Check both and try again.' });
+  const email = String(req.body.email || '').trim();
+  const password = String(req.body.password || '');
+  const errors = {};
+  if (!email) errors.email = 'Enter your staff email address.';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email address, like name@srca.org.';
+  if (!password) errors.password = 'Enter your password.';
+  if (Object.keys(errors).length) {
+    return renderLogin(res, 400, {
+      error: 'Check the highlighted fields and try again.',
+      errors,
+      email,
+      returnNotice: loginNotice(req),
+    });
+  }
+
+  const user = await auth.findUserByEmail(email);
+  if (!(await auth.checkPassword(user, password))) {
+    return renderLogin(res, 401, {
+      error: "That email and password don't match. Check both and try again.",
+      email,
+      returnNotice: loginNotice(req),
+    });
   }
   // Regenerate the session on login so an old session id can't be reused (session fixation).
   const returnTo = req.session.returnTo;
@@ -180,7 +220,10 @@ router.get('/inline-edit/photos', requireRole('editor'), async (req, res) => {
 });
 
 // Forms send back the page they came from (helmet hides the Referer header). Only allow admin paths.
-const safeBack = req => (/^\/admin\/[\w\-/?=&]*$/.test(req.body.back || '') ? req.body.back : '/admin/inquiries');
+const safeBack = req => {
+  const raw = String(req.body.back || '');
+  return /^\/admin\/[\w\-./?=&%+~]*$/.test(raw) && !raw.includes('..') ? raw : '/admin/inquiries';
+};
 
 // ---------- overview (the "meaningful metric" for logged-in users) ----------
 router.get('/', async (req, res) => {
@@ -229,19 +272,34 @@ async function inboxRows(f, userId) {
   return rows.map(r => ({ ...r, waitDays: r.first_response_at ? null : businessDaysSince(r.received_at) }));
 }
 
-// Filters are remembered in a cookie so staff return to the same view.
+// Filters are remembered in a cookie and in query strings so staff return to the same view.
+const INBOX_TABS = ['needs-reply', 'mine', 'all', 'spam'];
+const FILTER_KEYS = ['tab', 'type', 'status', 'pillar', 'owner', 'q'];
+
+function buildFilterQuery(f, overrides = {}) {
+  const merged = { ...f, ...overrides };
+  const params = new URLSearchParams();
+  FILTER_KEYS.forEach(k => {
+    if (merged[k]) params.set(k, String(merged[k]));
+  });
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
 function readFilters(req, res) {
-  const keys = ['tab', 'type', 'status', 'pillar', 'owner', 'q'];
   let f = {};
-  if (keys.some(k => k in req.query)) {
-    keys.forEach(k => { if (req.query[k]) f[k] = String(req.query[k]).slice(0, 60); });
+  if (FILTER_KEYS.some(k => k in req.query)) {
+    FILTER_KEYS.forEach(k => {
+      if (req.query[k]) f[k] = String(req.query[k]).trim().slice(0, 60);
+    });
+    f.tab = INBOX_TABS.includes(f.tab) ? f.tab : 'needs-reply';
     res.cookie('inbox_filters', JSON.stringify(f), { httpOnly: true, sameSite: 'lax', maxAge: 30 * 864e5 });
   } else {
     const raw = (req.headers.cookie || '').match(/(?:^|;\s*)inbox_filters=([^;]+)/);
     try { f = JSON.parse(decodeURIComponent(raw ? raw[1] : '{}')); } catch { f = {}; }
     if (!f || typeof f !== 'object') f = {}; // a cookie of "null" used to crash the inbox with a 500
+    f.tab = INBOX_TABS.includes(f.tab) ? f.tab : 'needs-reply';
   }
-  f.tab = f.tab || 'needs-reply';
   return f;
 }
 
@@ -256,7 +314,9 @@ async function inboxContext(req, res) {
       knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs'),
     ).first(),
   ]);
-  return { f, rows, pillars, staff, counts, STATUSES, TYPES };
+  const filterQuery = buildFilterQuery(f);
+  const tabQuery = tab => buildFilterQuery(f, { tab });
+  return { f, filterQuery, tabQuery, rows, pillars, staff, counts, STATUSES, TYPES };
 }
 
 router.get('/inquiries', async (req, res) => {
@@ -294,9 +354,10 @@ router.get('/inquiries/:id', async (req, res, next) => {
 // Change status or owner. If staff override the AI's suggested owner, log it to measure accuracy.
 router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
+  const filterQuery = buildFilterQuery(readFilters(req, res));
   const row = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
     .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_owner_user_id', 'c.status', 'c.owner_user_id').first();
-  if (!row) return res.redirect('/admin/inquiries');
+  if (!row) return res.redirect(`/admin/inquiries${filterQuery}`);
   const status = STATUSES.includes(req.body.status) ? req.body.status : row.status;
   let owner = /^\d+$/.test(req.body.owner || '') ? Number(req.body.owner) : null;
   // An id that is not an active staff member used to fail the foreign key with a 500; keep the current owner instead.
@@ -309,25 +370,27 @@ router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => 
   }
   await audit(req, 'update', 'contact', row.contact_id, `Status ${row.status} -> ${status}; owner ${row.owner_user_id} -> ${owner}`);
   req.session.flash = 'Saved.';
-  res.redirect(`/admin/inquiries/${id}`);
+  res.redirect(`/admin/inquiries/${id}${filterQuery}`);
 });
 
 router.post('/inquiries/:id/spam', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
+  const filterQuery = buildFilterQuery(readFilters(req, res));
   const isSpam = req.body.spam === 'yes';
   await knex('inquiries').where('inquiry_id', id).update({ is_spam: isSpam });
   await audit(req, isSpam ? 'mark_spam' : 'not_spam', 'inquiry', id);
   req.session.flash = isSpam ? 'Moved to spam.' : 'Moved back to the inbox.';
-  res.redirect(`/admin/inquiries/${id}`);
+  res.redirect(`/admin/inquiries/${id}${filterQuery}`);
 });
 
 // Staff send the (edited) reply. Nothing is ever sent without this click.
 router.post('/inquiries/:id/reply', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
+  const filterQuery = buildFilterQuery(readFilters(req, res));
   const body = String(req.body.reply || '').trim();
   const row = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
     .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_draft_reply', 'c.email', 'c.status').first();
-  if (!row || body.length < 5) { req.session.flash = 'Write a reply before sending.'; return res.redirect(`/admin/inquiries/${id}`); }
+  if (!row || body.length < 5) { req.session.flash = 'Write a reply before sending.'; return res.redirect(`/admin/inquiries/${id}${filterQuery}`); }
   await sendEmail({ to: row.email, subject: 'Reply from Solomon Rise & Care', text: body });
   await knex('inquiries').where('inquiry_id', id).update({ first_response_at: knex.raw('COALESCE(first_response_at, NOW())') });
   if (row.status === 'New') await knex('contacts').where('contact_id', row.contact_id).update({ status: 'Contacted' });
@@ -337,7 +400,7 @@ router.post('/inquiries/:id/reply', requireRole('editor'), async (req, res) => {
   await knex('contact_notes').insert({ contact_id: row.contact_id, user_id: req.session.user.user_id, body: `Sent reply:\n${body}` });
   await audit(req, 'send_reply', 'inquiry', id);
   req.session.flash = 'Reply sent.';
-  res.redirect(`/admin/inquiries/${id}`);
+  res.redirect(`/admin/inquiries/${id}${filterQuery}`);
 });
 
 router.post('/contacts/:id/notes', requireRole('editor'), async (req, res) => {

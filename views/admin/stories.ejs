@@ -1,15 +1,40 @@
 <%- include('../partials/admin-header') %>
-<% const canEdit = user.role !== 'viewer'; %>
-<h1 style="font-size:32px">Consent</h1>
-<p class="muted">Withdrawing consent removes every linked item from the public site at once.</p>
+<% const canEdit = user.role !== 'viewer'; const active = consents.filter(c => !c.withdrawn_at).length; %>
+<h1 class="staff-page-title">Consent</h1>
+<p class="staff-intro">Withdrawing consent removes linked photos and stories from the public site.</p>
+<p class="small"><strong><%= active %> active</strong> · <%= consents.length - active %> withdrawn</p>
 <div class="scroll"><table class="data">
-  <thead><tr><th>Person</th><th>Given</th><th>Guardian (children)</th><th>Recorded by</th><th>Photos</th><th>Status</th></tr></thead>
-  <tbody><% consents.forEach(c => { %>
-    <tr><td><%= c.person_name %><%= c.is_minor ? ' (child)' : '' %></td><td><%= fmtDate(c.given_on) %></td><td><%= c.guardian_name || 'n/a' %></td><td><%= c.recorded_by_name %></td><td><%= c.photos %></td>
-      <td><% if (c.withdrawn_at) { %>Withdrawn <%= fmtDate(c.withdrawn_at) %><% } else if (canEdit) { %>
-        <form method="post" action="/admin/consents/<%= c.consent_id %>/withdraw" data-confirm="Withdraw consent for <%= c.person_name %>? Their photos and stories will be removed from the public site.">
-          <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small btn-danger" type="submit">Withdraw consent for <%= c.person_name %></button></form>
-      <% } else { %>Active<% } %></td></tr>
+  <thead><tr><th>Person</th><th>Given</th><th>Guardian (children)</th><th>Recorded by</th><th>Used in</th><th>Consent status</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody>
+    <% if (!consents.length) { %>
+      <tr><td colspan="7" class="muted">No consent records yet.</td></tr>
+    <% } %>
+    <% consents.forEach(c => { %>
+    <tr>
+      <td><b><%= c.person_name %></b><%= c.is_minor ? ' (child)' : '' %></td>
+      <td><%= fmtDate(c.given_on) %></td>
+      <td><%= c.guardian_name || (c.is_minor ? 'Not recorded' : 'n/a') %></td>
+      <td><%= c.recorded_by_name %></td>
+      <td><%= c.photos %> <%= c.photos === 1 ? 'photo' : 'photos' %></td>
+      <td>
+        <% if (c.withdrawn_at) { %>
+          <span class="status-dot s-rejected">Withdrawn <%= fmtDate(c.withdrawn_at) %> (items removed from public)</span>
+        <% } else { %>
+          <span class="status-dot s-approved">Active</span>
+        <% } %>
+      </td>
+      <td>
+        <% if (c.withdrawn_at) { %>
+          <span class="muted small">No public items</span>
+        <% } else if (canEdit) { %>
+          <form method="post" action="/admin/consents/<%= c.consent_id %>/withdraw" data-confirm="Withdraw consent for <%= c.person_name %>? Their photos and stories will be removed from the public site.">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small btn-danger" type="submit">Withdraw consent for <%= c.person_name %></button>
+          </form>
+        <% } else { %>
+          <span class="muted small">View only</span>
+        <% } %>
+      </td>
+    </tr>
   <% }) %></tbody>
 </table></div>
 <%- include('../partials/admin-footer') %>
