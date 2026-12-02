@@ -317,9 +317,14 @@ code.secret { font-size: 15px; word-break: break-all; background: var(--gray); p
 .f-steps span.on { background: var(--blue); }
 .f-q { font-size: 28px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-bottom: var(--s5); }
-.tile { min-height: 96px; text-align: left; background: var(--white); border: 2px solid var(--line); padding: var(--s3); font: 700 18px/1.2 var(--body); color: var(--ink); cursor: pointer; }
-.tile small { display: block; font-weight: 400; color: var(--ink-2); font-size: 14px; margin-top: 6px; }
-.tile[aria-pressed="true"] { border-color: var(--ink); background: var(--gray); box-shadow: inset 0 0 0 1px var(--ink); }
+/* Field app "Record something" choices: solid dark buttons so they clearly read as tappable. */
+.tile { position: relative; min-height: 104px; text-align: left; background: var(--blue); border: 0; border-bottom: 4px solid var(--ink); padding: var(--s4) 44px var(--s4) var(--s4); font: 700 19px/1.2 var(--body); color: var(--white); cursor: pointer; box-shadow: 0 2px 6px rgb(0 0 0 / 25%); }
+.tile::after { content: "→"; position: absolute; right: var(--s4); top: 50%; transform: translateY(-50%); font-size: 24px; color: var(--gold); }
+.tile small { display: block; font-weight: 400; color: #DDE8F3; font-size: 14px; margin-top: 6px; }
+.tile:hover { background: var(--ink); }
+.tile:active { transform: translateY(2px); border-bottom-width: 2px; box-shadow: none; }
+.tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.tile[aria-pressed="true"] { background: var(--ink); box-shadow: inset 0 0 0 3px var(--gold); }
 .stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: var(--s3); align-items: center; margin-bottom: var(--s4); }
 .stepper button { height: 64px; border: 2px solid var(--ink); background: var(--white); color: var(--ink); font-size: 30px; font-weight: 700; }
 .stepper input { text-align: center; font: 800 44px/1 var(--head); min-height: 64px; }
@@ -355,3 +360,22 @@ main:has(> .paths:last-child) + .site-foot { margin-top: 0; }
 }
 /* Our work list: the goal text sits between the name and the arrow. */
 .bar-row .work-goal { flex: 2 1 280px; font-size: 16px; color: var(--ink-2); }
+
+/* Field app install button (shown until the app is installed on the phone). */
+.f-install-wrap { margin-top: var(--s3); }
+.f-install, .f-top .f-install { width: 100%; min-height: 52px; font-size: 17px; background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.f-install[hidden], .f-install-help[hidden] { display: none; }
+.f-install-help { margin: var(--s2) 0 0; font-size: 15px; }
+.f-app-head + .f-install-wrap { max-width: 560px; margin: 0 auto var(--s4); }
+
+/* CRM: tabs + filters in one bar above the list, list beside the reading pane. */
+.inbox-bar { background: var(--white); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-bottom: 0; }
+.inbox-bar .inbox-tabs { border-bottom: 1px solid var(--line); }
+.inbox-bar + .inbox { border-top: 1px solid var(--line); }
+@media (min-width: 1024px) {
+  .inbox-bar .filters { grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto; align-items: center; }
+  .inbox-bar .filters .wide { grid-column: auto; }
+}
+
+/* Header spans the full window: logo in the top-left corner, buttons in the top-right. */
+.site-head > .wrap.bar { max-width: none; padding-inline: clamp(16px, 2.5vw, 40px); }

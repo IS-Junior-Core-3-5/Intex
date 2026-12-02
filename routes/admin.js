@@ -128,7 +128,7 @@ async function inboxContext(req, res) {
 
 router.get('/inquiries', async (req, res) => {
   const ctx = await inboxContext(req, res);
-  res.render('admin/inbox', { title: 'Inbox', ...ctx, selected: null });
+  res.render('admin/inbox', { title: 'Inquiries (CRM)', ...ctx, selected: null });
 });
 
 router.get('/inquiries/:id', async (req, res, next) => {

@@ -4,6 +4,7 @@
   <h1 class="f-title">Field app</h1>
   <span class="f-chip" id="net" role="status" aria-live="polite">Checking connection</span>
 </div>
+<div class="f-install-wrap"><button type="button" id="install-app" class="btn btn-ochre f-install" hidden>Install app on this phone</button><p id="install-help" class="f-install-help" hidden></p></div>
 <noscript><p class="notice">The field app needs JavaScript turned on.</p></noscript>
 <div id="view"></div>
 <script src="/js/field.js" defer></script>
@@ -16,6 +17,7 @@
   <div class="f-row"><a href="/admin" class="f-link">Staff site</a><span class="f-chip" id="net" role="status" aria-live="polite">Checking connection</span></div>
   <h1 class="f-title">Field app</h1>
   <p class="f-sub"><%= user.full_name %></p>
+  <div class="f-install-wrap"><button type="button" id="install-app" class="btn btn-ochre f-install" hidden>Install app on this phone</button><p id="install-help" class="f-install-help" hidden></p></div>
 </header>
 <div class="weave" role="presentation" style="height:12px;background-size:12px 12px"></div>
 <main id="main" class="f-main"
