@@ -1,5 +1,6 @@
 // Email and the external weather API.
 const nodemailer = require('nodemailer');
+const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
 
 // Email: send through Amazon SES (SMTP) from SRCA's own domain, with SPF/DKIM/DMARC set up
 // in DNS so messages don't land in spam. Without SMTP settings, emails are printed to the log.
@@ -12,7 +13,30 @@ if (process.env.SMTP_HOST) {
   });
 }
 
+let ses;
+async function sendEmailWithSes({ to, subject, text, replyTo }) {
+  const from = process.env.MAIL_FROM?.trim();
+  if (!from) {
+    console.error('SES email unavailable: configure a verified MAIL_FROM address.');
+    return false;
+  }
+  ses ||= new SESv2Client({ region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1', maxAttempts: 1 });
+  try {
+    const response = await ses.send(new SendEmailCommand({
+      FromEmailAddress: from,
+      Destination: { ToAddresses: [to] },
+      Content: { Simple: { Subject: { Data: subject, Charset: 'UTF-8' }, Body: { Text: { Data: text, Charset: 'UTF-8' } } } },
+      ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
+    }), { abortSignal: AbortSignal.timeout(8000) });
+    return Boolean(response.MessageId);
+  } catch (error) {
+    console.error('SES email failed:', error.name);
+    return false;
+  }
+}
+
 async function sendEmail({ to, subject, text, replyTo }) {
+  if (process.env.EMAIL_PROVIDER === 'ses') return sendEmailWithSes({ to, subject, text, replyTo });
   const from = process.env.MAIL_FROM || 'Solomon Rise & Care <hello@srca.org>';
   if (!transport) {
     console.log(`[email not sent: SMTP not configured] to=${to} subject="${subject}"`);

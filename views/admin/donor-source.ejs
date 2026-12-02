@@ -1,0 +1,10 @@
+<%- include('../partials/admin-header') %>
+<p><a href="<%= url %>">Back to donor updates</a></p>
+<h1>Donor update source</h1>
+<dl class="facts">
+  <div><dt>Project</dt><dd><%= entry.project %></dd></div>
+  <div><dt>Approved field entry</dt><dd>#<%= entry.entry_id %></dd></div>
+  <div><dt>Report date</dt><dd><%= fmtDate(entry.entry_date) %></dd></div>
+  <div><dt>Reported result</dt><dd><%= fmtNum(entry.figure) %> <%= metricLabel(entry.entry_type) %></dd></div>
+</dl>
+<%- include('../partials/admin-footer') %>

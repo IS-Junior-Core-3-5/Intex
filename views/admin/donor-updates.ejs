@@ -1,0 +1,69 @@
+<%- include('../partials/admin-header') %>
+<h1>Donor updates</h1>
+<p>Choose a reporting period. Each figure comes from the latest approved report of its kind for that project in the period.</p>
+<% if (error) { %><p class="notice" role="alert"><%= error %></p><% } %>
+<form method="post" action="<%= url %>/generate">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="two-col">
+    <div class="field"><label for="start">Start date</label><input id="start" name="start" type="date" value="<%= values.start || draft?.start || '' %>" required></div>
+    <div class="field"><label for="end">End date</label><input id="end" name="end" type="date" value="<%= values.end || draft?.end || '' %>" required></div>
+  </div>
+  <% if (stories.length) { %>
+  <details <%= values.storyId || values.excerpt ? 'open' : '' %>>
+    <summary>Include a consented story</summary>
+    <div class="field"><label for="story">Published story</label>
+      <select id="story" name="story_id">
+        <option value="">Choose a story from the period</option>
+        <% stories.forEach(story => { %><option value="<%= story.story_id %>" <%= story.story_id === values.storyId ? 'selected' : '' %>><%= story.title %></option><% }) %>
+      </select>
+    </div>
+    <details>
+      <summary>Read the published source stories</summary>
+      <ul class="list-rows"><% stories.forEach(story => { %><li><a href="<%= url %>/stories/<%= story.story_id %>" target="_blank" rel="noopener"><%= story.title %> (opens in a new tab)</a></li><% }) %></ul>
+    </details>
+    <div class="field"><label for="theme">Story theme</label>
+      <select id="theme" name="story_theme"><option value="">Choose a theme</option>
+        <% Object.entries(STORY_THEMES).forEach(([key, label]) => { %><option value="<%= key %>" <%= values.storyTheme === key ? 'selected' : '' %>><%= label %></option><% }) %>
+      </select>
+    </div>
+    <div class="field"><label for="story-excerpt">De-identified story excerpt</label>
+      <textarea id="story-excerpt" name="story_excerpt" maxlength="700"><%= values.excerpt || '' %></textarea>
+      <p class="muted">Remove names, identifying details and figures. The AI provider receives the theme you select. The excerpt stays in this staff session.</p>
+    </div>
+    <label><input type="checkbox" name="screened" value="yes"> I checked the excerpt for identifying details.</label>
+  </details>
+  <% } %>
+  <p><button class="btn btn-primary" type="submit">Generate draft</button></p>
+</form>
+<% if (draft) { %>
+<section class="draft" aria-labelledby="update-title">
+  <h2 id="update-title"><%= draft.approved ? 'Approved donor update' : 'Review donor draft' %></h2>
+  <p class="muted"><%= ({ claude: 'Opening drafted with Claude.', bedrock: 'Opening drafted with Amazon Bedrock.' })[draft.source] || 'Opening supplied by the standard template.' %></p>
+  <% if (draft.approved) { %>
+    <h3><%= draft.subject %></h3>
+    <p style="white-space:pre-wrap"><%= draft.opening %></p>
+  <% } %>
+  <% if (draft.facts.length) { %>
+  <h3>Reported results</h3>
+  <ul class="list-rows">
+    <% draft.facts.forEach(fact => { %>
+    <li><span><%= fact.project %> · <a href="<%= url %>/entries/<%= fact.entry_id %>" aria-label="<%= fmtNum(fact.figure) %> <%= metricLabel(fact.entry_type) %>, source for <%= fact.project %>"><%= fmtNum(fact.figure) %> <%= metricLabel(fact.entry_type) %></a></span></li>
+    <% }) %>
+  </ul>
+  <% } %>
+  <% if (draft.excerpt) { %><h3>From the field</h3><p style="white-space:pre-wrap"><%= draft.excerpt %></p><p><a href="<%= url %>/stories/<%= draft.storyId %>">Review the story source</a></p><% } %>
+  <% if (!draft.approved) { %>
+  <form method="post" action="<%= url %>/approve">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="draft_id" value="<%= draft.id %>">
+    <div class="field"><label for="subject">Subject</label><input id="subject" name="subject" type="text" maxlength="100" value="<%= draft.subject %>" required></div>
+    <div class="field"><label for="opening">Opening</label><textarea id="opening" name="opening" maxlength="900" required><%= draft.opening %></textarea></div>
+    <label><input type="checkbox" name="reviewed" value="yes" required> I verified the figures and reviewed the wording for sharing.</label>
+    <p><button class="btn btn-primary" type="submit">Approve draft</button></p>
+  </form>
+  <% } else { %>
+    <p class="muted">Approved for sharing. Source links require staff sign-in.</p>
+  <% } %>
+</section>
+<% } %>
+<%- include('../partials/admin-footer') %>

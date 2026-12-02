@@ -34,7 +34,11 @@ const knex = makeKnex();
 async function runMigrations() {
   const dir = path.join(__dirname, '..', 'db', 'migrations');
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort() : [];
-  for (const f of files) await knex.raw(fs.readFileSync(path.join(dir, f), 'utf8'));
+  for (const f of files) {
+    const sql = fs.readFileSync(path.join(dir, f), 'utf8');
+    if (usingRds) await knex.raw(sql);
+    else await lite.exec(sql);
+  }
   return files;
 }
 
@@ -61,7 +65,7 @@ async function init() {
     const schema = fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8');
     const seed = fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8');
     await lite.exec(`BEGIN;\n${schema}\n${seed}\nCOMMIT;`);
-  }
+  } else await runMigrations();
   await seedSiteContent(knex);
   console.log(localDbDir ? 'Database: local PostgreSQL saves changes to disk' : 'Database: in-memory PostgreSQL with sample data');
 }

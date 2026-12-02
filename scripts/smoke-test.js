@@ -89,9 +89,9 @@ setTimeout(async () => {
   check(editorLogin.response.status === 302 && editorLogin.response.headers.get('location') === '/',
     'editors land on the public site after sign-in');
   const editorHome = await (await fetch(`${base}/`, { headers: { cookie: editorLogin.cookie } })).text();
-  check(editorHome.includes('id="edit-mode-toggle"') && editorHome.includes('>Sign out</button>')
+  check(editorHome.includes('id="edit-mode-toggle"') && editorHome.includes('>Sign out</button>') && editorHome.includes('href="/admin/donor-updates"')
     && !editorHome.includes('href="/admin/inquiries"') && !editorHome.includes('href="/admin/field-entries"')
-    && !editorHome.includes('href="/admin/stories"'), 'editors see only edit mode and sign out in the site toolbar');
+    && !editorHome.includes('href="/admin/stories"'), 'editors can open donor updates and edit mode from the site toolbar');
 
   // The native Android app signs in through the JSON field API and pushes the same payloads
   // as the browser field app. These checks guard that wire contract.

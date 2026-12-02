@@ -8,12 +8,13 @@ const { knex } = require('../src/db');
 const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
+const { TYPES, VALUES } = require('../src/ai');
 const { sections } = require('../src/site-content');
 
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
 const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
-const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+const editRoles = ['admin', 'editor'];
 
 // ---------- login ----------
 // Two-step sign-in: email + password, then a 6-digit code sent to the person's email or phone.
@@ -390,12 +391,13 @@ async function inboxRows(f, userId) {
   const q = knex('inquiries as i')
     .join('contacts as c', 'c.contact_id', 'i.contact_id')
     .leftJoin('staff_users as u', 'u.user_id', 'c.owner_user_id')
-    .select('i.inquiry_id', 'i.inquiry_type', 'i.message', 'i.received_at', 'i.first_response_at', 'i.ai_value',
+    .select('i.inquiry_id', 'i.inquiry_type', 'i.message', 'i.received_at', 'i.first_response_at', 'i.ai_spam', 'i.spam_reviewed',
       'c.contact_id', 'c.full_name', 'c.organization', 'c.status', 'u.full_name as owner')
     .where('i.is_spam', f.tab === 'spam')
     .orderBy('i.received_at', 'desc')
     .limit(200);
   if (f.tab === 'mine') q.where('c.owner_user_id', userId);
+  if (f.tab === 'flagged') q.where({ 'i.ai_spam': true, 'i.spam_reviewed': false });
   if (f.tab === 'needs-reply') q.whereNull('i.first_response_at').whereNotIn('c.status', ['Closed', 'Partner/Donor']);
   if (TYPES.includes(f.type)) q.where('i.inquiry_type', f.type);
   if (STATUSES.includes(f.status)) q.where('c.status', f.status);
@@ -412,7 +414,7 @@ async function inboxRows(f, userId) {
 }
 
 // Filters are remembered in a cookie and in query strings so staff return to the same view.
-const INBOX_TABS = ['needs-reply', 'mine', 'all', 'spam'];
+const INBOX_TABS = ['needs-reply', 'mine', 'all', 'flagged', 'spam'];
 const FILTER_KEYS = ['tab', 'type', 'status', 'pillar', 'owner', 'q'];
 
 function buildFilterQuery(f, overrides = {}) {
@@ -446,16 +448,17 @@ async function inboxContext(req, res) {
   const f = readFilters(req, res);
   const [rows, pillars, staff, counts] = await Promise.all([
     inboxRows(f, req.session.user.user_id),
-    knex('pillars').select('pillar_id', 'name').orderBy('pillar_id'),
-    knex('staff_users').where('is_active', true).select('user_id', 'full_name').orderBy('full_name'),
+    knex('pillars').select('pillar_id', 'slug', 'name').orderBy('pillar_id'),
+    knex('staff_users').where({ is_active: true, approval_status: 'approved' }).whereIn('role', editRoles).select('user_id', 'full_name').orderBy('full_name'),
     knex('inquiries').select(
       knex.raw('COUNT(*) FILTER (WHERE is_spam)::int AS spam'),
       knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs'),
+      knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND ai_spam AND NOT spam_reviewed)::int AS flagged'),
     ).first(),
   ]);
   const filterQuery = buildFilterQuery(f);
   const tabQuery = tab => buildFilterQuery(f, { tab });
-  return { f, filterQuery, tabQuery, rows, pillars, staff, counts, STATUSES, TYPES };
+  return { f, filterQuery, tabQuery, rows, pillars, staff, counts, STATUSES, TYPES, VALUES };
 }
 
 router.get('/inquiries', async (req, res) => {
@@ -479,35 +482,79 @@ router.get('/inquiries/:id', async (req, res, next) => {
       pillarNames.as('pillars'), supportNames.as('support'))
     .first();
   if (!selected) return next();
-  const [notes, people, history] = await Promise.all([
+  const [notes, people, history, selectedPillars] = await Promise.all([
     knex('contact_notes as n').join('staff_users as u', 'u.user_id', 'n.user_id')
       .where('n.contact_id', selected.contact_id).select('n.body', 'n.created_at', 'u.full_name').orderBy('n.created_at', 'desc'),
     knex('contact_people').where('contact_id', selected.contact_id).orderBy('full_name'),
     knex('inquiries').where('contact_id', selected.contact_id).whereNot('inquiry_id', id)
       .select('inquiry_id', 'inquiry_type', 'received_at').orderBy('received_at', 'desc'),
+    knex('inquiry_pillars').where('inquiry_id', id).pluck('pillar_id'),
   ]);
   const ctx = await inboxContext(req, res);
-  res.render('admin/inbox', { title: selected.full_name, ...ctx, selected: { ...selected, notes, people, history, waitDays: selected.first_response_at ? null : businessDaysSince(selected.received_at) } });
+  const unsent = req.session.unsentReply;
+  const replyDraft = unsent?.id === id ? unsent.body : (selected.first_response_at ? '' : selected.ai_draft_reply || '');
+  res.render('admin/inbox', { title: selected.full_name, ...ctx, selected: {
+    ...selected, notes, people, history, selectedPillars, replyDraft,
+    waitDays: selected.first_response_at ? null : businessDaysSince(selected.received_at),
+  } });
 });
 
-// Change status or owner. If staff override the AI's suggested owner, log it to measure accuracy.
+async function recordOverrides(trx, req, id, changes) {
+  const differing = changes.filter(([, suggested, prior, next, confirmed]) => suggested != null && suggested !== next && (prior !== next || confirmed));
+  const confirmedInPlace = differing.filter(([, , prior, next]) => prior === next).map(([field]) => field);
+  const history = confirmedInPlace.length ? await trx('ai_overrides').where('inquiry_id', id)
+    .whereIn('field_name', confirmedInPlace).select('field_name', 'staff_value') : [];
+  const rows = differing.filter(([field, , prior, next]) => prior !== next ||
+    !history.some(record => record.field_name === field && record.staff_value === (next == null ? null : String(next))))
+    .map(([field, suggested, , next]) => ({
+      inquiry_id: id, field_name: field, ai_value: String(suggested), staff_value: next == null ? null : String(next),
+      user_id: req.session.user.user_id,
+    }));
+  return rows.length ? trx('ai_overrides').insert(rows) : undefined;
+}
+
+// Save the staff decision alongside the original suggestions so both remain comparable.
 router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const filterQuery = buildFilterQuery(readFilters(req, res));
-  const row = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
-    .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_owner_user_id', 'c.status', 'c.owner_user_id').first();
-  if (!row) return res.redirect(`/admin/inquiries${filterQuery}`);
-  const status = STATUSES.includes(req.body.status) ? req.body.status : row.status;
-  let owner = /^\d+$/.test(req.body.owner || '') ? Number(req.body.owner) : null;
-  // An id that is not an active staff member used to fail the foreign key with a 500; keep the current owner instead.
-  if (owner !== null && !(await knex('staff_users').where({ user_id: owner, is_active: true }).first('user_id'))) owner = row.owner_user_id;
-  await knex('contacts').where('contact_id', row.contact_id).update({ status, owner_user_id: owner });
-  if (owner !== row.ai_owner_user_id && owner !== row.owner_user_id) {
-    await knex('ai_overrides').insert({
-      inquiry_id: id, field_name: 'owner', ai_value: String(row.ai_owner_user_id), staff_value: String(owner), user_id: req.session.user.user_id,
-    });
-  }
-  await audit(req, 'update', 'contact', row.contact_id, `Status ${row.status} -> ${status}; owner ${row.owner_user_id} -> ${owner}`);
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return res.redirect(`/admin/inquiries${filterQuery}`);
+  const contactId = await knex.transaction(async trx => {
+    const row = await trx('inquiries').where('inquiry_id', id).forUpdate().first();
+    if (!row) return null;
+    const contact = await trx('contacts').where('contact_id', row.contact_id).forUpdate().first('status', 'owner_user_id');
+    const type = TYPES.includes(req.body.inquiry_type) ? req.body.inquiry_type : row.inquiry_type;
+    const priority = VALUES.includes(req.body.staff_value) ? req.body.staff_value
+      : req.body.staff_value === '' ? row.ai_value : row.staff_value ?? row.ai_value;
+    const status = STATUSES.includes(req.body.status) ? req.body.status : contact.status;
+    let owner = req.body.owner === '' ? null : contact.owner_user_id;
+    const requestedOwner = Number(req.body.owner);
+    if (Number.isInteger(requestedOwner) && requestedOwner > 0 && requestedOwner <= 2147483647 &&
+      await trx('staff_users').where({ user_id: requestedOwner, is_active: true, approval_status: 'approved' }).whereIn('role', editRoles).first('user_id')) {
+      owner = requestedOwner;
+    }
+
+    const currentPillars = await trx('inquiry_pillars as ip').join('pillars as p', 'p.pillar_id', 'ip.pillar_id')
+      .where('ip.inquiry_id', id).orderBy('p.slug').pluck('p.slug');
+    const requested = [req.body.pillars].flat().map(Number).filter(n => Number.isInteger(n) && n > 0 && n <= 2147483647);
+    const picked = req.body.edit_pillars === 'yes' && requested.length
+      ? await trx('pillars').whereIn('pillar_id', requested).orderBy('slug').select('pillar_id', 'slug') : [];
+    const nextPillars = picked.length ? picked.map(p => p.slug) : currentPillars;
+    if (currentPillars.join(',') !== nextPillars.join(',')) {
+      await trx('inquiry_pillars').where('inquiry_id', id).del();
+      await trx('inquiry_pillars').insert(picked.map(p => ({ inquiry_id: id, pillar_id: p.pillar_id })));
+    }
+    await trx('inquiries').where('inquiry_id', id).update({ inquiry_type: type, staff_value: priority === row.ai_value ? null : priority });
+    await trx('contacts').where('contact_id', row.contact_id).update({ status, owner_user_id: owner });
+    await recordOverrides(trx, req, id, [
+      ['type', row.ai_inquiry_type, row.inquiry_type, type, TYPES.includes(req.body.inquiry_type)],
+      ['pillar', row.ai_pillar_slugs?.slice().sort().join(','), currentPillars.join(','), nextPillars.join(','), picked.length > 0],
+      ['value', row.ai_value, row.staff_value ?? row.ai_value, priority],
+      ['owner', row.ai_owner_user_id, contact.owner_user_id, owner, req.body.owner === '' || requestedOwner === owner],
+    ]);
+    return row.contact_id;
+  });
+  if (!contactId) return res.redirect(`/admin/inquiries${filterQuery}`);
+  await audit(req, 'update', 'contact', contactId, `Updated inquiry #${id}`);
   req.session.flash = 'Saved.';
   res.redirect(`/admin/inquiries/${id}${filterQuery}`);
 });
@@ -515,10 +562,20 @@ router.post('/inquiries/:id/update', requireRole('editor'), async (req, res) => 
 router.post('/inquiries/:id/spam', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const filterQuery = buildFilterQuery(readFilters(req, res));
-  const isSpam = req.body.spam === 'yes';
-  await knex('inquiries').where('inquiry_id', id).update({ is_spam: isSpam });
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647 || !['yes', 'no'].includes(req.body.spam)) {
+    return res.redirect(`/admin/inquiries${filterQuery}`);
+  }
+  const isSpam = req.body.spam === 'yes' && req.body.decision !== 'legitimate';
+  const found = await knex.transaction(async trx => {
+    const row = await trx('inquiries').where('inquiry_id', id).forUpdate().first('is_spam', 'ai_spam', 'spam_reviewed');
+    if (!row) return false;
+    await trx('inquiries').where('inquiry_id', id).update({ is_spam: isSpam, spam_reviewed: true });
+    await recordOverrides(trx, req, id, [['spam', row.ai_spam, row.spam_reviewed ? row.is_spam : row.ai_spam, isSpam]]);
+    return true;
+  });
+  if (!found) return res.redirect(`/admin/inquiries${filterQuery}`);
   await audit(req, isSpam ? 'mark_spam' : 'not_spam', 'inquiry', id);
-  req.session.flash = isSpam ? 'Moved to spam.' : 'Moved back to the inbox.';
+  req.session.flash = isSpam ? 'Moved to spam.' : 'Marked as legitimate.';
   res.redirect(`/admin/inquiries/${id}${filterQuery}`);
 });
 
@@ -526,17 +583,38 @@ router.post('/inquiries/:id/spam', requireRole('editor'), async (req, res) => {
 router.post('/inquiries/:id/reply', requireRole('editor'), async (req, res) => {
   const id = Number(req.params.id);
   const filterQuery = buildFilterQuery(readFilters(req, res));
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return res.redirect(`/admin/inquiries${filterQuery}`);
   const body = String(req.body.reply || '').trim();
-  const row = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
-    .where('i.inquiry_id', id).select('i.contact_id', 'i.ai_draft_reply', 'c.email', 'c.status').first();
-  if (!row || body.length < 5) { req.session.flash = 'Write a reply before sending.'; return res.redirect(`/admin/inquiries/${id}${filterQuery}`); }
-  await sendEmail({ to: row.email, subject: 'Reply from Solomon Rise & Care', text: body });
-  await knex('inquiries').where('inquiry_id', id).update({ first_response_at: knex.raw('COALESCE(first_response_at, NOW())') });
-  if (row.status === 'New') await knex('contacts').where('contact_id', row.contact_id).update({ status: 'Contacted' });
-  if (row.ai_draft_reply && body !== row.ai_draft_reply.trim()) {
-    await knex('ai_overrides').insert({ inquiry_id: id, field_name: 'draft_reply', ai_value: 'edited', staff_value: 'edited', user_id: req.session.user.user_id });
+  if (body.length < 5 || body.length > 4000 || req.body.reviewed !== 'yes') {
+    req.session.unsentReply = { id, body: body.slice(0, 4000) };
+    req.session.flash = 'Write and confirm a reviewed reply before sending.';
+    return res.redirect(`/admin/inquiries/${id}${filterQuery}`);
   }
-  await knex('contact_notes').insert({ contact_id: row.contact_id, user_id: req.session.user.user_id, body: `Sent reply:\n${body}` });
+  const delivery = await knex.transaction(async trx => {
+    const row = await trx('inquiries').where('inquiry_id', id).forUpdate().first('contact_id', 'ai_draft_reply', 'first_response_at');
+    if (!row) return 'missing';
+    if (req.body.initial_reply === 'yes' && row.first_response_at) return 'already answered';
+    const contact = await trx('contacts').where('contact_id', row.contact_id).first('email');
+    if (!await sendEmail({ to: contact.email, subject: 'Reply from Solomon Rise & Care', text: body })) return 'failed';
+    if (!row.first_response_at) await trx('inquiries').where('inquiry_id', id).update({ first_response_at: trx.fn.now() });
+    await trx('contacts').where({ contact_id: row.contact_id, status: 'New' }).update({ status: 'Contacted' });
+    if (!row.first_response_at && row.ai_draft_reply && body !== row.ai_draft_reply.trim()) {
+      await recordOverrides(trx, req, id, [['draft_reply', 'original', 'original', 'edited']]);
+    }
+    await trx('contact_notes').insert({ contact_id: row.contact_id, user_id: req.session.user.user_id, body: `Sent reply:\n${body}` });
+    return 'sent';
+  });
+  if (delivery === 'missing') return res.redirect(`/admin/inquiries${filterQuery}`);
+  if (delivery === 'failed') {
+    req.session.unsentReply = { id, body };
+    req.session.flash = 'Could not send the email. Your draft is still here.';
+    return res.redirect(`/admin/inquiries/${id}${filterQuery}`);
+  }
+  if (req.session.unsentReply?.id === id) delete req.session.unsentReply;
+  if (delivery === 'already answered') {
+    req.session.flash = 'A first reply was already sent. Check the notes before sending a follow-up.';
+    return res.redirect(`/admin/inquiries/${id}${filterQuery}`);
+  }
   await audit(req, 'send_reply', 'inquiry', id);
   req.session.flash = 'Reply sent.';
   res.redirect(`/admin/inquiries/${id}${filterQuery}`);

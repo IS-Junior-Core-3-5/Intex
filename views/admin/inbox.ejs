@@ -7,7 +7,7 @@
 <%# Tabs and filters sit in one bar across the top, so the inquiry list starts right beside the reading pane. %>
 <div class="inbox-bar<%= selected ? ' has-selected' : '' %>">
   <nav class="inbox-tabs" aria-label="Inbox views">
-    <% [['needs-reply', `Needs reply (${counts.needs})`], ['mine', 'Mine'], ['all', 'All'], ['spam', `Spam (${counts.spam})`]].forEach(([k, label]) => { %>
+    <% [['needs-reply', `Needs reply (${counts.needs})`], ['mine', 'Mine'], ['all', 'All'], ['flagged', `Spam review (${counts.flagged})`], ['spam', `Spam (${counts.spam})`]].forEach(([k, label]) => { %>
       <a href="/admin/inquiries<%= tabQuery(k) %>" <%- f.tab === k ? 'aria-current="page"' : '' %>><%= label %></a>
     <% }) %>
   </nav>
@@ -23,13 +23,13 @@
 </div>
 <div class="inbox<%= selected ? ' has-selected' : '' %>">
   <section class="inbox-list" aria-label="Inquiries">
-    <% if (!rows.length) { %><p class="empty">Nothing here. New inquiries from the contact form appear in Needs reply.</p><% } %>
+    <% if (!rows.length) { %><p class="empty">Nothing here. New Get Involved inquiries appear in Needs reply.</p><% } %>
     <% rows.forEach(r => { %>
       <a class="item" href="/admin/inquiries/<%= r.inquiry_id %><%= filterQuery %>" <%- selected && selected.inquiry_id === r.inquiry_id ? 'aria-current="true"' : '' %>>
         <div class="r1"><b><%= r.full_name %></b>
           <% if (r.waitDays != null && r.waitDays >= 5) { %><span class="late"><%= r.waitDays %> business days, no reply</span><% } else { %><span class="when"><%= fmtDate(r.received_at) %></span><% } %></div>
         <p><%= r.organization ? r.organization + '. ' : '' %><%= r.message %></p>
-        <p><%= r.inquiry_type %>, <%= r.status %><%= r.owner ? ', ' + r.owner : ', unassigned' %></p>
+        <p><%= r.inquiry_type %>, <%= r.status %><%= r.owner ? ', ' + r.owner : ', unassigned' %><%= r.ai_spam && !r.spam_reviewed ? ', possible spam' : '' %></p>
       </a>
     <% }) %>
   </section>
@@ -50,27 +50,51 @@
       <div><dt>Giving range</dt><dd><%= selected.giving_range || 'n/a' %></dd></div>
       <div><dt>From</dt><dd><%= [selected.state_region, selected.country].filter(Boolean).join(', ') %></dd></div>
       <div><dt>Received</dt><dd><%= fmtDate(selected.received_at) %></dd></div>
-      <div><dt>AI value guess</dt><dd><%= selected.ai_value || 'n/a' %></dd></div>
+      <div><dt>Likely value</dt><dd><%= selected.staff_value || selected.ai_value || 'n/a' %></dd></div>
       <div><dt>Came from page</dt><dd><%= selected.source_page %></dd></div>
     </dl>
     <% if (selected.university_program) { %><p><b>University and program:</b> <%= selected.university_program %></p><% } %>
     <div class="msg"><%= selected.message %></div>
+    <% if (selected.ai_source) { const suggestedPillars = pillars.filter(p => selected.ai_pillar_slugs?.includes(p.slug)).map(p => p.name); %>
+    <div class="notice">
+      <strong><%= selected.ai_source === 'rules' ? 'Suggestions from intake rules' : 'AI suggestions' %></strong>
+      <p>Type: <%= selected.ai_inquiry_type %> · Pillars: <%= suggestedPillars.join(', ') || 'none' %> · Likely value: <%= selected.ai_value %> · Owner: <%= selected.ai_owner_name || 'unassigned' %></p>
+      <% if (selected.ai_spam && !selected.spam_reviewed) { %><p><strong>Possible spam.</strong> Review this message before replying.</p><% } %>
+    </div>
+    <% } %>
 
     <% if (canEdit) { %>
     <form class="draft" method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/reply<%= filterQuery %>">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <div class="top"><label for="reply" style="margin:0">Reply to <%= selected.full_name.split(' ')[0] %></label><span class="muted small"><%= selected.ai_draft_reply ? 'Draft written by AI. Edit it before sending.' : 'Write your reply.' %></span></div>
-      <textarea id="reply" name="reply"><%= selected.ai_draft_reply || '' %></textarea>
+      <% if (!selected.first_response_at) { %><input type="hidden" name="initial_reply" value="yes"><% } %>
+      <% const replyHelp = {
+        bedrock: 'Drafted with Amazon Bedrock. Review and edit before sending.',
+        claude: 'Drafted with Claude. Review and edit before sending.',
+        rules: 'Drafted from a reply template. Review and edit before sending.',
+      }; %>
+      <div class="top"><label for="reply" style="margin:0">Reply to <%= selected.full_name.split(' ')[0] %></label><span class="muted small"><%= !selected.first_response_at && selected.ai_draft_reply ? (replyHelp[selected.reply_source] || 'Review and edit the suggested reply before sending.') : 'Write your reply.' %></span></div>
+      <textarea id="reply" name="reply" maxlength="4000" required><%= selected.replyDraft %></textarea>
+      <label><input type="checkbox" name="reviewed" value="yes" required> I reviewed this reply and approve sending it.</label>
       <div class="row-actions" style="margin-top:12px"><button class="btn btn-primary" type="submit">Send reply</button><span class="muted small">Sends from SRCA's email and marks this inquiry as answered.</span></div>
     </form>
 
-    <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/update<%= filterQuery %>" class="row-actions" style="margin-bottom:24px">
+    <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/update<%= filterQuery %>" style="margin-bottom:24px">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <label for="status" class="sr">Status</label>
-      <select id="status" name="status"><% STATUSES.forEach(s => { %><option <%= selected.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select>
-      <label for="owner" class="sr">Owner</label>
-      <select id="owner" name="owner"><option value="">Unassigned</option><% staff.forEach(s => { %><option value="<%= s.user_id %>" <%= selected.owner_user_id === s.user_id ? 'selected' : '' %>><%= s.full_name %><%= selected.ai_owner_user_id === s.user_id ? ' (AI suggestion)' : '' %></option><% }) %></select>
-      <button class="btn btn-small" type="submit">Save status and owner</button>
+      <input type="hidden" name="edit_pillars" value="yes">
+      <div class="two-col">
+        <div class="field"><label for="status">Status</label>
+          <select id="status" name="status"><% STATUSES.forEach(s => { %><option <%= selected.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
+        <div class="field"><label for="owner">Owner</label>
+          <select id="owner" name="owner"><option value="">Unassigned</option><% staff.forEach(s => { %><option value="<%= s.user_id %>" <%= selected.owner_user_id === s.user_id ? 'selected' : '' %>><%= s.full_name %><%= selected.ai_owner_user_id === s.user_id ? ' (suggested)' : '' %></option><% }) %></select></div>
+        <div class="field"><label for="inquiry-type">Inquiry type</label>
+          <select id="inquiry-type" name="inquiry_type"><% TYPES.forEach(t => { %><option <%= selected.inquiry_type === t ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
+        <div class="field"><label for="staff-value">Likely value</label>
+          <select id="staff-value" name="staff_value"><option value="">Use original suggestion</option><% VALUES.forEach(v => { %><option <%= (selected.staff_value || selected.ai_value) === v ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+      </div>
+      <fieldset class="field"><legend>Pillars</legend>
+        <% pillars.forEach(p => { %><label><input type="checkbox" name="pillars" value="<%= p.pillar_id %>" <%= selected.selectedPillars.includes(p.pillar_id) ? 'checked' : '' %>> <%= p.name %></label><% }) %>
+      </fieldset>
+      <button class="btn btn-small" type="submit">Save triage</button>
     </form>
     <% } %>
 
@@ -105,7 +129,8 @@
         <% if (canEdit) { %>
         <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/spam<%= filterQuery %>" style="margin-top:24px">
           <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="spam" value="<%= selected.is_spam ? 'no' : 'yes' %>">
-          <button class="linkish" type="submit"><%= selected.is_spam ? 'Not spam: move back to inbox' : 'Mark as spam' %></button>
+          <button class="linkish" type="submit"><%= selected.is_spam ? 'Move back to inbox' : 'Mark as spam' %></button>
+          <% if (!selected.is_spam && selected.ai_spam && !selected.spam_reviewed) { %><button class="linkish" type="submit" name="decision" value="legitimate">Mark as legitimate</button><% } %>
         </form>
         <% } %>
       </div>
