@@ -44,7 +44,7 @@
         </div>
       <% } else { %>
         <figure class="pillar-photo">
-          <img src="/img/photos/<%= pillarPhoto %>.jpg" alt="SR&amp;C <%= pillar.name.toLowerCase() %> work in the Solomon Islands" loading="lazy">
+          <img src="/img/photos/<%= pillarPhoto %>.jpg" srcset="/img/photos/<%= pillarPhoto %>-md.jpg 640w, /img/photos/<%= pillarPhoto %>.jpg 1100w" sizes="(max-width: 719px) 100vw, 400px" alt="SR&amp;C <%= pillar.name.toLowerCase() %> work in the Solomon Islands" loading="lazy">
         </figure>
       <% } %>
     </section>
