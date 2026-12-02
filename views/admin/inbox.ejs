@@ -5,7 +5,7 @@
   <% if (user.role === 'admin') { %><a class="btn btn-small" href="/admin/export.csv">Export contacts as CSV</a><% } %>
 </div>
 <%# Tabs and filters sit in one bar across the top, so the inquiry list starts right beside the reading pane. %>
-<div class="inbox-bar">
+<div class="inbox-bar<%= selected ? ' has-selected' : '' %>">
   <nav class="inbox-tabs" aria-label="Inbox views">
     <% [['needs-reply', `Needs reply (${counts.needs})`], ['mine', 'Mine'], ['all', 'All'], ['spam', `Spam (${counts.spam})`]].forEach(([k, label]) => { %>
       <a href="/admin/inquiries?tab=<%= k %>" <%- f.tab === k ? 'aria-current="page"' : '' %>><%= label %></a>
@@ -21,7 +21,7 @@
     <div class="wide row-actions"><button class="btn btn-small btn-primary" type="submit">Apply filters</button><a href="/admin/inquiries?tab=<%= f.tab %>">Clear</a></div>
   </form>
 </div>
-<div class="inbox">
+<div class="inbox<%= selected ? ' has-selected' : '' %>">
   <section class="inbox-list" aria-label="Inquiries">
     <% if (!rows.length) { %><p class="empty">Nothing here. New inquiries from the contact form appear in Needs reply.</p><% } %>
     <% rows.forEach(r => { %>
@@ -38,6 +38,8 @@
   <% if (!selected) { %>
     <p class="empty">Choose an inquiry to read it, reply, and update its status.</p>
   <% } else { %>
+    <%# On phones the list is hidden while reading one inquiry; this link goes back to it. %>
+    <a class="back-link" href="/admin/inquiries?tab=<%= f.tab %>">&larr; All inquiries</a>
     <h2 style="font-size:30px"><%= selected.full_name %></h2>
     <p class="muted"><%= [selected.org_role, selected.organization].filter(Boolean).join(', ') %><%= selected.organization ? '. ' : '' %><a href="mailto:<%= selected.email %>"><%= selected.email %></a><%= selected.phone ? ', ' + selected.phone : '' %></p>
     <% if (selected.waitDays != null && selected.waitDays >= 5) { %><p class="notice"><b>No reply after <%= selected.waitDays %> business days.</b> Send a reply or assign an owner today.</p><% } %>
