@@ -199,3 +199,8 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 - The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
 - Two-step sign-in is back: every staff sign-in needs the password and a one-time code sent by email or text. "Staff sign in" is in the bar at the top of every public page.
 - New staff request an account at `/admin/register`. Requests can't sign in until an admin approves them on **Users and roles** (admins get an email for each request).
+
+## Handoff
+This section is currently a work in progress. Documents about handoff to the client should be linked here.
+### Branding Handoff
+[![](/branding/download_button.svg)](/branding/deliverable_icons.zip)
