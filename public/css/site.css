@@ -317,9 +317,14 @@ code.secret { font-size: 15px; word-break: break-all; background: var(--gray); p
 .f-steps span.on { background: var(--blue); }
 .f-q { font-size: 28px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-bottom: var(--s5); }
-.tile { min-height: 96px; text-align: left; background: var(--white); border: 2px solid var(--line); padding: var(--s3); font: 700 18px/1.2 var(--body); color: var(--ink); cursor: pointer; }
-.tile small { display: block; font-weight: 400; color: var(--ink-2); font-size: 14px; margin-top: 6px; }
-.tile[aria-pressed="true"] { border-color: var(--ink); background: var(--gray); box-shadow: inset 0 0 0 1px var(--ink); }
+/* Field app "Record something" choices: solid dark buttons so they clearly read as tappable. */
+.tile { position: relative; min-height: 104px; text-align: left; background: var(--blue); border: 0; border-bottom: 4px solid var(--ink); padding: var(--s4) 44px var(--s4) var(--s4); font: 700 19px/1.2 var(--body); color: var(--white); cursor: pointer; box-shadow: 0 2px 6px rgb(0 0 0 / 25%); }
+.tile::after { content: "→"; position: absolute; right: var(--s4); top: 50%; transform: translateY(-50%); font-size: 24px; color: var(--gold); }
+.tile small { display: block; font-weight: 400; color: #DDE8F3; font-size: 14px; margin-top: 6px; }
+.tile:hover { background: var(--ink); }
+.tile:active { transform: translateY(2px); border-bottom-width: 2px; box-shadow: none; }
+.tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.tile[aria-pressed="true"] { background: var(--ink); box-shadow: inset 0 0 0 3px var(--gold); }
 .stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: var(--s3); align-items: center; margin-bottom: var(--s4); }
 .stepper button { height: 64px; border: 2px solid var(--ink); background: var(--white); color: var(--ink); font-size: 30px; font-weight: 700; }
 .stepper input { text-align: center; font: 800 44px/1 var(--head); min-height: 64px; }
