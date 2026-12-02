@@ -2,16 +2,17 @@
 <body class="<%= path === '/field' ? 'field-body' : 'pg' + (path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '')) %>">
 <a class="skip" href="#main">Skip to content</a>
 <%
+  const publicSite = !path.startsWith('/admin') && path !== '/field';
   const staffHref = user && user.role === 'admin' ? '/#site-admin-toolbar' : (user ? '/admin' : '/admin/login');
   const staffLabel = user && user.role === 'admin' ? 'Admin menu' : (user ? 'Staff site' : 'Staff sign in');
 %>
-<header class="site-head<%= path === '/' ? ' over' : '' %><%= user && user.role === 'admin' ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
+<header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && user.role === 'admin' ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
-    <a class="brand" href="/">Solomon Rise &amp; Care</a>
+    <a class="brand" href="/" <%- path === '/' ? 'aria-current="page"' : '' %>><% if (publicSite) { %><img class="public-brand-icon" src="/img/icon-192.png" width="42" height="42" alt=""><% } %>Solomon Rise &amp; Care</a>
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
-        <li><a href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>Home</a></li>
+        <% if (!publicSite) { %><li><a href="/">Home</a></li><% } %>
         <li><a href="/about" <%- path.startsWith('/about') ? 'aria-current="page"' : '' %>>About</a></li>
         <li class="nav-dropdown">
           <div class="nav-dropdown-label">
@@ -27,12 +28,13 @@
         <li><a href="/businesses" <%- path.startsWith('/businesses') ? 'aria-current="page"' : '' %>>Businesses</a></li>
         <li><a href="/impact" <%- path.startsWith('/impact') ? 'aria-current="page"' : '' %>>Impact</a></li>
         <li><a href="/contact" <%- path.startsWith('/contact') ? 'aria-current="page"' : '' %>>Contact</a></li>
+        <% if (publicSite) { %><li class="nav-mobile-involve"><a href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a></li><% } %>
         <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li>
       </ul>
     </nav>
     <div class="head-actions">
       <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a>
-      <a class="btn btn-small btn-ochre" href="/get-involved">Get involved</a>
+      <a class="btn btn-small btn-ochre" href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a>
     </div>
   </div>
   <% if (user && user.role === 'admin') { %>
@@ -49,4 +51,4 @@
   class="f-main"
   data-projects='<%= JSON.stringify(projects.map(p => ({ id: p.project_id, name: p.name, pillar: p.pillar, province: p.province }))) %>'
   data-can-record="<%= canRecord ? 'yes' : 'no' %>"
-<% } %>>
+<% } else { %> class="public-main"<% } %>>

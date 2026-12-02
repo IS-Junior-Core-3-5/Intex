@@ -1,6 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>Our businesses</h1><p><%= copy.introduction %></p></div></section>
-<div class="weave" role="presentation"></div>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: 'Our businesses', introduction: copy.introduction, photo: 'cafe', alt: 'A group gathered around a table' } }) %>
 <div class="wrap section">
   <% businesses.forEach(b => {
        const pct = b.monthly_revenue != null && Number(b.monthly_cost_to_run) > 0

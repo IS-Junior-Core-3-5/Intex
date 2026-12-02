@@ -1,17 +1,24 @@
 <%- include('../partials/admin-header') %>
 <% const canEdit = user.role !== 'viewer'; %>
-<h1 style="font-size:32px">Site pages</h1>
-<form method="get" action="/admin/pages" class="card">
-  <div class="field"><label for="page">Content section</label>
-    <select id="page" name="page">
-      <% Object.entries(sections).forEach(([key, section]) => { %><option value="<%= key %>" <%= slug === key ? 'selected' : '' %>><%= section.label %></option><% }) %>
-    </select>
-  </div>
-  <button class="btn btn-small" type="submit">Open section</button>
-</form>
-<h2><%= sections[slug].label %></h2>
-<div class="two-col">
-  <section class="card">
+<div class="toolbar">
+  <h1 class="staff-page-title">Site pages</h1>
+  <details class="staff-section-switcher">
+    <summary>Change section</summary>
+    <nav aria-label="Public site sections">
+      <ul class="staff-directory">
+        <% Object.entries(sections).forEach(([key, section]) => { %>
+          <li><a href="/admin/pages?page=<%= key %>" <%- slug === key ? 'aria-current="page"' : '' %>><%= section.label %></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+  </details>
+</div>
+<div class="staff-workspace">
+  <section class="staff-section" aria-labelledby="editing-section">
+    <h2 id="editing-section"><%= sections[slug].label %></h2>
+    <p class="small"><strong><%= current.status === 'draft' ? 'Draft' : current.status === 'published' ? 'Published' : 'No published version' %></strong>
+      <% if (current.version_id) { %> · Version <%= current.version_id %><% } %>
+    </p>
     <% if (canEdit) { %>
     <form method="post" action="/admin/pages/<%= slug %>/draft">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -36,8 +43,8 @@
         <div class="field"><label for="title">Version title</label><input type="text" id="title" name="title" value="<%= current.title %>" maxlength="160"></div>
         <div class="field"><label for="body">Text <span class="hint">Leave a blank line between paragraphs.</span></label><textarea id="body" name="body" style="min-height:260px" maxlength="20000"><%= current.body %></textarea></div>
       <% } %>
+      <p class="small">Save your edits as a draft, then publish the version from the history when it’s ready.</p>
       <button class="btn btn-primary" type="submit">Save draft</button>
-      <p class="muted small" style="margin-top:8px">Drafts are not public. Publish a version from the history to put it live.</p>
     </form>
     <% } else { %>
       <% if (sections[slug].fields) { %>
@@ -46,12 +53,22 @@
       <p class="muted">Viewers can read published pages.</p>
     <% } %>
   </section>
-  <section>
-    <h2 style="font-size:22px">Version history</h2>
-    <ul class="list-rows">
+  <section class="staff-section" aria-labelledby="version-history">
+    <h2 id="version-history">Version history</h2>
+    <% if (!versions.length) { %><p>No versions saved yet.</p><% } %>
+    <ul class="list-rows staff-version-list">
       <% versions.forEach(v => { %>
-        <li><span><b>Version <%= v.version_id %></b>, <%= v.status %><br><span class="muted small">Saved by <%= v.author %> on <%= fmtDate(v.created_at) %><%= v.publisher ? `. Published by ${v.publisher} on ${fmtDate(v.published_at)}` : '' %></span></span>
-          <span><% if (canEdit && v.status !== 'published') { %><form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small" type="submit">Publish version <%= v.version_id %></button></form><% } %></span></li>
+        <li>
+          <div><strong>Version <%= v.version_id %></strong> · <%= v.status.charAt(0).toUpperCase() + v.status.slice(1) %><br>
+            <span class="small">Saved by <%= v.author %> on <%= fmtDate(v.created_at) %><%= v.publisher ? `. Published by ${v.publisher} on ${fmtDate(v.published_at)}` : '' %></span>
+          </div>
+          <% if (canEdit && v.status !== 'published') { %>
+            <form method="post" action="/admin/pages/versions/<%= v.version_id %>/publish">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-small" type="submit">Publish version <%= v.version_id %></button>
+            </form>
+          <% } %>
+        </li>
       <% }) %>
     </ul>
   </section>

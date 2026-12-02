@@ -1,6 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= copy.heading || title %></h1><p><%= copy.introduction %></p></div></section>
-<div class="weave" role="presentation"></div>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: copy.heading || title, introduction: copy.introduction, photo: 'team', alt: 'The Solomon Rise & Care team together indoors' } }) %>
 <div class="wrap section two-col">
   <div>
     <h2>Our story</h2>

@@ -1,0 +1,14 @@
+<% const { heading, introduction, photo, alt, backToWork } = pageHeading; %>
+<section class="page-head">
+  <div class="wrap page-head-layout">
+    <div>
+      <% if (backToWork) { %><p class="kicker"><a href="/our-work">Our work</a></p><% } %>
+      <h1><%= heading %></h1>
+      <% if (introduction) { %><p><%= introduction %></p><% } %>
+    </div>
+    <img class="page-head-photo" src="/img/photos/<%= photo %>-md.jpg"
+      srcset="/img/photos/<%= photo %>-sm.jpg 360w, /img/photos/<%= photo %>-md.jpg 640w"
+      sizes="(min-width: 1200px) 410px, (min-width: 720px) 36vw, 90vw"
+      width="640" height="480" alt="<%= alt %>">
+  </div>
+</section>

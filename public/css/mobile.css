@@ -5,17 +5,6 @@
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/archivo-latin-600-normal.woff2) format("woff2"); }
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 800; font-display: swap; src: url(/fonts/archivo-latin-800-normal.woff2) format("woff2"); }
 
-/* Phones get 640px header photos (about 50 KB each) instead of the desktop size. */
-@media (max-width: 719px) {
-  .pg-about, .pg-university-projects { --ph: url(/img/photos/team-md.jpg); }
-  .pg-our-work { --ph: url(/img/photos/work-md.jpg); }
-  .pg-our-work-jobs { --ph: url(/img/photos/build-md.jpg); }
-  .pg-our-work-education, [class^="pg-get-involved"] { --ph: url(/img/photos/kids-md.jpg); }
-  .pg-our-work-basic-needs, [class^="pg-impact"] { --ph: url(/img/photos/water-md.jpg); }
-  .pg-businesses, .pg-contact { --ph: url(/img/photos/cafe-md.jpg); }
-}
-
-
 /* ---- Mobile and tablet polish ---- */
 .back-link { display: none; }
 @media (max-width: 1023px) {

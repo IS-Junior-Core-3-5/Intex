@@ -1,6 +1,14 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><p class="kicker">Our work</p><h1><%= pillar.name %></h1><p><%= pillar.goal %></p></div></section>
-<div class="weave" role="presentation"></div>
+<%
+  const pillarPhoto = {
+    education: ['kids', 'Students in green uniforms with adults outside a school'],
+    'basic-needs': ['water', 'Four people standing beside a water tank'],
+    jobs: ['build', 'A small raised building in the Solomon Islands'],
+  }[pillar.slug];
+%>
+<%- include('../partials/photo-page-head', { pageHeading: {
+  heading: pillar.name, introduction: pillar.goal, photo: pillarPhoto[0], alt: pillarPhoto[1], backToWork: true,
+} }) %>
 <div class="wrap section">
   <section aria-labelledby="pillar-program-heading">
     <h2 id="pillar-program-heading">How we help</h2>
@@ -8,8 +16,7 @@
   </section>
   <p class="notice"><b>Illustrative sample content.</b> The goals, project ideas, targets, and stories below are examples for this site draft, not verified program commitments or results.</p>
 
-  <% const pillarPhoto = { education: 'kids', 'basic-needs': 'water', jobs: 'cafe' }[pillar.slug] || 'work';
-     const resultLabel = pillar.slug === 'jobs' ? 'people employed' : (pillar.slug === 'education' ? 'students' : 'people served'); %>
+  <% const resultLabel = pillar.slug === 'jobs' ? 'people employed' : (pillar.slug === 'education' ? 'students' : 'people served'); %>
   <%# Sections follow the brief: goals, projects, photos, success stories, results. %>
   <section class="section" aria-labelledby="pillar-goals-heading">
     <h2 id="pillar-goals-heading">Goals</h2>
@@ -33,21 +40,17 @@
     <% } %>
   </section>
 
-  <div class="pillar-media two-col section">
+  <div class="pillar-media section<%= photos.length ? ' two-col' : '' %>">
+    <% if (photos.length) { %>
     <section aria-labelledby="pillar-photos-heading">
       <h2 id="pillar-photos-heading">Photos</h2>
-      <% if (photos.length) { %>
-        <div class="pillar-photo-grid">
-          <% photos.forEach(photo => { %>
-            <figure class="pillar-photo"><img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
-          <% }) %>
-        </div>
-      <% } else { %>
-        <figure class="pillar-photo">
-          <img src="/img/photos/<%= pillarPhoto %>.jpg" srcset="/img/photos/<%= pillarPhoto %>-md.jpg 640w, /img/photos/<%= pillarPhoto %>.jpg 1100w" sizes="(max-width: 719px) 100vw, 400px" alt="SR&amp;C <%= pillar.name.toLowerCase() %> work in the Solomon Islands" loading="lazy">
-        </figure>
-      <% } %>
+      <div class="pillar-photo-grid">
+        <% photos.forEach(photo => { %>
+          <figure class="pillar-photo"><img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
+        <% }) %>
+      </div>
     </section>
+    <% } %>
 
     <section aria-labelledby="pillar-stories-heading">
       <h2 id="pillar-stories-heading">Success stories</h2>
@@ -79,7 +82,7 @@
 
   <section class="cta-band" aria-label="Get involved">
     <h2>Help with <%= pillar.name.toLowerCase() %></h2>
-    <a class="btn btn-ochre btn-big" href="/get-involved">Get involved</a>
+    <a class="btn btn-ochre" href="/get-involved">Get involved</a>
   </section>
 </div>
 <%- include('../partials/site-footer') %>

@@ -1,15 +1,27 @@
 <%- include('../partials/admin-header') %>
-<h1><%= title %></h1>
-<nav class="path-tabs" aria-label="Content records">
+<h1 class="staff-page-title"><%= title %></h1>
+<nav class="staff-collection-tabs" aria-label="Content records">
   <% Object.entries(collections).forEach(([key, group]) => { %>
     <a href="/admin/content-records/<%= key %>" <%- kind === key ? 'aria-current="page"' : '' %>><%= group.label %></a>
   <% }) %>
 </nav>
-<div class="two-col">
-  <section class="card">
-    <h2><%= id ? 'Record details' : 'New record' %></h2>
+<div class="staff-workspace staff-record-workspace">
+  <section class="staff-section" aria-labelledby="record-list">
+    <div class="toolbar">
+      <h2 id="record-list">Existing records</h2>
+      <% if (user.role !== 'viewer' && id) { %><a href="/admin/content-records/<%= kind %>#record-details">Add a record</a><% } %>
+    </div>
+    <% if (!rows.length) { %><p>No records in this section yet.</p><% } %>
+    <ul class="staff-directory"><% rows.forEach(row => { %>
+      <li><a href="/admin/content-records/<%= kind %>?record=<%= row[collection.id] %>#record-details" <%- id === row[collection.id] ? 'aria-current="page"' : '' %>><%= row[collection.name] %></a></li>
+    <% }) %></ul>
+  </section>
+  <section class="staff-section" aria-labelledby="record-details">
+    <h2 id="record-details"><%= id ? record[collection.name] || 'Record details' : user.role === 'viewer' ? 'Record details' : 'New record' %></h2>
     <% if (errors.length) { %><ul class="error-summary" role="alert"><% errors.forEach(error => { %><li><%= error %></li><% }) %></ul><% } %>
-    <% if (user.role === 'viewer') { %>
+    <% if (user.role === 'viewer' && !id) { %>
+      <p>Choose an existing record to view its details.</p>
+    <% } else if (user.role === 'viewer') { %>
       <dl><% collection.fields.forEach(([key, label, type]) => { %>
         <dt><b><%= label %></b></dt>
         <dd><%= choices[type]?.find(option => String(option.id) === String(record[key]))?.name ?? record[key] ?? '—' %></dd>
@@ -43,17 +55,10 @@
           </div>
         <% }) %>
         <% if (kind === 'businesses') { %><p>To change a business name or start date, edit its project. Employment and revenue come from approved field entries.</p><% } %>
-        <p class="muted small">Saving updates this record wherever it appears on the public site.</p>
+        <p class="small">Changes go live wherever this record appears on the public site when you save.</p>
         <button class="btn btn-primary" type="submit">Save record</button>
       </form>
     <% } %>
-  </section>
-  <section>
-    <h2>Existing records</h2>
-    <% if (user.role !== 'viewer' && id) { %><p><a href="/admin/content-records/<%= kind %>">Add a record</a></p><% } %>
-    <ul class="list-rows"><% rows.forEach(row => { %>
-      <li><a href="/admin/content-records/<%= kind %>?record=<%= row[collection.id] %>" <%- id === row[collection.id] ? 'aria-current="page"' : '' %>><%= row[collection.name] %></a></li>
-    <% }) %></ul>
   </section>
 </div>
 <%- include('../partials/admin-footer') %>
