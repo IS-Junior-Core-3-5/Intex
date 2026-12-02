@@ -128,8 +128,8 @@ Do these in order the first time:
    npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
    ```
 4. Configure and test code delivery before deploying two-step sign-in. For SES, set `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1`, and `MAIL_FROM` to a verified sender. The Beanstalk instance role needs `ses:SendEmail` for that sender's identity. In the SES sandbox, staff recipients also need verification. The app still supports `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` for SMTP. For SMS, the app uses `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM`. Test at least one real administrator and an editor before making the change live.
-   The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The approved demo sender domain is `solomonrise.3-05.is404.net`. Its SES identity and `bounce.solomonrise.3-05.is404.net` custom MAIL FROM domain are pending DNS verification. Publish the SES DKIM CNAMEs, the bounce SPF and MX records, and the DMARC TXT record. Request SES production access and test real sign-in codes, confirmations, and notifications in controlled inboxes.
-   **Existing database?** Take an RDS snapshot and check for legacy Viewer accounts before applying migrations. Migration 002 removes those accounts while preserving linked records and audit names. Run `npm run db:migrate` with the RDS master user before deploying the inquiry assistant. The `srca_app` role lacks schema change privileges.
+   The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The approved demo sender domain is `solomonrise.3-05.is404.net`. SES verified the domain and DKIM. The custom MAIL FROM domain `bounce.solomonrise.3-05.is404.net` still needs its SPF and MX records, and the sender domain needs its DMARC TXT record. For temporary Gmail delivery, use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and an app password in an environment secret. Request SES production access and test real sign-in codes, confirmations, and notifications in controlled inboxes.
+   **Existing database?** Take an RDS snapshot and check for legacy Viewer accounts before applying migrations. Migration 002 removes those accounts while preserving linked records and audit names. Run `npm run db:migrate` with the RDS master user before deploying Contact Us and the inquiry assistant. The `srca_app` role lacks schema change privileges.
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
    - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
@@ -151,6 +151,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Public pages: home, about, our work (per pillar), impact map, businesses, accountability, get involved (3 paths), contact | Done | |
 | Results calculated from approved field data, with as-of date | Done | `public_results` and `business_latest` views in `db/schema.sql` |
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
+| Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
 | Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
 | Staff login and roles (admin/editor) | Done | |
@@ -234,3 +235,8 @@ Keep Pijin rewriting and recorded Pijin help as future work while the team lacks
 - The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
 - Two-step sign-in is back: every staff sign-in needs the password and a one-time code sent by email or text. "Staff sign in" is in the bar at the top of every public page.
 - New staff request an account at `/admin/register`. Requests can't sign in until an admin approves them on **Users and roles** (admins get an email for each request).
+
+## Handoff
+This section is currently a work in progress. Documents about handoff to the client should be linked here.
+### Branding Handoff
+[![](/branding/download_button.svg)](/branding/deliverable_icons.zip)

@@ -18,7 +18,7 @@
   <form id="inquiry-form" method="post" action="/get-involved" novalidate data-inquiry-form aria-labelledby="inquiry-title">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="source_page" value="<%= val('source_page') %>">
-    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <div class="hp" aria-hidden="true"><label for="form-extra-trap">Leave this empty</label><input type="text" id="form-extra-trap" name="form_extra_trap" tabindex="-1" autocomplete="off"></div>
 
     <div class="<%= cls('inquiry_type') %>">
       <label for="inquiry_type">What best describes you?</label>

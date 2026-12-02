@@ -8,12 +8,13 @@ const { knex } = require('../src/db');
 const auth = require('../src/auth');
 const { audit, businessDaysSince } = require('../src/helpers');
 const { fieldWeather, sendEmail } = require('../src/services');
-const { TYPES, VALUES } = require('../src/ai');
+const { TYPES: INQUIRY_TYPES, VALUES } = require('../src/ai');
 const { sections } = require('../src/site-content');
 
 const router = express.Router();
 const { requireStaff, requireRole } = auth;
 const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
+const TYPES = [...INQUIRY_TYPES, 'general'];
 const ROLES = ['admin', 'editor'];
 
 // ---------- login ----------
@@ -400,6 +401,7 @@ async function inboxRows(f, userId) {
   if (f.tab === 'mine') q.where('c.owner_user_id', userId);
   if (f.tab === 'flagged') q.where({ 'i.ai_spam': true, 'i.spam_reviewed': false });
   if (f.tab === 'needs-reply') q.whereNull('i.first_response_at').whereNotIn('c.status', ['Closed', 'Partner/Donor']);
+  if (f.tab === 'general') q.where('i.inquiry_type', 'general');
   if (TYPES.includes(f.type)) q.where('i.inquiry_type', f.type);
   if (STATUSES.includes(f.status)) q.where('c.status', f.status);
   if (/^\d+$/.test(f.pillar || '')) {
@@ -415,7 +417,7 @@ async function inboxRows(f, userId) {
 }
 
 // Filters are remembered in a cookie and in query strings so staff return to the same view.
-const INBOX_TABS = ['needs-reply', 'mine', 'all', 'flagged', 'spam'];
+const INBOX_TABS = ['needs-reply', 'mine', 'all', 'general', 'flagged', 'spam'];
 const FILTER_KEYS = ['tab', 'type', 'status', 'pillar', 'owner', 'q'];
 
 function buildFilterQuery(f, overrides = {}) {
@@ -455,6 +457,7 @@ async function inboxContext(req, res) {
       knex.raw('COUNT(*) FILTER (WHERE is_spam)::int AS spam'),
       knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND first_response_at IS NULL)::int AS needs'),
       knex.raw('COUNT(*) FILTER (WHERE NOT is_spam AND ai_spam AND NOT spam_reviewed)::int AS flagged'),
+      knex.raw("COUNT(*) FILTER (WHERE NOT is_spam AND inquiry_type = 'general')::int AS general"),
     ).first(),
   ]);
   const filterQuery = buildFilterQuery(f);
