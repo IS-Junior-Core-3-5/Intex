@@ -16,7 +16,9 @@ const STATUSES = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Close
 const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
 
 // ---------- login ----------
-// Email + password only (the team decided two-step sign-in isn't needed for this site).
+// Two-step sign-in: email + password, then a 6-digit code sent to the person's email or phone.
+// New staff can request an account; they confirm their email/phone with a code, and an admin
+// must approve the request (and pick the role) before they can sign in.
 function loginNotice(req) {
   const returnTo = req.session?.returnTo;
   if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) return null;
@@ -41,14 +43,42 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHe
     email: String(req.body?.email || '').trim(),
   }) });
 
+// Limits code checks and resends per browser address, on top of the 5-tries-per-code limit.
+const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
+  handler: (req, res) => res.status(429).render('error', { title: 'Too many tries', message: 'Wait 15 minutes and try again.' }) });
+const signupLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  handler: (req, res) => res.status(429).render('error', { title: 'Too many requests', message: 'Too many account requests from this network. Try again in an hour.' }) });
+
+const PENDING_MINUTES = 15;
+const pendingFresh = p => p && Date.now() - p.at < PENDING_MINUTES * 60 * 1000;
+
+function renderCode(res, status, pending, { error = null } = {}) {
+  return res.status(status).render('admin/verify-code', {
+    title: pending.purpose === 'signup' ? 'Confirm your account' : 'Enter your code',
+    purpose: pending.purpose,
+    sentTo: pending.sentTo,
+    devCode: pending.devCode || null,
+    error,
+  });
+}
+
+// Sends a code and remembers (in the session) whose code is waiting. Returns false if nothing could be sent.
+async function startCode(req, user, purpose, extra = {}) {
+  const result = await auth.sendCode(user, purpose);
+  if (!result.sent && !result.devCode) return false;
+  req.session.pendingCode = { userId: user.user_id, purpose, sentTo: result.to, devCode: result.devCode, at: Date.now(), ...extra };
+  return true;
+}
+const sendFailedMessage = 'We could not send your code right now. Try again in a few minutes, or ask an admin to switch your code to email.';
+
 router.get('/login', (req, res) => renderLogin(res, 200, { returnNotice: loginNotice(req) }));
 
-router.post('/login', loginLimiter, async (req, res, next) => {
+router.post('/login', loginLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim();
   const password = String(req.body.password || '');
   const errors = {};
   if (!email) errors.email = 'Enter your staff email address.';
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email address, like name@srca.org.';
+  else if (!auth.validEmail(email)) errors.email = 'Enter a valid email address, like name@srca.org.';
   if (!password) errors.password = 'Enter your password.';
   if (Object.keys(errors).length) {
     return renderLogin(res, 400, {
@@ -67,20 +97,129 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       returnNotice: loginNotice(req),
     });
   }
+  // Only someone with the right password learns the account's status.
+  const state = auth.accountState(user);
+  if (state === 'inactive') return renderLogin(res, 403, { error: 'This account is not active. Ask an SR&C admin for access.', email });
+  if (state === 'pending') return renderLogin(res, 403, { error: 'Your account request is waiting for an admin to approve it. You will get an email when it is approved.', email });
+  if (state === 'unverified') {
+    if (!(await startCode(req, user, 'signup'))) return renderLogin(res, 503, { error: sendFailedMessage, email });
+    return res.redirect('/admin/verify');
+  }
+
+  if (!(await startCode(req, user, 'login', { returnTo: req.session.returnTo }))) {
+    return renderLogin(res, 503, { error: sendFailedMessage, email });
+  }
+  res.redirect('/admin/verify');
+});
+
+router.get('/verify', (req, res) => {
+  const pending = req.session.pendingCode;
+  if (!pendingFresh(pending)) return res.redirect('/admin/login');
+  renderCode(res, 200, pending);
+});
+
+router.post('/verify', codeLimiter, async (req, res, next) => {
+  const pending = req.session.pendingCode;
+  if (!pendingFresh(pending)) {
+    delete req.session.pendingCode;
+    req.session.flash = 'That code request timed out. Sign in again.';
+    return res.redirect('/admin/login');
+  }
+  const result = await auth.verifyCode(pending.userId, pending.purpose, req.body.code);
+  if (result !== 'ok') {
+    await audit(req, 'code_failed', 'staff_user', pending.userId, `Wrong ${pending.purpose} code (${result})`);
+    return renderCode(res, 400, pending, { error: auth.codeMessages[result] });
+  }
+
+  if (pending.purpose === 'signup') {
+    delete req.session.pendingCode;
+    const user = await knex('staff_users').where({ user_id: pending.userId }).first();
+    await audit(req, 'signup_verified', 'staff_user', user.user_id, 'Confirmed contact details; waiting for admin approval');
+    // Tell every active admin there is a request to review (no password or code in the email).
+    const admins = await knex('staff_users').where({ role: 'admin', is_active: true, approval_status: 'approved' }).pluck('email');
+    const link = `${req.protocol}://${req.get('host')}/admin/users`;
+    await Promise.all(admins.map(to => sendEmail({
+      to, subject: 'New SR&C staff account request',
+      text: `${user.full_name} (${user.email}) asked for a staff account.\n\nApprove or reject it here: ${link}`,
+    })));
+    return res.render('admin/request-sent', { title: 'Request sent', name: user.full_name });
+  }
+
+  // Login: the password and the code are both right, so start a fresh signed-in session.
+  const user = await knex('staff_users').where({ user_id: pending.userId, is_active: true, approval_status: 'approved' }).first();
+  if (!user) {
+    delete req.session.pendingCode;
+    return renderLogin(res, 403, { error: 'This account is not active. Ask an SR&C admin for access.' });
+  }
+  const returnTo = pending.returnTo;
   // Regenerate the session on login so an old session id can't be reused (session fixation).
-  const returnTo = req.session.returnTo;
   // Errors inside this callback are outside Express's promise handling, so pass them to next().
   req.session.regenerate(async err => {
     if (err) return next(err);
     try {
       req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
-      await audit(req, 'login', 'staff_user', user.user_id, 'Signed in');
+      await audit(req, 'login', 'staff_user', user.user_id, `Signed in (password + ${user.mfa_method === 'sms' ? 'text' : 'email'} code)`);
       // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
       const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
       const destination = safeReturn === '/field' ? '/field' : (user.role === 'admin' || user.role === 'editor' ? '/' : (safeReturn || '/admin'));
       res.redirect(destination);
     } catch (e) { next(e); }
   });
+});
+
+router.post('/verify/resend', codeLimiter, async (req, res) => {
+  const pending = req.session.pendingCode;
+  if (!pendingFresh(pending)) return res.redirect('/admin/login');
+  if (Date.now() - (pending.resentAt || 0) < 30 * 1000) {
+    return renderCode(res, 429, pending, { error: 'Wait 30 seconds before asking for another code.' });
+  }
+  const user = await knex('staff_users').where({ user_id: pending.userId }).first();
+  if (!user || !(await startCode(req, user, pending.purpose, { returnTo: pending.returnTo, resentAt: Date.now() }))) {
+    return renderCode(res, 503, pending, { error: sendFailedMessage });
+  }
+  req.session.flash = `We sent a new code to your ${req.session.pendingCode.sentTo}.`;
+  res.redirect('/admin/verify');
+});
+
+// ---------- request an account (self sign-up, needs admin approval) ----------
+function renderRegister(res, status, { error = null, errors = {}, values = {} } = {}) {
+  return res.status(status).render('admin/register', { title: 'Request a staff account', error, errors, values, minPassword: auth.MIN_PASSWORD });
+}
+
+router.get('/register', (req, res) => renderRegister(res, 200));
+
+router.post('/register', signupLimiter, async (req, res) => {
+  const values = {
+    full_name: String(req.body.full_name || '').trim().slice(0, 120),
+    email: String(req.body.email || '').trim(),
+    phone: String(req.body.phone || '').trim(),
+    mfa_method: req.body.mfa_method === 'sms' ? 'sms' : 'email',
+  };
+  const password = String(req.body.password || '');
+  const phone = auth.normPhone(values.phone);
+  const errors = {};
+  if (!values.full_name) errors.full_name = 'Enter your full name.';
+  if (!auth.validEmail(values.email)) errors.email = 'Enter a valid email address, like name@srca.org.';
+  if (values.phone && !phone) errors.phone = 'Enter the phone number with its country code, like +677 7412345.';
+  if (values.mfa_method === 'sms' && !values.phone) errors.phone = 'Enter a mobile number to get codes by text.';
+  if (password.length < auth.MIN_PASSWORD) errors.password = `Use at least ${auth.MIN_PASSWORD} characters.`;
+  else if (password !== String(req.body.password_confirm || '')) errors.password_confirm = "The passwords don't match.";
+  if (Object.keys(errors).length) return renderRegister(res, 400, { error: 'Check the highlighted fields and try again.', errors, values });
+
+  const existing = await auth.findUserByEmail(values.email);
+  if (existing) {
+    return renderRegister(res, 409, { error: 'An account with that email already exists. Sign in, or ask an admin to reset it.', errors: { email: 'This email already has an account.' }, values });
+  }
+  const [user] = await knex('staff_users').insert({
+    email: auth.normEmail(values.email), full_name: values.full_name, role: 'viewer',
+    password_hash: await auth.hashPassword(password), is_active: false, approval_status: 'pending',
+    phone, mfa_method: values.mfa_method,
+  }).returning('*');
+  await audit(req, 'signup_requested', 'staff_user', user.user_id, `Account requested (code by ${values.mfa_method})`);
+  if (!(await startCode(req, user, 'signup'))) {
+    return renderRegister(res, 503, { error: 'Your request was saved, but we could not send a code. Sign in later to get a new code.', values });
+  }
+  res.redirect('/admin/verify');
 });
 
 router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
@@ -576,16 +715,103 @@ router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) =>
 });
 
 // ---------- users and audit log (admins) ----------
+const ROLES = ['admin', 'editor', 'viewer'];
+
 router.get('/users', requireRole('admin'), async (req, res) => {
-  const users = await knex('staff_users').select('user_id', 'full_name', 'email', 'role', 'is_active').orderBy('full_name');
-  res.render('admin/users', { title: 'Users and roles', users });
+  const all = await knex('staff_users')
+    .select('user_id', 'full_name', 'email', 'phone', 'role', 'is_active', 'mfa_method', 'approval_status', 'contact_verified_at', 'created_at')
+    .orderBy('full_name');
+  res.render('admin/users', {
+    title: 'Users and roles',
+    pending: all.filter(u => u.approval_status === 'pending'),
+    users: all.filter(u => u.approval_status === 'approved'),
+    rejected: all.filter(u => u.approval_status === 'rejected'),
+    errors: req.session.userFormErrors || {},
+    values: req.session.userFormValues || {},
+    minPassword: auth.MIN_PASSWORD,
+  });
+  delete req.session.userFormErrors;
+  delete req.session.userFormValues;
+});
+
+// Admin creates an account directly. It is approved at once; the person signs in with the
+// temporary password and a code sent to the email/phone given here.
+router.post('/users', requireRole('admin'), async (req, res) => {
+  const values = {
+    full_name: String(req.body.full_name || '').trim().slice(0, 120),
+    email: String(req.body.email || '').trim(),
+    phone: String(req.body.phone || '').trim(),
+    mfa_method: req.body.mfa_method === 'sms' ? 'sms' : 'email',
+    role: ROLES.includes(req.body.role) ? req.body.role : 'viewer',
+  };
+  const password = String(req.body.password || '');
+  const phone = auth.normPhone(values.phone);
+  const errors = {};
+  if (!values.full_name) errors.full_name = 'Enter the full name.';
+  if (!auth.validEmail(values.email)) errors.email = 'Enter a valid email address.';
+  else if (await auth.findUserByEmail(values.email)) errors.email = 'That email already has an account.';
+  if (values.phone && !phone) errors.phone = 'Enter the phone number with its country code, like +677 7412345.';
+  if (values.mfa_method === 'sms' && !values.phone) errors.phone = 'Enter a mobile number to send codes by text.';
+  if (password.length < auth.MIN_PASSWORD) errors.password = `Use at least ${auth.MIN_PASSWORD} characters.`;
+  if (Object.keys(errors).length) {
+    req.session.userFormErrors = errors;
+    req.session.userFormValues = values;
+    return res.redirect('/admin/users#new-user');
+  }
+  const [user] = await knex('staff_users').insert({
+    email: auth.normEmail(values.email), full_name: values.full_name, role: values.role,
+    password_hash: await auth.hashPassword(password), is_active: true, approval_status: 'approved',
+    phone, mfa_method: values.mfa_method, approved_by: req.session.user.user_id, approved_at: knex.fn.now(),
+  }).returning('user_id');
+  await audit(req, 'create_user', 'staff_user', user.user_id, `Created by admin as ${values.role}`);
+  req.session.flash = `Created ${values.full_name}'s account. Give them the temporary password in person or by phone, not by email.`;
+  res.redirect('/admin/users');
+});
+
+router.post('/users/:id/approve', requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const role = ROLES.includes(req.body.role) ? req.body.role : 'viewer';
+  const user = await knex('staff_users').where({ user_id: id, approval_status: 'pending' }).first();
+  if (user) {
+    await knex('staff_users').where({ user_id: id }).update({
+      approval_status: 'approved', is_active: true, role, approved_by: req.session.user.user_id, approved_at: knex.fn.now(),
+    });
+    await audit(req, 'approve_user', 'staff_user', id, `Approved as ${role}`);
+    await sendEmail({
+      to: user.email, subject: 'Your SR&C staff account is approved',
+      text: `Hi ${user.full_name},\n\nAn admin approved your SR&C staff account (${role}). Sign in here: ${req.protocol}://${req.get('host')}/admin/login`,
+    });
+    req.session.flash = `Approved ${user.full_name} as ${role}.`;
+  }
+  res.redirect('/admin/users');
+});
+
+router.post('/users/:id/reject', requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const n = await knex('staff_users').where({ user_id: id, approval_status: 'pending' }).update({ approval_status: 'rejected', is_active: false });
+  if (n) {
+    await audit(req, 'reject_user', 'staff_user', id, 'Account request rejected');
+    req.session.flash = 'Request rejected. That person cannot sign in.';
+  }
+  res.redirect('/admin/users');
 });
 
 router.post('/users/:id/role', requireRole('admin'), async (req, res) => {
   const id = Number(req.params.id);
-  if (['admin', 'editor', 'viewer'].includes(req.body.role) && id !== req.session.user.user_id) {
+  if (ROLES.includes(req.body.role) && id !== req.session.user.user_id) {
     await knex('staff_users').where('user_id', id).update({ role: req.body.role });
     await audit(req, 'change_role', 'staff_user', id, `Role set to ${req.body.role}`);
+  }
+  res.redirect('/admin/users');
+});
+
+// Turn an account off (it is signed out on its next click) or back on. Admins can't turn themselves off.
+router.post('/users/:id/active', requireRole('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const active = req.body.active === 'true';
+  if (id !== req.session.user.user_id) {
+    await knex('staff_users').where({ user_id: id, approval_status: 'approved' }).update({ is_active: active });
+    await audit(req, active ? 'activate_user' : 'deactivate_user', 'staff_user', id, active ? 'Account turned on' : 'Account turned off');
   }
   res.redirect('/admin/users');
 });

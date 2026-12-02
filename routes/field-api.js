@@ -42,6 +42,8 @@ const loginLimiter = rateLimit({
   handler: (req, res) => res.status(429).json({ error: 'too_many_attempts' }),
 });
 
+// Two steps, like the website: POST /login checks the password and sends a code (202 + where it went),
+// then POST /verify with { code } signs in. The code is tied to this session's cookie.
 router.post('/login', loginLimiter, async (req, res) => {
   const email = req.body && req.body.email;
   const password = req.body && req.body.password;
@@ -49,12 +51,29 @@ router.post('/login', loginLimiter, async (req, res) => {
   if (!(await auth.checkPassword(user, password || ''))) {
     return res.status(401).json({ error: 'invalid_credentials' });
   }
+  const state = auth.accountState(user);
+  if (state !== 'ok') return res.status(403).json({ error: state === 'inactive' ? 'account_inactive' : 'account_pending' });
+  const sent = await auth.sendCode(user, 'login');
+  if (!sent.sent && !sent.devCode) return res.status(503).json({ error: 'code_not_sent' });
+  req.session.pendingCode = { userId: user.user_id, purpose: 'login', sentTo: sent.to, at: Date.now() };
+  res.status(202).json({ mfa_required: true, sent_to: sent.to, ...(sent.devCode ? { dev_code: sent.devCode } : {}) });
+});
+
+router.post('/verify', loginLimiter, async (req, res) => {
+  const pending = req.session.pendingCode;
+  if (!pending || pending.purpose !== 'login' || Date.now() - pending.at > 15 * 60 * 1000) {
+    return res.status(401).json({ error: 'code_request_expired' });
+  }
+  const result = await auth.verifyCode(pending.userId, 'login', req.body && req.body.code);
+  if (result !== 'ok') return res.status(401).json({ error: `code_${result}` });
+  const user = await knex('staff_users').where({ user_id: pending.userId, is_active: true, approval_status: 'approved' }).first();
+  if (!user) return res.status(403).json({ error: 'account_inactive' });
   const sessionUser = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
   // Regenerate so an old session id can't be reused (same protection as the browser login).
   req.session.regenerate(async err => {
     if (err) return res.status(500).json({ error: 'session_failed' });
     req.session.user = sessionUser;
-    try { await audit(req, 'login', 'staff_user', user.user_id, 'Signed in from the Android app'); } catch (e) { /* login still succeeds */ }
+    try { await audit(req, 'login', 'staff_user', user.user_id, 'Signed in from the Android app (password + code)'); } catch (e) { /* login still succeeds */ }
     res.json({ user: sessionUser });
   });
 });

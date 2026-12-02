@@ -1,5 +1,5 @@
 // npm test: starts the app on the in-memory database and checks every public page loads.
-// For the full browser test (login + MFA, inbox, 10-entry airplane-mode sync) see TESTING in README.
+// For the full browser test (login + 2-step code, inbox, 10-entry airplane-mode sync) see TESTING in README.
 process.env.PORT = process.env.PORT || '3999';
 delete process.env.RDS_HOSTNAME;
 delete process.env.DATABASE_URL;
@@ -41,10 +41,21 @@ setTimeout(async () => {
       headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ _csrf: token, email, password: 'ChangeMe!2026' }),
     });
-    return { response, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+    // Step 2: the password sends a code. With no email set up locally, the code page shows it (test mode only).
+    if (response.headers.get('location') !== '/admin/verify') return { response, cookie };
+    const codePage = await (await fetch(`${base}/admin/verify`, { headers: { cookie } })).text();
+    const code = codePage.match(/the code is <b>(\d{6})<\/b>/)?.[1];
+    const verified = await fetch(`${base}/admin/verify`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: token, code: code || '' }),
+    });
+    return { response: verified, cookie: verified.headers.get('set-cookie')?.split(';')[0], passwordStep: response };
   }
 
   const adminLogin = await signIn('admin@srca.org');
+  check(adminLogin.passwordStep?.headers.get('location') === '/admin/verify', 'a correct password leads to the 2-step code page, not straight in');
   check(adminLogin.response.status === 302 && adminLogin.response.headers.get('location') === '/',
     'admins land on the public homepage after signing in');
   const adminHome = await (await fetch(`${base}/`, { headers: { cookie: adminLogin.cookie } })).text();
@@ -106,6 +117,11 @@ setTimeout(async () => {
 
   fieldRes = await fieldPost('/api/field/login', { email: 'field@srca.org', password: 'ChangeMe!2026' });
   let fieldBody = await fieldRes.json();
+  check(fieldRes.status === 202 && fieldBody.mfa_required && /^\d{6}$/.test(fieldBody.dev_code || ''), 'field API asks for a 2-step code after the password');
+  fieldRes = await fieldPost('/api/field/verify', { code: '000000' === fieldBody.dev_code ? '111111' : '000000' });
+  check(fieldRes.status === 401, 'field API rejects a wrong code');
+  fieldRes = await fieldPost('/api/field/verify', { code: fieldBody.dev_code });
+  fieldBody = await fieldRes.json();
   check(fieldRes.status === 200 && fieldBody.user && fieldBody.user.role === 'editor', 'field API signs in an editor');
 
   fieldRes = await fieldGet('/api/field/me');

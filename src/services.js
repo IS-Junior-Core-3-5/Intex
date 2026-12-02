@@ -27,6 +27,32 @@ async function sendEmail({ to, subject, text, replyTo }) {
   }
 }
 
+// Text messages (SMS) for two-step sign-in codes, through Twilio's REST API (no extra package needed).
+// Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM (an E.164 number like +15551234567).
+// Without those settings the text is printed to the log instead, like email.
+async function sendSms({ to, text }) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const from = process.env.TWILIO_FROM;
+  if (!sid || !token || !from) {
+    console.log(`[sms not sent: Twilio not configured] to=${String(to).slice(0, -4).replace(/\d/g, '*')}${String(to).slice(-4)}`);
+    return false;
+  }
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+      method: 'POST',
+      headers: { authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` },
+      body: new URLSearchParams({ To: to, From: from, Body: text }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) console.error('SMS failed:', r.status);
+    return r.ok;
+  } catch (err) {
+    console.error('SMS failed:', err.message);
+    return false;
+  }
+}
+
 // External API (IS 403): Open-Meteo weather forecast for field travel. Free, no key.
 // Cached for 30 minutes so we don't call it on every page load.
 const PLACES = { Honiara: [-9.43, 159.95], Auki: [-8.77, 160.70], Gizo: [-8.10, 156.84] };
@@ -48,4 +74,4 @@ async function fieldWeather() {
   }
 }
 
-module.exports = { sendEmail, fieldWeather };
+module.exports = { sendEmail, sendSms, fieldWeather };

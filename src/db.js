@@ -29,10 +29,25 @@ function makeKnex() {
 
 const knex = makeKnex();
 
+// Runs every db/migrations/*.sql file in name order. Each file is safe to run more than once,
+// so existing RDS databases pick up new columns and tables on the next deploy.
+async function runMigrations() {
+  const dir = path.join(__dirname, '..', 'db', 'migrations');
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort() : [];
+  for (const f of files) await knex.raw(fs.readFileSync(path.join(dir, f), 'utf8'));
+  return files;
+}
+
 let ready = null;
 async function init() {
   if (usingRds) {
     await knex.raw('SELECT 1');
+    try {
+      await runMigrations();
+    } catch (err) {
+      // The least-privilege app user can't change tables. Sign-in needs the new columns, so say how to fix it.
+      console.error(`Database migration skipped (${err.message}). Run "npm run db:migrate" once with the RDS master user.`);
+    }
     await seedSiteContent(knex);
     console.log('Database: Knex connected to RDS PostgreSQL');
     return;
@@ -53,4 +68,4 @@ async function init() {
 
 // Knex escapes every value passed to .where(), .insert(), .update() and raw `?` bindings,
 // so user input never becomes part of the SQL text (prevents SQL injection).
-module.exports = { knex, usingRds, ready: () => (ready ||= init()) };
+module.exports = { knex, usingRds, runMigrations, ready: () => (ready ||= init()) };
