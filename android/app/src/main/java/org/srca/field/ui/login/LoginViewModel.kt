@@ -1,0 +1,86 @@
+package org.srca.field.ui.login
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.srca.field.AppContainer
+import org.srca.field.data.SyncWorker
+import org.srca.field.data.remote.ApiResult
+
+class LoginViewModel(private val container: AppContainer) : ViewModel() {
+
+    data class State(
+        val serverUrl: String = "",
+        val email: String = "",
+        val password: String = "",
+        val showServerField: Boolean = false,
+        val loading: Boolean = false,
+        val error: String? = null,
+        val signedIn: Boolean = false,
+    )
+
+    private val _state = MutableStateFlow(State(serverUrl = container.sessionStore.serverUrl))
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    fun setServerUrl(value: String) = _state.update { it.copy(serverUrl = value, error = null) }
+    fun setEmail(value: String) = _state.update { it.copy(email = value, error = null) }
+    fun setPassword(value: String) = _state.update { it.copy(password = value, error = null) }
+    fun toggleServerField() = _state.update { it.copy(showServerField = !it.showServerField) }
+
+    fun signIn() {
+        val current = _state.value
+        if (current.loading) return
+
+        val server = normalizeServerUrl(current.serverUrl)
+        if (server == null) {
+            _state.update { it.copy(error = "Enter the site address, for example https://solomonrise.3-05.is404.net") }
+            return
+        }
+        if (!current.email.contains('@')) {
+            _state.update { it.copy(error = "Enter the email address you use for the staff site.") }
+            return
+        }
+        if (current.password.isEmpty()) {
+            _state.update { it.copy(error = "Enter your password.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            container.sessionStore.serverUrl = server
+            when (val result = container.api.login(server, current.email.trim(), current.password)) {
+                is ApiResult.Ok -> {
+                    container.sessionStore.saveUser(result.value)
+                    _state.update { it.copy(loading = false, signedIn = true) }
+                    SyncWorker.syncNow(container.appContext)
+                }
+                is ApiResult.Failure -> _state.update {
+                    it.copy(loading = false, error = messageFor(result))
+                }
+            }
+        }
+    }
+
+    private fun messageFor(result: ApiResult.Failure): String = when {
+        result.code == 401 -> "That email and password don't match. Check both and try again."
+        result.code == 429 -> "Too many attempts. Wait 15 minutes and try again."
+        result.code == 0 -> "Could not reach the server. Check the address and your connection."
+        result.code >= 500 -> "The server had a problem (${result.code}). Try again shortly."
+        else -> "Sign-in failed (${result.code}). Try again."
+    }
+
+    private fun normalizeServerUrl(raw: String): String? {
+        val trimmed = raw.trim().trimEnd('/')
+        if (trimmed.isEmpty()) return null
+        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+        val uri = runCatching { Uri.parse(withScheme) }.getOrNull() ?: return null
+        if (uri.scheme != "http" && uri.scheme != "https") return null
+        if (uri.host.isNullOrBlank()) return null
+        return withScheme
+    }
+}

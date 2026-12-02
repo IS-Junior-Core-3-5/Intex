@@ -1,0 +1,145 @@
+package org.srca.field.data
+
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.srca.field.data.local.AppDatabase
+import org.srca.field.data.local.EntryEntity
+import org.srca.field.data.local.SyncStatus
+import org.srca.field.data.remote.ApiResult
+import org.srca.field.data.remote.ConsentDto
+import org.srca.field.data.remote.EntryRequest
+import org.srca.field.data.remote.FieldApi
+import org.srca.field.data.remote.MetricsDto
+import org.srca.field.data.remote.PhotoRequest
+
+data class SyncReport(
+    val sent: Int,
+    val failed: Int,
+    val waiting: Int,
+    val signedOut: Boolean,
+    val message: String?,
+)
+
+/**
+ * Pushes the outbox in order, then each entry's photos. The same client UUID is re-sent on
+ * retry, so a dropped connection never duplicates a record. Nothing leaves the encrypted
+ * database until the server answers 2xx.
+ */
+class SyncEngine(
+    private val db: AppDatabase,
+    private val api: FieldApi,
+) {
+    private val dao = db.dao()
+
+    suspend fun sync(): SyncReport = withContext(Dispatchers.IO) {
+        var sent = 0
+        var failed = 0
+        val pending = dao.pendingEntries()
+        if (pending.isEmpty()) return@withContext SyncReport(0, 0, 0, false, null)
+
+        for (entry in pending) {
+            dao.setStatus(entry.clientUuid, SyncStatus.SENDING, null)
+
+            when (val result = api.postEntry(entry.toRequest())) {
+                is ApiResult.Failure -> {
+                    if (result.code == 401) {
+                        dao.setStatus(entry.clientUuid, SyncStatus.SAVED, null)
+                        return@withContext SyncReport(
+                            sent = sent,
+                            failed = failed,
+                            waiting = dao.pendingCount(),
+                            signedOut = true,
+                            message = "Sign in again to send",
+                        )
+                    }
+                    if (result.code == 403) {
+                        dao.finishEntry(entry.clientUuid, SyncStatus.ERROR, "This account cannot record entries.", null)
+                    } else {
+                        dao.setStatus(entry.clientUuid, SyncStatus.SAVED, friendlyError(result))
+                    }
+                    failed++
+                }
+
+                is ApiResult.Ok -> {
+                    val consentId = result.value.consent_id ?: entry.consentId
+                    dao.markEntryAccepted(entry.clientUuid, result.value.entry_id, consentId, SyncStatus.SAVED)
+
+                    var photosOk = true
+                    var photoError: String? = null
+                    for (photo in dao.unsentPhotos(entry.clientUuid)) {
+                        val request = PhotoRequest(
+                            client_uuid = photo.clientUuid,
+                            entry_uuid = entry.clientUuid,
+                            data = "data:image/jpeg;base64," + Base64.encodeToString(photo.bytes, Base64.NO_WRAP),
+                            consent_id = consentId,
+                        )
+                        when (val photoResult = api.postPhoto(request)) {
+                            is ApiResult.Ok -> {
+                                // Clear the bytes only after the office confirms the photo.
+                                dao.markPhotoSent(photo.clientUuid, ByteArray(0))
+                            }
+                            is ApiResult.Failure -> {
+                                photosOk = false
+                                photoError = friendlyError(photoResult)
+                                break
+                            }
+                        }
+                    }
+
+                    if (photosOk) {
+                        dao.finishEntry(entry.clientUuid, SyncStatus.SENT, null, System.currentTimeMillis())
+                    } else {
+                        // Keep the entry queued so the next sync retries only the photos.
+                        dao.finishEntry(entry.clientUuid, SyncStatus.SAVED, photoError ?: "Photos waiting to send", null)
+                        failed++
+                    }
+                    sent++
+                }
+            }
+        }
+
+        SyncReport(
+            sent = sent,
+            failed = failed,
+            waiting = dao.pendingCount(),
+            signedOut = false,
+            message = null,
+        )
+    }
+
+    private fun EntryEntity.toRequest() = EntryRequest(
+        client_uuid = clientUuid,
+        project_id = projectId,
+        entry_type = entryType,
+        entry_date = entryDate,
+        latitude = latitude,
+        longitude = longitude,
+        note = note,
+        metrics = MetricsDto(
+            people_served = peopleServed,
+            employees = employees,
+            hours_worked = hoursWorked,
+            monthly_revenue = monthlyRevenue,
+        ),
+        consent = consentPersonName?.let {
+            ConsentDto(
+                person_name = it,
+                is_minor = consentIsMinor,
+                guardian_name = if (consentIsMinor) consentGuardianName else null,
+            )
+        },
+    )
+
+    private fun friendlyError(result: ApiResult.Failure): String = when (result.error) {
+        "invalid_entry" -> "The office could not read this entry."
+        "invalid_project" -> "That project is no longer active."
+        "metric_out_of_range" -> "One of the numbers is too large."
+        "image_too_large" -> "A photo is too large. Remove it and take another."
+        "entry_not_synced_yet" -> "The entry did not reach the office first. It will retry."
+        "viewer_cannot_record" -> "This account can only view entries."
+        "too_many_attempts" -> "Too many attempts. Wait 15 minutes."
+        null -> if (result.code == 0) "No connection. It will retry." else "Server error (${result.code})."
+        else -> "Server error (${result.code}): ${result.error}"
+    }
+}

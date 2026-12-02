@@ -28,6 +28,11 @@ One Node.js app with three parts, styled with the "Woven" design (Design 2):
 
 Stack: Node.js 20+, Express 5, EJS views, **Knex** for all database queries, PostgreSQL (AWS RDS in production). No front-end framework, so pages stay small on slow 3G.
 
+A native **Android** field app (Kotlin + Jetpack Compose) lives in `android/`. It is an
+offline-first companion to `/field`, uses the same staff accounts and the same
+`/api/field` sync API, and stores entries in an encrypted local database. See
+[`android/README.md`](android/README.md) for build instructions and its current scope.
+
 ## Run it on your laptop (2 minutes)
 
 ```bash
@@ -73,6 +78,7 @@ public/sw.js          Service worker (keeps the field app working offline)
 db/schema.sql         Tables (3NF) + views that calculate public results
 db/seed.sql           Sample data
 db/roles.sql          Least-privilege database roles for RDS
+android/              Native Android field app (Kotlin + Compose); see android/README.md
 scripts/              db-setup.js (load schema on RDS), smoke-test.js (npm test),
                       create-admin.js, check-db.js, check-site.js (see "Checking a deployment")
 .ebextensions/        Elastic Beanstalk settings (health check, NODE_ENV)
@@ -151,6 +157,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Page drafts, publish by editor/admin, version history | Done | Home intro and About text |
 | Audit log of changes and exports | Done | App DB role cannot edit or delete it |
 | Field app: offline, GPS, metrics, photos resized on phone, auto sync, resume | Done | |
+| Native Android field app (Kotlin/Compose, encrypted Room/SQLCipher, WorkManager sync) | Partial | Vertical slice in `android/`: login, projects, 4 entry types, GPS, photos, consent, encrypted outbox, push sync. Pull sync, conflict UI, tombstones and remote wipe still to do |
 | Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
 | Conflicts: both versions kept, staff choose | Partial | Server side works and re-sends no longer duplicate; the phone does not yet send `base_version` and `version` is never incremented |
 | AI triage (value, spam, owner) + draft replies, staff approve, overrides logged | Done | See AI section |
