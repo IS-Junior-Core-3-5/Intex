@@ -289,12 +289,13 @@ body.inline-edit-mode .page-head:hover::after { background: rgb(255 243 196 / 86
 .inline-edit-mode .cover-body [data-page-edit-key], .inline-edit-mode .cover-body [data-inline-edit] { pointer-events: auto; }
 .admin-head .me { display: flex; align-items: center; gap: var(--s3); color: var(--blue-lt); font-size: 15px; }
 .admin-head .me button { color: var(--white); }
-.site-admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 0 clamp(16px, 3vw, 28px); background: var(--blue-lt); color: var(--ink); }
+.site-admin-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 0 clamp(16px, 3vw, 28px); background: var(--blue-lt); color: var(--ink); }
 .site-admin-toolbar .admin-nav { flex: 1 1 100%; gap: var(--s2); }
 .site-admin-toolbar .admin-nav a { min-height: 48px; padding: 0 var(--s3); color: var(--ink); }
 .site-admin-toolbar .me { display: flex; align-items: center; gap: var(--s3); padding-bottom: var(--s2); color: var(--ink); font-size: 15px; }
 .site-admin-toolbar .me form { margin: 0; }
 .site-admin-toolbar .me button { color: var(--blue); }
+.site-admin-toolbar #edit-mode-status { position: absolute; top: 50%; left: 50%; max-width: calc(100% - 32px); overflow: hidden; transform: translate(-50%, -50%); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .site-admin-toolbar .editor-toolbar-spacer { visibility: hidden; pointer-events: none; }
 .site-admin-toolbar nav.editor-toolbar-spacer { min-height: 48px; }
 body.inline-edit-mode .site-admin-toolbar .admin-nav,
