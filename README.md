@@ -49,7 +49,7 @@ Open **Staff site → Site pages** to edit public copy. Save a draft and publish
 
 The app adds missing site content sections to an existing database at startup when an active admin exists. Published copy already in the database is kept. Creating the first admin also adds those sections.
 
-**Demo staff accounts** (password `ChangeMe!2026` for all; change before going live):
+**Demo staff accounts** (password `ChangeMe!2026` for all; change before going live). Sign-in has two steps: the password, then a 6-digit code sent by email or text. Locally, with no email/SMS settings, the code page shows the code (test mode; never in production):
 
 | Email | Role | Can do |
 |---|---|---|
@@ -67,7 +67,7 @@ routes/admin.js       Login, inbox (Lite CRM), field entry review, stories/conse
 routes/field.js       Field app page
 routes/field-api.js   Offline sync API (no duplicates, conflict handling)
 src/db.js             Knex setup: `pg` driver for RDS, PGlite for local in-memory
-src/auth.js           Passwords (bcrypt), role checks
+src/auth.js           Passwords (bcrypt), 2-step codes, sign-up approval, role checks
 src/ai.js             AI triage + draft replies (with rule-based fallback)
 src/services.js       Email (Amazon SES) + weather API (Open-Meteo)
 src/helpers.js        Audit log, CSRF protection, business-day math
@@ -125,7 +125,8 @@ Do these in order the first time:
    npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
    npm run db:create-admin -- viewer@srca.org "Ruth Aleve"    viewer
    ```
-4. Deploy to Beanstalk.
+4. Deploy to Beanstalk. Set the email settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) so sign-in codes arrive; while SES is in sandbox mode it only delivers to verified addresses. For codes by text, also set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM`. Staff accounts need a real email (or phone) to sign in, so the `@srca.org` demo accounts can't sign in on RDS until their codes can be delivered.
+   **Existing database?** Run `npm run db:migrate` once with the RDS master user. It adds the sign-up and 2-step columns and the `verification_codes` table without touching data (the app tries this at startup, but `srca_app` isn't allowed to change tables).
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
    - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
@@ -150,7 +151,8 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot field + keyword check + 5 per 15 min per IP |
 | Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
 | Staff login and roles (admin/editor/viewer) | Done | |
-| MFA for staff | Removed | Team decision: not needed for this site. Passwords are bcrypt-hashed and sign-in is rate limited |
+| MFA for staff | Done | Password + 6-digit code by email (SES) or text (Twilio). Codes expire in 10 min, 5 tries, stored hashed. Field app API uses the same two steps |
+| Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email/phone with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
 | Field entry review: only approved entries go public | Done | |
 | Story/photo consent, guardian consent for children, withdraw removes from site | Done | |
@@ -164,7 +166,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | AI donor update from field data | Not yet | |
 | AI accuracy test on 30+ inquiries | Not yet | Override log is in place to measure it |
 | University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
-| CRUD on all tables | Partial | Inquiries, contacts, notes, entries, stories, consents, pages, user roles. Not yet: projects, businesses, new users |
+| CRUD on all tables | Partial | Inquiries, contacts, notes, entries, stories, consents, pages, user roles. Users: create, approve, turn off, change role. Not yet: projects, businesses |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
 | WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. Needs a full Lighthouse/axe pass |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
@@ -193,4 +195,5 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 
 - All database code uses Knex: `const { knex } = require('../src/db')`, then `knex('table').where(...)`. Use `knex.raw('... ?', [value])` only for SQL Knex can't express, and always pass values as bindings (never build SQL strings from user input).
 - The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
-- Two-step sign-in (MFA) was removed at the team's request. "Staff sign in" is in the bar at the top of every public page.
+- Two-step sign-in is back: every staff sign-in needs the password and a one-time code sent by email or text. "Staff sign in" is in the bar at the top of every public page.
+- New staff request an account at `/admin/register`. Requests can't sign in until an admin approves them on **Users and roles** (admins get an email for each request).
