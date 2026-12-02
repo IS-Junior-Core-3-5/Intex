@@ -8,16 +8,21 @@
     'basic-needs': [r.people_with_water, 'people with clean water'],
     jobs: [r.employed, 'people employed'],
   };
+  const heroZoom = Math.min(2, Math.max(1, Number(copy.heroZoom) || 1));
+  const heroX = Math.min(100, Math.max(0, Number(copy.heroPositionX) || 50));
+  const heroY = Math.min(100, Math.max(0, Number(copy.heroPositionY) || 50));
 %>
-<section class="cover" aria-labelledby="hero-title">
-  <% if (photo) { %>
+<section class="cover" aria-labelledby="hero-title" style="--hero-zoom:<%= heroZoom %>;--hero-x:<%= heroX %>%;--hero-y:<%= heroY %>%">
+  <% if (copy.heroImageData) { %>
+    <img src="<%= copy.heroImageData %>" alt="Homepage banner photo" fetchpriority="high">
+  <% } else if (photo) { %>
     <img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" fetchpriority="high">
   <% } else { %>
     <img src="/img/photos/hero.jpg" alt="SR&amp;C families and staff gathered on a beach in the Solomon Islands" fetchpriority="high">
   <% } %>
   <div class="cover-body">
-    <h1 id="hero-title"><%= copy.heading || 'School. Water. Work.' %></h1>
-    <% if (intro.body) { %><p><%= intro.body %></p><% } %>
+    <h1 id="hero-title" data-inline-edit="home-details.heading"><%= copy.heading || 'School. Water. Work.' %></h1>
+    <% if (intro.body) { %><p data-inline-edit="home-intro.body"><%= intro.body %></p><% } %>
     <div class="cover-ctas">
       <a class="btn btn-ochre" href="/get-involved/donors">Give</a>
       <a class="btn btn-outline-light" href="/get-involved">Partner with us</a>
@@ -37,7 +42,7 @@
   <div class="bar-rows">
     <% Object.entries(pillarPages).forEach(([slug, p]) => { if (!p.name) return; const f = figure[slug]; %>
       <a class="bar-row" href="/our-work/<%= slug %>">
-        <img src="/img/photos/<%= pillarThumbnails[slug] %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
+        <img data-image-key="home-pillar-<%= slug %>" src="/img/photos/<%= pillarThumbnails[slug] %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
         <span class="t"><%= p.name %></span>
         <% if (f) { %><span class="n"><%= fmtNum(f[0]) %> <%= f[1] %></span><% } %>
         <span class="go" aria-hidden="true">→</span>

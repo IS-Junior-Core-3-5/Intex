@@ -1,6 +1,6 @@
 <%- include('../partials/site-header') %>
 <%# Impact: one page with the key indicators, the project map and where the money goes (formerly /impact-map and /accountability). %>
-<section class="page-head"><div class="wrap"><h1>Impact</h1><p><%= mapCopy.introduction %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>Impact</h1><p data-inline-edit="impact-map.introduction"><%= mapCopy.introduction %></p></div></section>
 
 <section class="wrap section" aria-labelledby="indicators-title">
   <h2 id="indicators-title">Key indicators</h2>
@@ -48,7 +48,7 @@
               <% if (p.summary) { %><p class="small"><%= p.summary %></p><% } %>
               <% if (p.photo) { %>
                 <figure class="pillar-photo impact-project-photo">
-                  <img src="/photos/<%= p.photo.photo_id %>" alt="<%= p.photo.caption || ('Photo from ' + p.name) %>" loading="lazy">
+                  <img data-image-key="impact-project-<%= p.project_id %>-<%= p.photo.photo_id %>" src="/photos/<%= p.photo.photo_id %>" alt="<%= p.photo.caption || ('Photo from ' + p.name) %>" loading="lazy">
                   <% if (p.photo.caption) { %><figcaption><%= p.photo.caption %></figcaption><% } %>
                 </figure>
               <% } %>
@@ -65,13 +65,13 @@
 <section id="money" class="wrap section two-col" aria-labelledby="money-title">
   <div>
     <h2 id="money-title">Where the money goes</h2>
-    <p><%= moneyCopy.spending %></p>
+    <p data-inline-edit="accountability.spending"><%= moneyCopy.spending %></p>
     <% if (breakdown.length && moneyCopy.sampleSpendingNote) { %><p class="muted small"><%= moneyCopy.sampleSpendingNote %></p><% } %>
     <% breakdown.forEach(([label, pct]) => { %>
       <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px"><span><%= label %></span><b><%= pct %>%</b></div><div class="progress"><i style="width:<%= pct %>%"></i></div></div>
     <% }) %>
     <h2 id="how-we-count" style="margin-top:40px">How we count results</h2>
-    <p><%= moneyCopy.methodology %></p>
+    <p data-inline-edit="accountability.methodology"><%= moneyCopy.methodology %></p>
   </div>
   <aside>
     <div class="card"><h3>Annual reports</h3><p><%= moneyCopy.annualReports %> <a href="<%= moneyCopy.annualReportUrl || '/contact' %>"><%= moneyCopy.annualReportUrl ? 'Open annual report' : 'Contact us' %></a></p></div>

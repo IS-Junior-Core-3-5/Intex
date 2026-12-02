@@ -39,12 +39,12 @@
       <% if (photos.length) { %>
         <div class="pillar-photo-grid">
           <% photos.forEach(photo => { %>
-            <figure class="pillar-photo"><img src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
+            <figure class="pillar-photo"><img data-image-key="pillar-<%= pillar.slug %>-<%= photo.photo_id %>" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
           <% }) %>
         </div>
       <% } else { %>
         <figure class="pillar-photo">
-          <img src="/img/photos/<%= pillarPhoto %>.jpg" alt="SR&amp;C <%= pillar.name.toLowerCase() %> work in the Solomon Islands" loading="lazy">
+          <img data-image-key="pillar-placeholder-<%= pillar.slug %>" src="/img/photos/<%= pillarPhoto %>.jpg" alt="SR&amp;C <%= pillar.name.toLowerCase() %> work in the Solomon Islands" loading="lazy">
         </figure>
       <% } %>
     </section>

@@ -1,12 +1,12 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1><%= copy.heading || title %></h1><p><%= copy.introduction %></p></div></section>
+<section class="page-head about-page-head"><img class="about-banner-photo" data-crop-x="50" data-crop-y="30" src="/img/photos/team.jpg" alt="" aria-hidden="true"><div class="wrap"><h1 data-inline-edit="about-profile.heading"><%= copy.heading || title %></h1><p data-inline-edit="about-profile.introduction"><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section two-col">
   <div>
     <h2>Our story</h2>
-    <% lines(copy.history).forEach(para => { %><p><%= para %></p><% }) %>
+    <% lines(copy.history).forEach(para => { %><p data-inline-edit="about-profile.history"><%= para %></p><% }) %>
     <h2>Founders and leadership</h2>
-    <% lines(copy.leadership).forEach(para => { %><p><%= para %></p><% }) %>
+    <% lines(copy.leadership).forEach(para => { %><p data-inline-edit="about-profile.leadership"><%= para %></p><% }) %>
     <% if (about.body) { %>
       <h2>From our team</h2>
       <% about.body.split(/\n+/).filter(Boolean).forEach(para => { %><p><%= para %></p><% }) %>

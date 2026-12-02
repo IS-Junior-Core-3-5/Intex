@@ -1,5 +1,5 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>University project board</h1><p><%= copy.introduction %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>University project board</h1><p data-inline-edit="university-projects.introduction"><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <% problems.forEach(p => { %>
@@ -10,6 +10,6 @@
       <a class="btn btn-small btn-primary" href="/get-involved/universities#inquiry-form">Send a team inquiry</a>
     </article>
   <% }) %>
-  <p class="muted" style="margin-top:24px"><%= copy.applicationGuidance %></p>
+  <p class="muted" style="margin-top:24px" data-inline-edit="university-projects.applicationGuidance"><%= copy.applicationGuidance %></p>
 </div>
 <%- include('../partials/site-footer') %>

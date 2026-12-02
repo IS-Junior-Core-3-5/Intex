@@ -1,12 +1,12 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>Our work</h1><p><%= copy.introduction %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>Our work</h1><p data-inline-edit="our-work.introduction"><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <% const thumbs = { education: 'kids', 'basic-needs': 'water', jobs: 'cafe' }; %>
   <div class="bar-rows">
     <% Object.entries(pillarPages).forEach(([slug, p]) => { if (!p.name) return; %>
       <a class="bar-row" href="/our-work/<%= slug %>">
-        <img src="/img/photos/<%= thumbs[slug] || 'work' %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
+        <img data-image-key="work-pillar-<%= slug %>" src="/img/photos/<%= thumbs[slug] || 'work' %>-sm.jpg" alt="" width="160" height="100" loading="lazy">
         <span class="t"><%= p.name %></span>
         <span class="n work-goal"><%= p.goal %></span>
         <span class="go" aria-hidden="true">→</span>

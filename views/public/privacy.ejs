@@ -1,16 +1,16 @@
 <%- include('../partials/site-header') %>
-<section class="page-head"><div class="wrap"><h1>Privacy policy</h1><p><%= copy.introduction %></p></div></section>
+<section class="page-head"><div class="wrap"><h1>Privacy policy</h1><p data-inline-edit="privacy.introduction"><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
   <h2>What we collect</h2>
-  <p><%= copy.whatWeCollect %></p>
+  <p data-inline-edit="privacy.whatWeCollect"><%= copy.whatWeCollect %></p>
   <h2>People in our stories and photos</h2>
-  <p><%= copy.photoAndStoryConsent %></p>
+  <p data-inline-edit="privacy.photoAndStoryConsent"><%= copy.photoAndStoryConsent %></p>
   <h2>Who can see your information</h2>
-  <p><%= copy.access %></p>
+  <p data-inline-edit="privacy.access"><%= copy.access %></p>
   <h2>Cookies</h2>
-  <p><%= copy.cookies %></p>
+  <p data-inline-edit="privacy.cookies"><%= copy.cookies %></p>
   <h2>Your choices</h2>
-  <p><%= copy.choices %> <a href="/contact">Contact us</a></p>
+  <p><span data-inline-edit="privacy.choices"><%= copy.choices %></span> <a href="/contact">Contact us</a></p>
 </div>
 <%- include('../partials/site-footer') %>
