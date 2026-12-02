@@ -266,7 +266,7 @@ fieldset { border: 0; padding: 0; margin: 0 0 var(--s5); }
 .inline-edit-controls button { border: 1px solid var(--blue); border-radius: 4px; padding: 5px 9px; background: white; color: var(--blue); font: inherit; cursor: pointer; }
 .hero-photo-tools { position: fixed; z-index: 1200; inset: 0 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 14px; width: min(380px, 92vw); padding: 24px; border-left: 3px solid var(--gold); background: var(--white); box-shadow: -8px 0 24px rgb(0 0 0 / 22%); overflow-y: auto; pointer-events: auto; }
 .hero-photo-tools[hidden] { display: none; }
-#save-page-changes[hidden] { display: none !important; }
+#save-page-changes[hidden] { display: inline-flex !important; visibility: hidden; pointer-events: none; }
 .hero-photo-tools select { max-width: min(360px, 85vw); padding: 8px; }
 .hero-photo-tools label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 4px; background: var(--white); color: var(--ink); font-size: 13px; }
 .photo-crop-map { position: relative; width: 100%; overflow: hidden; background: #ddd; }
