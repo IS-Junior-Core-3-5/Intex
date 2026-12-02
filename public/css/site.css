@@ -379,3 +379,12 @@ main:has(> .paths:last-child) + .site-foot { margin-top: 0; }
 
 /* Header spans the full window: logo in the top-left corner, buttons in the top-right. */
 .site-head > .wrap.bar { max-width: none; padding-inline: clamp(16px, 2.5vw, 40px); }
+
+/* Opened from the home-screen shortcut (installed app): show only the field app, no website or admin menus. */
+html.installed-app body.field-body .site-head, html.installed-app body.field-body .site-foot,
+html.installed-app body.field-body .skip, html.installed-app body.field-body .f-link { display: none !important; }
+@media (display-mode: standalone) {
+  body.field-body .site-head, body.field-body .site-foot, body.field-body .skip, body.field-body .f-link { display: none !important; }
+}
+/* Admin menu row on small screens: keep each link whole and let the row scroll sideways. */
+.site-admin-toolbar .admin-nav a { flex: none; }
