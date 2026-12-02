@@ -173,6 +173,19 @@ router.post('/entries', async (req, res) => {
   res.json({ entry_id: result.entry_id, status: result.status, consent_id: result.consentId || null, version: result.version });
 });
 
+// Lets the phone fetch the current server version before editing an entry it synced earlier.
+// The version is required as base_version so an edit cannot silently overwrite an office change.
+router.get('/entries/:uuid', async (req, res) => {
+  if (!UUID.test(req.params.uuid || '')) return res.status(422).json({ error: 'invalid_entry' });
+  const row = await knex('field_entries').where('client_uuid', req.params.uuid)
+    .select('entry_id', 'version', 'recorded_by').first();
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  if (row.recorded_by !== req.session.user.user_id && req.session.user.role !== 'admin') {
+    return res.status(403).json({ error: 'forbidden' });
+  }
+  res.json({ entry_id: row.entry_id, version: row.version });
+});
+
 // Photos upload separately and resume if interrupted. Images arrive already resized on the phone.
 router.post('/photos', async (req, res) => {
   const p = req.body || {};

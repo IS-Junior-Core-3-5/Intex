@@ -133,6 +133,26 @@ setTimeout(async () => {
   });
   check(fieldRes.status === 422, 'field API rejects an impossible date');
 
+  fieldRes = await fieldGet(`/api/field/entries/${entryBody.client_uuid}`);
+  fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.version >= 1, 'field API returns the entry version for edits');
+  const entryVersion = fieldBody.version;
+
+  fieldRes = await fieldPost('/api/field/entries', {
+    ...entryBody, note: 'Edited by the automated smoke test.', base_version: entryVersion,
+  });
+  fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.status === 'updated' && fieldBody.version === entryVersion + 1,
+    'field API applies an edit made against the current version');
+
+  // A phone that missed the office change must not overwrite it: the edit is kept alongside.
+  fieldRes = await fieldPost('/api/field/entries', {
+    ...entryBody, note: 'Stale edit from a phone that missed the office change.', base_version: entryVersion,
+  });
+  fieldBody = await fieldRes.json();
+  check(fieldRes.status === 200 && fieldBody.status === 'conflict',
+    'field API keeps a stale edit as a conflict instead of overwriting');
+
   const oldCookie = fieldCookie;
   fieldRes = await fieldPost('/api/field/logout', {});
   check(fieldRes.status === 200, 'field API signs out');

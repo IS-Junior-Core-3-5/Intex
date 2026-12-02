@@ -70,6 +70,7 @@ import java.util.Locale
 fun HomeScreen(
     container: AppContainer,
     onRecord: (EntryType) -> Unit,
+    onEdit: (EntryEntity) -> Unit,
     onSignedOut: () -> Unit,
 ) {
     val vm: HomeViewModel = viewModel(
@@ -173,10 +174,15 @@ fun HomeScreen(
                     }
                 }
 
+                val canEdit = state.user?.canRecord != false
                 item {
                     SectionHeading(
                         "Waiting to send (${state.waiting})",
-                        if (state.waiting == 0) "Nothing waiting. Saved entries appear here until the office receives them." else null,
+                        when {
+                            state.waiting == 0 -> "Nothing waiting. Saved entries appear here until the office receives them."
+                            canEdit -> "Tap an entry to edit it."
+                            else -> null
+                        },
                     )
                 }
 
@@ -184,7 +190,9 @@ fun HomeScreen(
                 if (waiting.isEmpty()) {
                     item { EmptyLine("Nothing waiting.") }
                 } else {
-                    items(waiting, key = { it.clientUuid }) { entry -> EntryRow(entry) }
+                    items(waiting, key = { it.clientUuid }) { entry ->
+                        EntryRow(entry, canEdit = canEdit, onEdit = { onEdit(entry) })
+                    }
                     item {
                         TextButton(onClick = vm::sendNow, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text("Send now", color = Blue, fontWeight = FontWeight.Bold)
@@ -193,13 +201,22 @@ fun HomeScreen(
                 }
 
                 item {
-                    SectionHeading("Sent recently", null)
+                    SectionHeading(
+                        "Sent to the office",
+                        if (canEdit && state.entries.any { it.status == SyncStatus.SENT }) {
+                            "Tap an entry to edit it. Edits go back for review."
+                        } else {
+                            null
+                        },
+                    )
                 }
-                val sent = state.entries.filter { it.status == SyncStatus.SENT }.take(5)
+                val sent = state.entries.filter { it.status == SyncStatus.SENT }
                 if (sent.isEmpty()) {
                     item { EmptyLine("Nothing sent yet.") }
                 } else {
-                    items(sent, key = { it.clientUuid }) { entry -> EntryRow(entry) }
+                    items(sent, key = { it.clientUuid }) { entry ->
+                        EntryRow(entry, canEdit = canEdit, onEdit = { onEdit(entry) })
+                    }
                 }
             }
         }
@@ -348,8 +365,9 @@ private fun EmptyLine(text: String) {
 }
 
 @Composable
-private fun EntryRow(entry: EntryEntity) {
+private fun EntryRow(entry: EntryEntity, canEdit: Boolean, onEdit: () -> Unit) {
     Card(
+        onClick = { if (canEdit) onEdit() },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(containerColor = Paper),
         border = BorderStroke(1.dp, Line),
@@ -364,6 +382,15 @@ private fun EntryRow(entry: EntryEntity) {
                     modifier = Modifier.weight(1f),
                 )
                 StatusChip(entry.status)
+                if (canEdit) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit entry",
+                        tint = Blue,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(2.dp))
             Text(

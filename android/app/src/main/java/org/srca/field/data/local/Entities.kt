@@ -40,6 +40,9 @@ data class EntryEntity(
     val status: String,
     val error: String?,
     val serverEntryId: Long?,
+    // Version last confirmed by the office. Edits send this as base_version so a phone
+    // edit cannot overwrite a change made on the web site.
+    val serverVersion: Int? = null,
     val consentId: Long?,
     val photoCount: Int,
     val createdAt: Long,
