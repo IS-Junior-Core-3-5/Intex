@@ -12,6 +12,7 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "db:setup": "node scripts/db-setup.js",
+    "db:migrate": "node scripts/db-migrate.js",
     "db:create-admin": "node scripts/create-admin.js",
     "check:site": "node scripts/check-site.js",
     "check:db": "node scripts/check-db.js",
