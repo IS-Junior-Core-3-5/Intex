@@ -272,6 +272,20 @@ router.get('/field-entries', async (req, res) => {
     if (!photosByEntry.has(photo.entry_id)) photosByEntry.set(photo.entry_id, []);
     photosByEntry.get(photo.entry_id).push(photo);
   }
+  // Conflicts: load the other version of each entry so staff can compare them side by side.
+  const otherIds = new Set();
+  for (const e of entries) if (e.conflict_of) otherIds.add(e.conflict_of);
+  const children = await knex('field_entries').whereIn('conflict_of', entries.map(e => e.entry_id)).where('review_status', 'pending').select('entry_id', 'conflict_of');
+  const childOf = new Map(children.map(c => [c.conflict_of, c.entry_id]));
+  children.forEach(c => otherIds.add(c.entry_id));
+  const others = otherIds.size ? await knex('field_entries as e').leftJoin('entry_metrics as m', 'm.entry_id', 'e.entry_id')
+    .whereIn('e.entry_id', [...otherIds])
+    .select('e.entry_id', 'e.entry_date', 'e.note', 'e.review_status', 'm.people_served', 'm.employees', 'm.hours_worked', 'm.monthly_revenue') : [];
+  const otherById = new Map(others.map(o => [o.entry_id, o]));
+  for (const e of entries) {
+    const otherId = e.conflict_of || childOf.get(e.entry_id);
+    if (otherId) e.otherVersion = otherById.get(otherId) || null;
+  }
   res.render('admin/field-entries', { title: 'Field entries', entries, status, photosByEntry });
 });
 
