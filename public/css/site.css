@@ -376,3 +376,6 @@ main:has(> .paths:last-child) + .site-foot { margin-top: 0; }
   .inbox-bar .filters { grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto; align-items: center; }
   .inbox-bar .filters .wide { grid-column: auto; }
 }
+
+/* Header spans the full window: logo in the top-left corner, buttons in the top-right. */
+.site-head > .wrap.bar { max-width: none; padding-inline: clamp(16px, 2.5vw, 40px); }
