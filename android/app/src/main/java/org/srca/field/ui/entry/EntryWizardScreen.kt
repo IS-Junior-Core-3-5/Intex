@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -107,6 +106,12 @@ fun EntryWizardScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val projects by vm.projects.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // Saving is fire-and-forget: the entry is already encrypted on the phone, so return to the
+    // list instead of stopping the user with a confirmation dialog.
+    LaunchedEffect(state.saved) {
+        if (state.saved) onDone()
+    }
 
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.captureLocation()
@@ -188,18 +193,6 @@ fun EntryWizardScreen(
         }
     }
 
-    if (state.saved) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("Saved on this phone") },
-            text = {
-                Text("It sends to the office the next time you have signal. You can close the app safely; nothing is lost.")
-            },
-            confirmButton = {
-                TextButton(onClick = onDone) { Text("Done", color = Blue, fontWeight = FontWeight.Bold) }
-            },
-        )
-    }
 }
 
 @Composable
