@@ -183,7 +183,7 @@ fun HomeScreen(
                         "Waiting to send (${state.waiting})",
                         when {
                             state.waiting == 0 -> "Nothing waiting. Saved entries appear here until the office receives them."
-                            canEdit -> "Tap an entry to edit it."
+                            canEdit -> "Use Edit this entry to fix a mistake."
                             else -> null
                         },
                     )
@@ -207,7 +207,7 @@ fun HomeScreen(
                     SectionHeading(
                         "Sent to the office",
                         if (canEdit && state.entries.any { it.status == SyncStatus.SENT }) {
-                            "Tap an entry to edit it. Edits go back for review."
+                            "Use Edit this entry to make a correction. Edits go back for review."
                         } else {
                             null
                         },
@@ -412,15 +412,6 @@ private fun EntryRow(entry: EntryEntity, canEdit: Boolean, onEdit: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 StatusChip(entry.status)
-                if (canEdit) {
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "Edit entry",
-                        tint = Blue,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
             Spacer(Modifier.height(2.dp))
             Text(
@@ -439,6 +430,23 @@ private fun EntryRow(entry: EntryEntity, canEdit: Boolean, onEdit: () -> Unit) {
             )
             if (entry.error != null) {
                 Text(entry.error, style = MaterialTheme.typography.bodyMedium, color = Warn)
+            }
+            if (canEdit) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(
+                        onClick = onEdit,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = Blue,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Edit this entry", color = Blue, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
     }
