@@ -11,6 +11,7 @@ const { renderPublishedImages } = require('../src/inline-page-images');
 
 const router = express.Router();
 const pillarSlugs = ['education', 'basic-needs', 'jobs'];
+const aukiPlaceholderHash = 'a855b4327ebecb7c41b549ef62197165';
 const pageContent = (...slugs) => publishedPages(knex, ...slugs);
 const inlinePageSlug = page => `inline-${crypto.createHash('sha256').update(page).digest('hex').slice(0, 32)}`;
 
@@ -149,6 +150,7 @@ router.get('/our-work/:slug', async (req, res, next) => {
       projectsWithResults(q => q.where('pl.slug', pillar.slug)),
       publicStories(q => q.where('pl.slug', pillar.slug)),
       publicFieldPhotos().where('pl.slug', pillar.slug)
+        .whereNot(q => q.where('ph.photo_id', 1).whereRaw('md5(ph.image_data) = ?', [aukiPlaceholderHash]))
         .orderBy('ph.created_at', 'desc')
         .limit(12),
       results(),
@@ -156,13 +158,13 @@ router.get('/our-work/:slug', async (req, res, next) => {
   } catch (err) {
     console.error(`Pillar page data unavailable for ${req.params.slug}:`, err.message);
   }
-  res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r, demo });
+  res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r, demo,
+    fallbackPhoto: pillar.slug === 'basic-needs' ? impactIllustration({ name: 'Auki water station', pillar: 'basic-needs' }) : null });
 });
 
 async function impactMapProjects(filter) {
   const projectsQuery = projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
   // Auki's report contains a solid-green placeholder under photo 1.
-  const aukiPlaceholderHash = 'a855b4327ebecb7c41b549ef62197165';
   const photosQuery = publicFieldPhotos().where('p.is_active', true)
     .whereNot(q => q.where('ph.photo_id', 1).whereRaw('md5(ph.image_data) = ?', [aukiPlaceholderHash]))
     .distinctOn('p.project_id')

@@ -41,14 +41,17 @@
     <% if (pillar.slug === 'jobs') { %><p><a class="home-text-link" href="/businesses" data-page-edit-skip>Local Businesses</a></p><% } %>
   </section>
 
-  <div class="pillar-media section<%= photos.length ? ' two-col' : '' %>">
-    <% if (photos.length) { %>
+  <div class="pillar-media section<%= photos.length || fallbackPhoto ? ' two-col' : '' %>">
+    <% if (photos.length || fallbackPhoto) { %>
     <section aria-labelledby="pillar-photos-heading">
       <h2 id="pillar-photos-heading">Photos</h2>
       <div class="pillar-photo-grid">
         <% photos.forEach(photo => { %>
           <figure class="pillar-photo"><img data-image-key="pillar-<%= pillar.slug %>-<%= photo.photo_id %>" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
         <% }) %>
+        <% if (!photos.length && fallbackPhoto) { %>
+          <figure class="pillar-photo"><img src="<%= fallbackPhoto.url %>" alt="<%= fallbackPhoto.alt %>" loading="lazy"></figure>
+        <% } %>
       </div>
     </section>
     <% } %>
