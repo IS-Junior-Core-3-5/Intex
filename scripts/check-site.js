@@ -243,9 +243,9 @@ async function checkSignIn(email, password) {
   if (r.status === 429) return fail('sign-in rate limited (10 tries per 15 minutes). Wait and try again.');
   if (r.status === 403 && r.text.includes('Form expired')) return fail('sign-in got 403 "Form expired": the session cookie was not kept between requests');
   if (r.status === 403) return fail(`sign-in blocked for ${email}: the account is waiting for approval or turned off`);
-  if (r.status === 503) return fail('password accepted, but the 2-step code could not be sent (check SMTP_* / TWILIO_* settings)');
+  if (r.status === 503) return fail('password accepted, but the 2-step code could not be sent (check email / SES settings)');
   if (![302, 303].includes(r.status)) return fail(`sign-in returned ${explain(r)}`);
-  // Two-step sign-in: a correct password sends a code to a real inbox or phone, which a script can't read.
+  // Two-step sign-in: a correct password sends a code to a real inbox, which a script can't read.
   if (redirectsTo(r, '/admin/verify')) {
     pass(`password accepted for ${email} and a 2-step code was sent; finish the sign-in test in a browser`);
     return;

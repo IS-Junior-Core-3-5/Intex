@@ -24,8 +24,8 @@ All sending goes through `src/services.js` (`nodemailer` over Amazon SES SMTP).
 Not sent by the application: newsletters and marketing. `newsletter_opt_in` is only stored on the
 contact record, so SRCA can import it into a mailing tool later.
 
-Sign-in codes can optionally go by SMS through Twilio instead of email. Email is the recommended
-default because it has no per-message or number-rental cost.
+Sign-in codes go by email only. Text messages were removed on December 2, 2026: email has no
+per-message or number-rental cost, and SES already covers it.
 
 ## How it is configured
 
@@ -39,9 +39,6 @@ AWS Secrets Manager, not in the repository.
 | `SMTP_USER` | SES SMTP username | From the SES **SMTP settings → Create SMTP credentials** screen |
 | `SMTP_PASS` | SES SMTP password | Shown once; store in Secrets Manager |
 | `MAIL_FROM` | `Solomon Rise & Care <hello@srca.org>` | Must be on a verified SES identity/domain |
-| `TWILIO_ACCOUNT_SID` | `AC…` | Optional, SMS codes only |
-| `TWILIO_AUTH_TOKEN` | | Optional, store in Secrets Manager |
-| `TWILIO_FROM` | `+1…` | Optional, E.164 number |
 
 If `SMTP_HOST` is unset, `sendEmail()` prints
 `[email not sent: SMTP not configured] to=… subject="…"` and returns `false`. Forms still succeed;
@@ -141,7 +138,7 @@ Logs: Elastic Beanstalk → **Logs → Request last 100 lines**, or **Download f
 
 ## Security notes
 
-- Keep `SMTP_PASS` and `TWILIO_AUTH_TOKEN` in Secrets Manager; never commit them. `.env.example`
+- Keep `SMTP_PASS` in Secrets Manager; never commit them. `.env.example`
   only shows the variable names.
 - Send only from SRCA's verified domain so DKIM and DMARC align.
 - The app never sends bulk mail. Sign-in codes are short-lived, single-use and stored hashed.

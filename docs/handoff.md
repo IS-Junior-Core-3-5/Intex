@@ -29,7 +29,7 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 |---|---|---|
 | **Build vs. buy** for CRM, site management and email | Ready | [build-vs-buy.md](build-vs-buy.md) compares build, configure and buy, recommends build/build/configure, and gives cost, maintainability and fit reasons |
 | **Running costs** within SRCA's budget | Partial | [running-costs.md](running-costs.md) lists every paid service. Total is inside the documented $59–$70/month one-instance target. Confirm SRCA's written ceiling and transfer billing ownership |
-| **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built; see [Security controls](#security-controls) and [threat-model.md](threat-model.md). MFA still needs working email/SMS delivery in production |
+| **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built; see [Security controls](#security-controls) and [threat-model.md](threat-model.md). MFA needs SES production access so codes reach every staff email |
 | **Backups**: daily automated, one restore tested before launch | Partial | RDS retention and deletion protection are configured in `tools/devops/production/database.yml`; no restore has been executed yet. See [backups.md](backups.md) |
 | **Privacy**: published policy, consent on every form, only needed data | Partial | Policy is published at `/privacy`; partnership and photo consent are built. The general Contact form discloses CRM storage but has no explicit consent checkbox. See [privacy.md](privacy.md) |
 | **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
@@ -43,7 +43,7 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 |---|---|---|
 | **HTTPS everywhere** | Production redirects HTTP → HTTPS; Helmet sets HSTS, CSP and security headers; the load balancer uses an ACM certificate | `index.js` (HTTPS redirect, Helmet), `scripts/check-site.js` |
 | **Role-based access** | Server-side checks on every staff route. `admin` = everything, export, users, audit; `editor` = records, review, publish. The read-only `viewer` role was removed in migration 002 | `src/auth.js`, `routes/admin.js`, `db/migrations/002-remove-viewer-accounts.sql` |
-| **Staff MFA** | Password + 6-digit one-time code by email or SMS. Codes expire in 10 minutes, allow 5 tries, and are stored as keyed hashes. Sign-in is rate limited | `src/auth.js`, `routes/admin.js`, `routes/field-api.js` |
+| **Staff MFA** | Password + 6-digit one-time code by email. Codes expire in 10 minutes, allow 5 tries, and are stored as keyed hashes. Sign-in is rate limited | `src/auth.js`, `routes/admin.js`, `routes/field-api.js` |
 | **Audit log** | Records sign-in, approvals, edits, publishes, exports and role changes. The app database role can insert but **cannot update or delete** audit rows | `src/helpers.js`, `db/roles.sql`, `routes/admin.js`, `scripts/check-db.js` |
 | **Session safety** | Sessions stored in PostgreSQL, `httpOnly` + `secure` in production + `sameSite=lax`; session ID regenerated on sign-in; CSRF token on every staff form | `index.js`, `src/helpers.js` |
 | **Injection and XSS** | All SQL goes through Knex bindings; EJS escapes output; a strict Content Security Policy blocks inline scripts | `src/db.js`, `index.js`, `views/` |
@@ -85,7 +85,6 @@ SRCA must own every account and domain before sign-off. The current deployment u
 | Domain and DNS | Live on the course subdomain `3-05.is404.net` | Register/transfer an SRCA domain, add an ACM certificate, Route 53 records, and update `MAIL_FROM` |
 | GitHub | `IS-Junior-Core-3-5/Intex` (course org) | Transfer the repository to an SRCA-owned org or account; enable 2FA for owners |
 | Amazon SES | Not configured | Verify the SRCA sending domain, request production access, store SMTP credentials in Secrets Manager |
-| Twilio (optional SMS) | Not configured | Create under SRCA if SMS codes are wanted; otherwise use email codes |
 | Anthropic (optional AI) | Optional | Create under SRCA if AI triage is enabled; remove the key to disable AI |
 | Google Fonts / OpenStreetMap / Open-Meteo | Not used at runtime / free, no account | No action; fonts are self-hosted, map tiles and weather are free services |
 

@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { knex } = require('./db');
-const { sendEmail, sendSms } = require('./services');
+const { sendEmail } = require('./services');
 
 const isProd = process.env.NODE_ENV === 'production';
 const CODE_MINUTES = 10;
@@ -13,7 +13,7 @@ const BCRYPT_ROUNDS = 12;
 const normEmail = email => String(email || '').toLowerCase().trim();
 const validEmail = email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 
-// Phone numbers are stored in E.164 form (+ country code + number), which SMS services need.
+// Phone numbers (optional contact info) are stored in E.164 form: + country code + number.
 // "(555) 123-4567" with no country code is treated as a US number.
 function normPhone(raw) {
   const s = String(raw || '').trim();
@@ -45,9 +45,8 @@ function accountState(user) {
   return 'ok';
 }
 
-// "j***@srca.org" or "***-***-4567", so the screen says where the code went without showing it all.
-function maskedDestination(user, channel) {
-  if (channel === 'sms') return `phone ending ${String(user.phone).slice(-4)}`;
+// "j***@srca.org", so the screen says where the code went without showing the whole address.
+function maskedDestination(user) {
   const [name, domain] = String(user.email).split('@');
   return `${name.slice(0, 1)}***@${domain}`;
 }
@@ -58,9 +57,9 @@ const hashCode = (codeId, code) => crypto.createHmac('sha256', codeKey).update(`
 
 // Creates a fresh 6-digit code (older unused codes for the same purpose stop working) and sends it.
 // Returns { sent, channel, to, devCode }. devCode is only set when nothing could be sent outside
-// production, so the team can test locally without SES or Twilio.
+// production, so the team can test locally without SES.
 async function sendCode(user, purpose) {
-  const channel = user.mfa_method === 'sms' && user.phone ? 'sms' : 'email';
+  const channel = 'email'; // codes always go by email
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await knex('verification_codes').where({ user_id: user.user_id, purpose }).whereNull('used_at').update({ used_at: knex.fn.now() });
   const [{ code_id }] = await knex('verification_codes').insert({
@@ -71,16 +70,8 @@ async function sendCode(user, purpose) {
 
   const what = purpose === 'signup' ? 'confirm your new SR&C staff account' : 'finish signing in to SR&C';
   const text = `Your code to ${what} is ${code}. It expires in ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this message.`;
-  let used = channel;
-  let sent = channel === 'sms' ? await sendSms({ to: user.phone, text: `SR&C: ${text}` }) : false;
-  // Email is the fallback: if a text can't be sent (Twilio not set up, bad number, outage),
-  // the same code goes to the account's email so the person isn't locked out.
-  if (!sent) {
-    used = 'email';
-    sent = await sendEmail({ to: user.email, subject: 'Your SR&C verification code', text });
-  }
-  if (used !== channel) await knex('verification_codes').where({ code_id }).update({ channel: used });
-  return { sent, channel: used, to: maskedDestination(user, used), devCode: !sent && !isProd ? code : null };
+  const sent = await sendEmail({ to: user.email, subject: 'Your SR&C verification code', text });
+  return { sent, channel, to: maskedDestination(user), devCode: !sent && !isProd ? code : null };
 }
 
 // Checks a code. Returns 'ok', 'wrong', 'expired' or 'locked' (too many tries: ask for a new code).
@@ -99,7 +90,7 @@ async function verifyCode(userId, purpose, code) {
   const used = await knex('verification_codes').where({ code_id: row.code_id }).whereNull('used_at')
     .where('expires_at', '>', knex.fn.now()).where('attempts', '<', MAX_CODE_TRIES).update({ used_at: knex.fn.now() });
   if (!used) return 'expired';
-  // A correct code proves the person controls that email or phone.
+  // A correct code proves the person controls that email address.
   await knex('staff_users').where({ user_id: userId }).whereNull('contact_verified_at').update({ contact_verified_at: knex.fn.now() });
   return 'ok';
 }
