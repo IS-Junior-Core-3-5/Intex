@@ -5,6 +5,7 @@ const { knex } = require('../src/db');
 const { aiTriage, ownerRole, TYPES, RANGES } = require('../src/ai');
 const { sendEmail } = require('../src/services');
 const { publishedPages, lines } = require('../src/site-content');
+const { impactIllustration } = require('../src/impact-photos');
 
 const router = express.Router();
 const pillarSlugs = ['education', 'basic-needs', 'jobs'];
@@ -145,7 +146,10 @@ async function impactMapProjects(filter) {
   if (filter) photosQuery.where('pl.slug', filter);
   const [rows, photos] = await Promise.all([projectsQuery, photosQuery]);
   const photoByProject = new Map(photos.map(photo => [photo.project_id, photo]));
-  return rows.map(project => ({ ...project, photo: photoByProject.get(project.project_id) }));
+  return rows.map(project => {
+    const photo = photoByProject.get(project.project_id);
+    return { ...project, photo, illustrativePhoto: photo ? null : impactIllustration(project) };
+  });
 }
 
 // Impact: key indicators, the project map and where the money goes, on one page.
@@ -188,6 +192,7 @@ router.get('/api/impact-map', async (req, res) => {
       peopleServed: project.people_served,
       employees: project.employees,
       photo: project.photo ? { url: `/photos/${project.photo.photo_id}`, caption: project.photo.caption } : null,
+      illustrativePhoto: project.illustrativePhoto,
       businessUrl: project.business_project_id == null ? null : `/businesses#business-${project.business_project_id}`,
     },
   }));

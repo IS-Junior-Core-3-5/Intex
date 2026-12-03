@@ -7,8 +7,13 @@ async function loadImpactMap() {
   const filters = document.getElementById('impact-map-filters');
   const results = document.getElementById('impact-map-results');
   const projectList = document.getElementById('impact-project-list');
+  const projectScroll = document.getElementById('impact-projects-scroll');
   const projectCount = document.getElementById('impact-project-count');
   const emptyList = document.getElementById('impact-project-empty');
+  const detail = document.getElementById('impact-project-detail');
+  const detailTitle = document.getElementById('impact-project-title');
+  const detailFacts = document.getElementById('impact-project-facts');
+  const closeDetail = document.getElementById('impact-project-close');
   const announce = message => {
     status.textContent = message;
     status.hidden = !message;
@@ -19,8 +24,24 @@ async function loadImpactMap() {
     return;
   }
 
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   element.hidden = false;
-  const map = leaflet.map(element, { scrollWheelZoom: false });
+  const map = leaflet.map(element, {
+    scrollWheelZoom: false,
+    zoomAnimation: !motion.matches,
+    fadeAnimation: !motion.matches,
+    inertia: !motion.matches,
+  });
+  const arrowDirections = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  element.addEventListener('keydown', event => {
+    if (!motion.matches || event.target !== element || event.altKey || event.ctrlKey || event.metaKey) return;
+    const direction = arrowDirections[event.key];
+    if (!Array.isArray(direction)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const step = map.options.keyboardPanDelta * (event.shiftKey ? 3 : 1);
+    map.panBy(direction.map(axis => axis * step), { animate: false });
+  });
   const solomonIslands = [[-12.7, 155.1], [-5.0, 168.5]];
   map.fitBounds(solomonIslands);
 
@@ -51,6 +72,9 @@ async function loadImpactMap() {
   const dateFormat = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const numberFormat = new Intl.NumberFormat('en-US');
   let projectLayer;
+  let projects = new Map();
+  let selectedId = null;
+  let selectionSource;
   let visibleSearch;
   let pending;
 
@@ -98,79 +122,134 @@ async function loadImpactMap() {
         html: `<span class="dot ${key}" aria-hidden="true"></span>`,
         iconSize: [30, 30],
         iconAnchor: [15, 15],
-        popupAnchor: [0, -10],
       }));
     }
     return icons.get(key);
   }
 
-  function popupContent(feature) {
-    const project = feature.properties;
-    const content = document.createElement('div');
-    content.className = 'impact-map-popup';
-    content.append(textElement('strong', project.name), textElement('div', project.province));
-    if (/^\/photos\/\d+$/.test(project.photo?.url)) {
-      const photo = document.createElement('img');
-      photo.src = project.photo.url;
-      photo.alt = project.photo.caption || `Photo from ${project.name}`;
-      content.append(photo);
-    }
-    const details = document.createElement('a');
-    details.href = `#project-${feature.id}`;
-    details.textContent = 'See project details';
-    content.append(details);
-    return content;
+  function projectMetric(project) {
+    const value = project.pillar === 'jobs' ? project.employees : project.peopleServed;
+    if (value == null) return null;
+    const label = project.pillar === 'jobs' ? 'people employed' : project.pillar === 'education' ? 'students' : 'people served';
+    return [numberFormat.format(value), label];
   }
 
-  function projectRow(feature, marker) {
+  function projectRow(feature) {
     const p = feature.properties;
     const row = document.createElement('li');
     row.id = `project-${feature.id}`;
-    const info = document.createElement('div');
-    const dot = textElement('i', '', `dot ${pillarClasses.get(p.pillar) || ''}`);
+    row.className = 'impact-project-row';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'impact-project-button';
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-controls', detail.id);
+    button.addEventListener('click', () => selectProject(feature.id, 'list'));
+
+    const info = document.createElement('span');
+    const dot = textElement('span', '', `dot ${pillarClasses.get(p.pillar) || ''}`);
     dot.setAttribute('aria-hidden', 'true');
+    const arrow = textElement('span', ' →', 'impact-project-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    info.append(dot, textElement('strong', p.name), arrow, textElement('span', p.province, 'impact-project-province small'));
+    button.append(info);
+    const metric = projectMetric(p);
+    if (metric) {
+      const amount = textElement('span', metric[0], 'num');
+      amount.append(document.createElement('br'), textElement('span', metric[1], 'small'));
+      button.append(amount);
+    }
+    row.append(button);
+    return { row, button };
+  }
+
+  function renderDetail(p) {
+    detailTitle.textContent = p.name;
     const report = p.lastReport ? `Last approved report ${dateFormat.format(new Date(p.lastReport))}` : 'No approved report yet';
-    info.append(dot, textElement('b', p.name), document.createElement('br'), textElement('span', `${p.province}. ${report}`, 'muted small'));
-    if (p.summary) info.append(textElement('p', p.summary, 'small'));
-    if (/^\/photos\/\d+$/.test(p.photo?.url)) {
+    detailFacts.replaceChildren(textElement('p', `${p.province} · ${report}`, 'small'));
+    const metric = projectMetric(p);
+    if (metric) detailFacts.append(textElement('p', metric.join(' '), 'impact-detail-metric'));
+    if (p.summary) detailFacts.append(textElement('p', p.summary));
+    const image = p.photo || p.illustrativePhoto;
+    if (/^\/(?:photos\/\d+|img\/photos\/(?:impact\/)?[a-z-]+\.jpg)$/.test(image?.url)) {
       const figure = document.createElement('figure');
       figure.className = 'pillar-photo impact-project-photo';
       const photo = document.createElement('img');
-      photo.src = p.photo.url;
-      photo.alt = p.photo.caption || `Photo from ${p.name}`;
+      photo.src = image.url;
+      photo.alt = image.alt || image.caption || `Photo from ${p.name}`;
       photo.loading = 'lazy';
+      photo.decoding = 'async';
       figure.append(photo);
-      if (p.photo.caption) figure.append(textElement('figcaption', p.photo.caption));
-      info.append(figure);
+      if (image.caption) {
+        const caption = textElement('figcaption', image.caption);
+        if (image.credit) {
+          const author = textElement('a', image.credit.author);
+          author.href = image.credit.source;
+          const license = textElement('a', image.credit.license);
+          license.href = image.credit.licenseUrl;
+          caption.append(' · ', author, ' · ', license, ' (resized and cropped)');
+        }
+        figure.append(caption);
+      }
+      detailFacts.append(figure);
     }
     if (/^\/businesses#business-\d+$/.test(p.businessUrl)) {
       const profile = textElement('a', 'View business profile');
       profile.href = p.businessUrl;
-      info.append(profile);
+      detailFacts.append(profile);
     }
-    const action = document.createElement('p');
-    const showOnMap = textElement('button', 'Show on map', 'btn btn-small');
-    showOnMap.type = 'button';
-    showOnMap.setAttribute('aria-label', `Show ${p.name} on the map`);
-    showOnMap.addEventListener('click', () => {
-      map.setView(marker.getLatLng(), Math.max(map.getZoom(), 10), { animate: false });
-      marker.openPopup();
-      element.scrollIntoView({ block: 'nearest' });
-      marker.getElement()?.focus({ preventScroll: true });
-    });
-    action.append(showOnMap);
-    info.append(action);
-    row.append(info);
-
-    const value = p.pillar === 'jobs' ? p.employees : p.peopleServed;
-    if (value != null) {
-      const label = p.pillar === 'jobs' ? 'people employed' : p.pillar === 'education' ? 'students' : 'people served';
-      const metric = textElement('span', numberFormat.format(value), 'num');
-      metric.append(document.createElement('br'), textElement('span', label, 'muted small'));
-      row.append(metric);
-    }
-    return row;
+    detail.hidden = false;
   }
+
+  function setHighlight(project, selected) {
+    project.button.setAttribute('aria-pressed', String(selected));
+    project.marker.getElement()?.setAttribute('aria-pressed', String(selected));
+    project.marker.setZIndexOffset(selected ? 1000 : 0);
+  }
+
+  function showPin(marker) {
+    map.panInside(marker.getLatLng(), { padding: [32, 32], animate: !motion.matches, duration: 0.2 });
+  }
+
+  function selectProject(id, source) {
+    const project = projects.get(id);
+    if (selectedId !== id) {
+      if (selectedId !== null) setHighlight(projects.get(selectedId), false);
+      selectedId = id;
+      setHighlight(project, true);
+      renderDetail(project.properties);
+    }
+    selectionSource = source;
+    if (source === 'list') showPin(project.marker);
+    if (projectScroll.scrollHeight > projectScroll.clientHeight) {
+      const row = project.row.getBoundingClientRect();
+      const list = projectScroll.getBoundingClientRect();
+      if (row.top < list.top) projectScroll.scrollTop += row.top - list.top;
+      if (row.bottom > list.bottom) projectScroll.scrollTop += row.bottom - list.bottom;
+    }
+    detailTitle.focus({ preventScroll: true });
+    if (detailTitle.getBoundingClientRect().top < 0) {
+      element.scrollIntoView({ block: 'start' });
+    } else {
+      detailTitle.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function dismissDetail() {
+    if (selectedId === null) return;
+    const project = projects.get(selectedId);
+    setHighlight(project, false);
+    selectedId = null;
+    detail.hidden = true;
+    const trigger = selectionSource === 'list' ? project.button : project.marker.getElement();
+    trigger?.focus();
+  }
+  closeDetail.addEventListener('click', dismissDetail);
+  element.closest('.map-wrap').addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || selectedId === null) return;
+    event.preventDefault();
+    dismissDetail();
+  });
 
   async function showProjects(url, pushHistory = false) {
     pending?.abort();
@@ -194,36 +273,70 @@ async function loadImpactMap() {
       if (!response.ok) throw new Error(`Project API returned ${response.status}`);
       const data = await response.json();
       if (pending !== request) return;
-      const markers = new Map();
+      const nextProjects = new Map();
       const nextLayer = leaflet.geoJSON(data, {
         pointToLayer: (feature, location) => {
           const { name, pillar: slug } = feature.properties;
-          const marker = leaflet.marker(location, { icon: projectIcon(slug), title: name });
+          const marker = leaflet.marker(location, { icon: projectIcon(slug), title: name, autoPanOnFocus: false });
           marker.trueLatLng = location; // spreadPins() may nudge the pin; this keeps the real spot
-          markers.set(feature.id, marker);
-          marker.on('add', () => marker.getElement()?.setAttribute('aria-label', name));
-          return marker.bindPopup(popupContent(feature));
+          const select = () => selectProject(feature.id, 'pin');
+          marker.on('click', select);
+          marker.on('add', () => {
+            const pin = marker.getElement();
+            pin.setAttribute('aria-label', name);
+            pin.setAttribute('aria-pressed', 'false');
+            pin.setAttribute('aria-controls', detail.id);
+            pin.addEventListener('focus', () => showPin(marker));
+            pin.addEventListener('keydown', event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              if (!event.repeat) select();
+            });
+          });
+          nextProjects.set(feature.id, { marker, properties: feature.properties, ...projectRow(feature) });
+          return marker;
         },
       });
-      const rows = data.features.map(feature => projectRow(feature, markers.get(feature.id)));
+      const rows = Array.from(nextProjects.values(), project => project.row);
+      const refresh = visibleSearch !== undefined;
+      const focus = document.activeElement;
+      const focusInFacts = detailFacts.contains(focus);
+      const restoreFilterFocus = (detail.contains(focus) && !nextProjects.has(selectedId))
+        || focus?.matches('.impact-pin') || projectList.contains(focus);
       projectLayer?.remove();
       projectLayer = nextLayer.addTo(map);
+      projects = nextProjects;
       visibleSearch = search;
       projectList.replaceChildren(...rows);
       projectCount.textContent = `Projects (${rows.length})`;
       emptyList.hidden = rows.length > 0;
 
       if (search && projectLayer.getBounds().isValid()) {
-        map.fitBounds(projectLayer.getBounds(), { padding: [30, 30], maxZoom: 11 });
+        map.fitBounds(projectLayer.getBounds(), { padding: [32, 32], maxZoom: 11, animate: false });
       } else if (!search) {
-        map.fitBounds(solomonIslands);
+        map.fitBounds(solomonIslands, { animate: false });
       }
       spreadPins();
-      for (const link of filters.querySelectorAll('a')) {
-        if (link.search === search) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
+      if (projects.has(selectedId)) {
+        const project = projects.get(selectedId);
+        setHighlight(project, true);
+        renderDetail(project.properties);
+        if (focusInFacts) detailTitle.focus({ preventScroll: true });
+      } else {
+        selectedId = null;
+        detail.hidden = true;
       }
-      if (pushHistory) history.pushState(null, '', url.pathname + search);
+      for (const link of filters.querySelectorAll('a')) {
+        if (link.search === search) {
+          link.setAttribute('aria-current', 'page');
+          if (restoreFilterFocus) link.focus();
+        } else link.removeAttribute('aria-current');
+      }
+      if (pushHistory) history.pushState(null, '', url.pathname + search + url.hash);
+      if (refresh && !motion.matches) {
+        results.animate?.([{ opacity: 0.8, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 180, easing: 'ease-out' });
+      }
       projectMessage = rows.length ? '' : 'No project locations are available for this filter.';
     } catch {
       if (pending === request) projectMessage = 'The project filter could not load. Try again or browse the project list.';
@@ -238,7 +351,8 @@ async function loadImpactMap() {
 
   filters.addEventListener('click', event => {
     const link = event.target.closest('a');
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (visibleSearch === undefined || !link || event.defaultPrevented || event.button !== 0
+      || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     showProjects(new URL(link.href), true);
   });
