@@ -56,8 +56,8 @@
   async function refreshNet() {
     const waiting = (await all('entries')).filter(e => !isDone(e)).length;
     if (signedOut) return showNet('Sign in to send', false);
-    if (!navigator.onLine) return showNet(waiting ? `Offline, ${waiting} saved on phone` : 'Offline', false);
-    showNet(waiting ? `Online, sending ${waiting}` : 'Online, all sent', true);
+    if (!navigator.onLine) return showNet(waiting ? 'No signal. Reports saved on this phone.' : 'No signal. You can still save.', false);
+    showNet(waiting ? 'Have signal. Reports waiting to send.' : 'Have signal. All reports sent.', true);
   }
   window.addEventListener('online', sync);
   window.addEventListener('offline', refreshNet);
@@ -67,27 +67,28 @@
   let draft = null;
   let step = 0;
   const TYPES = [
-    ['visit', 'Project visit', 'Notes, GPS, photos'],
-    ['people served', 'People served', 'Count of people'],
-    ['business metrics', 'Business numbers', 'Staff, hours, revenue'],
-    ['story', 'Story', 'Needs consent'],
+    ['visit', 'Log a visit', 'Add a note or photo'],
+    ['people served', 'Count people helped', 'Enter how many people you helped'],
+    ['business metrics', 'Add business numbers', 'People, hours and money earned'],
+    ['story', 'Share a story', 'Ask for permission first'],
   ];
+  const typeNames = Object.fromEntries(TYPES.map(([value, title]) => [value, title]));
 
   async function render() {
     if (draft) return renderStep();
     const entries = (await all('entries')).sort((a, b) => b.created_at.localeCompare(a.created_at));
     const waiting = entries.filter(e => !isDone(e));
     const sent = entries.filter(isDone).slice(0, 10);
-    const label = { saved: 'Saved on phone', sending: 'Sending', received: 'Received by office', conflict: 'Office will choose', error: 'Needs a fix' };
+    const label = { saved: 'Saved on this phone', sending: 'Sending to the office', received: 'Sent to the office', conflict: 'Office will check', error: 'Needs a fix' };
     const note = e => e.status === 'conflict' ? '. The office changed this entry too; they will keep the right version.' : e.error ? `. ${esc(e.error)}` : '';
-    const row = e => `<li><b>${esc(e.project_name)}</b><small>${esc(e.payload.entry_type)}, ${esc(e.payload.entry_date)}${e.photo_count ? `, ${e.photo_count} photo${e.photo_count > 1 ? 's' : ''}` : ''}${note(e)}</small><span class="q-status q-${e.status}">${label[e.status]}</span>${CAN_RECORD && e.status !== 'sending' ? `<button type="button" class="linkish q-edit" data-edit="${esc(e.client_uuid)}">Edit</button>` : ''}</li>`;
+    const row = e => `<li><b>${esc(e.project_name)}</b><small>${esc(typeNames[e.payload.entry_type] || e.payload.entry_type)}, ${esc(e.payload.entry_date)}${e.photo_count ? `, ${e.photo_count} photo${e.photo_count > 1 ? 's' : ''}` : ''}${note(e)}</small><span class="q-status q-${e.status}">${label[e.status]}</span>${CAN_RECORD && e.status !== 'sending' ? `<button type="button" class="linkish q-edit" data-edit="${esc(e.client_uuid)}">Edit</button>` : ''}</li>`;
     view.innerHTML = `
-      ${CAN_RECORD ? `<h2 style="font-size:20px">Record something</h2>
-      <div class="tiles">${TYPES.map(([k, t, s]) => `<button class="tile" data-new="${k}">${t}<small>${s}</small></button>`).join('')}</div>` : '<p class="notice">This account cannot record entries. Ask an admin to review your staff access.</p>'}
+      ${CAN_RECORD ? `<h2 style="font-size:20px">Add a report</h2>
+      <div class="tiles">${TYPES.map(([k, t, s]) => `<button class="tile" data-new="${k}">${t}<small>${s}</small></button>`).join('')}</div>` : '<p class="notice">This account cannot add reports. Ask an admin for help.</p>'}
       <h2 style="font-size:20px">Waiting to send (${waiting.length})</h2>
-      ${waiting.length ? `<ul class="queue">${waiting.map(row).join('')}</ul>` : '<p class="muted">Nothing waiting. Entries you save appear here until the office receives them.</p>'}
+      ${waiting.length ? `<ul class="queue">${waiting.map(row).join('')}</ul>` : '<p class="muted">No reports waiting to send.</p>'}
       ${waiting.length ? '<p><button class="btn btn-small" data-sync>Send now</button></p>' : ''}
-      ${signedOut ? '<p class="notice">Your sign-in expired. <a href="/field">Sign in again</a> while you have signal; your saved entries stay on this phone.</p>' : ''}
+      ${signedOut ? '<p class="notice"><a href="/field">Sign in again</a> when you have signal. Your reports are safe on this phone.</p>' : ''}
       <h2 style="font-size:20px">Sent recently</h2>
       ${sent.length ? `<ul class="queue">${sent.map(row).join('')}</ul>` : '<p class="muted">Nothing sent yet.</p>'}`;
   }
@@ -128,7 +129,7 @@
         <div class="field"><label for="date">Date</label><input type="date" id="date" value="${esc(draft.entry_date)}" max="${today()}"></div>
         <p class="muted small">${draft.latitude ? `Location saved: ${draft.latitude}, ${draft.longitude}` : 'Getting your location. You can carry on.'}</p>`;
     } else if (name === 'numbers' && draft.entry_type === 'people served') {
-      body = `<h2 class="f-q">How many people were served?</h2>
+      body = `<h2 class="f-q">How many people did you help?</h2>
         <div class="stepper"><button type="button" data-inc="-1" aria-label="Subtract one">−</button><label class="sr" for="n">People served</label><input type="number" id="n" inputmode="numeric" min="0" value="${draft.metrics.people_served ?? 0}"><button type="button" data-inc="1" aria-label="Add one">+</button></div>
         <p class="muted">Count everyone who was helped, including children.</p>`;
     } else if (name === 'numbers') {
@@ -140,19 +141,19 @@
         <div class="field"><label for="photo" class="btn">Take or choose a photo</label><input type="file" id="photo" accept="image/*" capture="environment" class="sr"></div>
         <div class="thumbs">${draft.photos.map((p, i) => `<img src="${p.data}" alt="Photo ${i + 1}">`).join('')}</div>
         ${draft.photos.length || draft.entry_type === 'story' ? `
-        <fieldset><legend>Consent ${draft.entry_type === 'story' ? 'for this story' : 'for these photos'}</legend>
+        <fieldset><legend>Permission to share ${draft.entry_type === 'story' ? 'this story' : 'these photos'}</legend>
           <div class="field"><label for="cname">Name of the person who agreed</label><input type="text" id="cname" value="${esc(draft.consent.person_name)}"></div>
           <label class="check"><input type="checkbox" id="cminor" ${draft.consent.is_minor ? 'checked' : ''}>A child is shown, so a parent or guardian agreed</label>
           <div class="field" ${draft.consent.is_minor ? '' : 'hidden'} id="gwrap"><label for="gname">Parent or guardian's name</label><input type="text" id="gname" value="${esc(draft.consent.guardian_name)}"></div>
-          <p class="muted small">Without a name here, photos are kept for the office but never shown publicly.</p>
+          <p class="muted small">If no one agrees, only the office can see the photos.</p>
         </fieldset>` : ''}`;
     } else {
       body = `<h2 class="f-q">${draft.entry_type === 'story' ? 'Write the story' : 'Anything else to note?'}</h2>
         <div class="field"><label for="note">${draft.entry_type === 'story' ? 'Story' : 'Short note (optional)'}</label><textarea id="note">${esc(draft.note)}</textarea></div>
-        <p class="notice">Your entry is saved on this phone and sends to the office the next time you have signal. You can close the app safely.</p>`;
+        <p class="notice">Tap Save on this phone. You can close the app after you save. Your report will send when you have signal.</p>`;
     }
     view.innerHTML = `${bar}<div id="err" role="alert"></div>${body}
-      <div class="f-foot"><button class="btn" data-back>${step === 0 ? 'Cancel' : 'Back'}</button><button class="btn btn-primary" data-next>${step === s.length - 1 ? (draft.editing ? 'Save changes on phone' : 'Save entry on phone') : 'Next'}</button></div>`;
+      <div class="f-foot"><button class="btn" data-back>${step === 0 ? 'Cancel' : 'Back'}</button><button class="btn btn-primary" data-next>${step === s.length - 1 ? 'Save on this phone' : 'Next'}</button></div>`;
   }
 
   // Copy what's on screen into the draft, and say what's missing.

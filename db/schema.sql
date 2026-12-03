@@ -134,7 +134,14 @@ CREATE TABLE inquiries (
   received_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   first_response_at  TIMESTAMPTZ,
   is_spam            BOOLEAN NOT NULL DEFAULT FALSE,
+  ai_spam            BOOLEAN,
+  spam_reviewed      BOOLEAN NOT NULL DEFAULT FALSE,
+  ai_inquiry_type    VARCHAR(20),
+  ai_pillar_slugs    JSONB,
+  ai_source          VARCHAR(10),
+  reply_source       VARCHAR(10),
   ai_value           VARCHAR(10) CHECK (ai_value IN ('high','medium','low')),
+  staff_value        VARCHAR(10) CHECK (staff_value IN ('high','medium','low')),
   ai_owner_user_id   INT REFERENCES staff_users(user_id),
   ai_draft_reply     TEXT
 );

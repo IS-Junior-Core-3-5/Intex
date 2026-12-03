@@ -107,6 +107,7 @@ app.use((req, res, next) => {
 app.use(csrf);
 
 app.use('/', require('./routes/public'));
+app.use('/admin/donor-updates', require('./routes/donor-updates'));
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));
 app.use('/api/field', require('./routes/field-api'));

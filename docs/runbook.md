@@ -30,9 +30,9 @@ Step-by-step fixes for whoever looks after the system. All AWS work is in **N. V
 
 1. Merge the change into `main` on GitHub (through a pull request).
 2. GitHub Actions tests it and registers it as a new **application version** in Beanstalk (the version label includes the commit).
-3. **If the change adds a database migration** (a new file in `db/migrations/`): run it first with the master user:
+3. **If the change adds a database migration** (a new file in `db/migrations/`), take an RDS snapshot and use the exact release checkout. Run it with the master user:
    `RDS_HOSTNAME=... RDS_USERNAME=postgres RDS_PASSWORD=... npm run db:migrate`
-   It's safe to run more than once and doesn't touch data.
+   Check for legacy Viewer accounts first. Migration 002 removes them, while retaining linked records and audit names.
 4. In Beanstalk → **Application versions**, select the new version → **Deploy** → `srca-intex-team`.
 5. Repeat task 1.
 
@@ -68,7 +68,7 @@ Beanstalk → **Application versions** → select the previous working version �
 
 ## 9. Turn AI features on or off
 
-Set `AI_API_KEY` (Anthropic) in Beanstalk environment properties to turn on AI triage and draft replies. Remove it to turn them off. Without it, or if the AI service is down, the app uses simple keyword rules and keeps working.
+Set `AI_PROVIDER=bedrock` in Beanstalk to enable Nova Micro for first-reply wording and donor draft openings. The instance role needs `bedrock:InvokeModel` for `amazon.nova-micro-v1:0`. The site uses rules for triage and templates when the drafting provider is unavailable.
 
 ## 10. Monthly costs to watch
 

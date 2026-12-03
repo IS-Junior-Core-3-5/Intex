@@ -139,8 +139,9 @@ Do these in order the first time:
    npm run db:create-admin -- editor@srca.org "John Kiriau"   editor
    npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
    ```
-4. Deploy to Beanstalk. Set the email settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) so sign-in codes arrive; while SES is in sandbox mode it only delivers to verified addresses. For codes by text, also set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM`. Staff accounts need a real email (or phone) to sign in, so the `@srca.org` demo accounts can't sign in on RDS until their codes can be delivered.
-   **Existing database?** Take an RDS snapshot, then run `npm run db:migrate` once with the RDS master user. It applies the pending migrations, including removing viewer accounts while preserving linked records and audit names, and adding the `general` inquiry type used by Contact Us (the app tries this at startup, but `srca_app` isn't allowed to change tables).
+4. Configure and test code delivery before deploying two-step sign-in. For SES, set `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1`, and `MAIL_FROM` to a verified sender. The Beanstalk instance role needs `ses:SendEmail` for that sender's identity. In the SES sandbox, staff recipients also need verification. The app still supports `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` for SMTP. For SMS, the app uses `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM`. Test at least one real administrator and an editor before making the change live.
+   The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The approved demo sender domain is `solomonrise.3-05.is404.net`. SES verified the domain and DKIM. The custom MAIL FROM domain `bounce.solomonrise.3-05.is404.net` still needs its SPF and MX records, and the sender domain needs its DMARC TXT record. For temporary Gmail delivery, use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and an app password in an environment secret. Request SES production access and test real sign-in codes, confirmations, and notifications in controlled inboxes.
+   **Existing database?** Take an RDS snapshot and check for legacy Viewer accounts before applying migrations. Migration 002 removes those accounts while preserving linked records and audit names. Run `npm run db:migrate` with the RDS master user before deploying Contact Us and the inquiry assistant. The `srca_app` role lacks schema change privileges.
 5. `npm run check:db` with the same `RDS_*` values the app uses (ideally `srca_app`). Read-only. It checks the connection and TLS, every table in `db/schema.sql` (including `sessions`), the `public_results` and `business_latest` views, row counts, at least one active admin, the lookup data, and that the user can read and add rows everywhere but cannot change or delete `audit_log`. With no `RDS_*` settings it checks the local in-memory database instead.
 6. `npm run check:site -- https://your-domain --expect-rds`. It checks `/health` (and that it says `rds`), every public page (with size and load time; warns over 1 MB), static files, security headers, that `/admin`, `/field` and the field API are locked when signed out, and the app's own 404 page.
    - Add `SRCA_TEST_EMAIL=... SRCA_TEST_PASSWORD=...` to also sign in, open three staff pages and sign out. Use the `https://` address: in production the session cookie only works over HTTPS.
@@ -163,10 +164,10 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Results calculated from approved field data, with as-of date | Done | `public_results` and `business_latest` views in `db/schema.sql` |
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
 | Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured |
-| Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot field + keyword check + 5 per 15 min per IP |
-| Auto-reply to submitter, email to owner | Done | Needs SES SMTP settings to actually send; logs otherwise |
+| Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
+| Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
 | Staff login and roles (admin/editor) | Done | |
-| MFA for staff | Done | Password + 6-digit code by email (SES) or text (Twilio). Codes expire in 10 min, 5 tries, stored hashed. Field app API uses the same two steps |
+| MFA for staff | Tested locally | Real SES sandbox code worked. The production sender and text delivery remain unverified |
 | Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email/phone with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
 | Field entry review: only approved entries go public | Done | |
@@ -177,9 +178,9 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Native Android field app (Kotlin/Compose, encrypted Room/SQLCipher, WorkManager sync) | Partial | Vertical slice in `android/`: login, projects, 4 entry types, GPS, photos, consent, encrypted outbox, push sync. Pull sync, conflict UI, tombstones and remote wipe still to do |
 | Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
 | Conflicts: both versions kept, staff choose | Partial | Server side works and re-sends no longer duplicate; the phone does not yet send `base_version` and `version` is never incremented |
-| AI triage (value, spam, owner) + draft replies, staff approve, overrides logged | Done | See AI section |
-| AI donor update from field data | Not yet | |
-| AI accuracy test on 30+ inquiries | Not yet | Override log is in place to measure it |
+| Inquiry triage (type, pillar, value, spam, owner) and editable first replies | Done locally | Live Nova Micro generates draft replies. Staff review and email delivery handling are covered by local integration tests |
+| AI donor update from field data | Done locally | Live Nova Micro drafts the opening. Approved figures link to their source entries in the staff portal |
+| AI accuracy test on 30+ inquiries | Done | Evaluated rules and two live Nova models on the same 40 labeled fictional inquiries |
 | University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
 | CRUD on all tables | Done | Inquiries, contacts, notes, entries, stories, consents, pages, user roles, projects, businesses and university problems. Users: create, approve, turn off, change role |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
@@ -197,15 +198,49 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 
 ## AI features
 
-- **Service:** Claude (Anthropic API), model `claude-haiku-4-5`, turned on by setting `AI_API_KEY`.
-- **Data sent:** only the inquiry's type, giving range and message text. Never beneficiary information or photos.
-- **Human review:** AI only suggests a value, an owner and a draft reply. Staff edit and click Send. Nothing is sent automatically. When staff change the suggested owner or edit the draft, it is logged in `ai_overrides`.
-- **If the service is down or no key is set:** keyword rules give the same fields, so the inbox keeps working.
-- **Cost:** about $0.001 per inquiry at Haiku pricing; under $1/month at SRCA's volume (check current pricing).
+**Project-owned service.** Use Amazon Bedrock and `amazon.nova-micro-v1:0` in `us-east-1`. Set `AI_PROVIDER=bedrock` in Elastic Beanstalk to enable it. The AWS SDK uses the EC2 instance profile for credentials. The project account returned live responses, and IAM policy simulation allowed the existing Beanstalk role to invoke this model. The deployed app still needs configuration and a smoke test. An organization-owned direct Claude API key remains an optional alternative through `AI_PROVIDER=claude` and `AI_API_KEY`.
+
+**Provider inputs.** Get Involved classifies each inquiry inside the app. The draft request receives the resulting type and pillars, and standard reply copy chosen by the app. The raw message, giving range, contact details, beneficiary data and photos stay inside the app. The general Contact form remains a separate email workflow. For donor drafts, the provider receives topic categories, metric labels and an optional story theme. The app inserts the approved figures, project names and staff-screened story excerpt after generation.
+
+**Triage and replies.** Open **Inquiries (CRM)**. Edit the suggested classifications and owner, and use **Spam review** to confirm or dismiss a flag. Staff corrections and edits to first replies are captured in `ai_overrides`. The form sends a fixed receipt acknowledgment. A drafted reply requires staff review and an explicit Send action. If SES or SMTP rejects the message, the draft remains available in the staff session and the inquiry stays unanswered. The local sandbox test used a verified test inbox. The live site needs domain verification, sender authentication, permission for its role to send, and SES production access for general recipients.
+
+**Donor updates.** Open **Donor updates**, pick a period, and optionally select an eligible published story, enter a de-identified excerpt, and confirm that you screened it. The draft reports the latest approved people-served count and employee count of each applicable project in that period. Every displayed figure links to its approved staff source. Review those links, edit the subject and opening, and approve before sharing. The draft lives in the current staff session. Approval is audited, and changes to figures or story consent invalidate the draft. Staff handle external distribution.
+
+**Outage behavior.** When the provider is disabled, times out, or returns unusable data, the inbox uses its standard reply and Donor updates uses a standard opening. Rules continue to classify inquiries, and staff retain the same review controls.
+
+**Monthly model cost.** At US$0.035 per million input tokens and US$0.14 per million output tokens, 500 replies at 800 input and 250 output tokens each plus 20 donor drafts at 2,000 input and 500 output tokens each would cost about US$0.034 per month. These are planning assumptions for model usage. [AWS Nova pricing](https://aws.amazon.com/blogs/machine-learning/prompting-for-the-best-price-performance/)
+
+### Inquiry evaluation
+
+`npm run evaluate:ai` scores the rules against 40 labeled fictional inquiries, including ambiguous categories, mixed pillars and legitimate messages with spam-like wording. With project AWS credentials, `AI_PROVIDER=bedrock npm run evaluate:ai -- --provider` exercises the shipped split between rules and live drafts. Add `--compare` to score model-only classifications and `BEDROCK_MODEL_ID=amazon.nova-lite-v1:0` to try Nova Lite.
+
+| Measure | Rules | Live Nova Micro | Live Nova Lite |
+|---|---|---|---|
+| Type | 39/40 | 34/40 | 34/40 |
+| Exact pillar set | 38/40 | 36/40 | 37/40 |
+| Likely value | 36/40 | 26/40 | 31/40 |
+| Spam | 38/40 | 38/40 | 38/40 |
+| Suggested owner role | 39/40 | 39/40 | 39/40 |
+
+Each classification run had one spam false positive and one missed spam inquiry. The rules were more accurate on type, pillars, and likely value, so they supply the staff suggestions. Live Nova Micro returned valid drafts for all 36 eligible first replies and all five fictional donor scenarios. The local website also stored a live first reply and generated and approved a live donor draft. These checks cover output format, basic content constraints, and integration. Staff review remains part of both workflows.
+
+**Development disclosure.** Codex helped review the INTEX brief, implement these workflows, create fictional evaluation fixtures, and run tests. Runtime use of Amazon Nova is documented above.
+
+## Field language and usability
+
+The web field app uses short action labels and distinguishes **Saved on this phone** from **Sent to the office**. Field staff can enter structured counts and save without a connection. Notes are optional for routine reports, and story and photo sharing still use the permission workflow.
+
+Use plain English across the public site, field apps and staff portal. Keep instructions short and pair action labels with familiar visuals. Use structured choices and optional notes to reduce typing. Provide equivalent labels for screen readers. If a staffed contact is available, give users a clear way to ask for help.
+
+For team usability checks, ask someone who did not build the screen to complete a first report in airplane mode without coaching. Ask them to show where the saved report is and explain when the office will receive it. Include a photo without permission to share and ask what happens to it. Record where they hesitate, misread a label or need help. These checks reveal interface problems. Comprehension among Solomon Islands users with limited English remains unverified.
+
+Keep Pijin rewriting and recorded Pijin help as future work while the team lacks fluent reviewers. If reviewers become available, start with fictional visit notes and mixed Pijin–English examples. Keep the original note, offer the suggested summary after sync, and let a staff reviewer accept, edit or discard it. Leave counts, dates, permission decisions and sharing under staff control. The field workflow and the three features in the brief can proceed independently of that pilot.
 
 ## Testing
 
-- `npm test`: page smoke test (no browser needed).
+- `npm test`: page and field API smoke tests followed by the AI tests (no browser needed).
+- `npm run test:ai`: local database migration, intake, overrides, reply approval and retry, source-linked donor drafts, access controls, consent withdrawal, and the labeled inquiry evaluation.
+- `node scripts/test-ai-features.js --bedrock-live`: exercise the actual Bedrock adapter through the local website and seeded database with fictional data. Use project AWS credentials. Email delivery remains simulated in this test.
 - Full browser test used during development: contact form errors and submit, sign in, reply, status/owner change, notes, CSV export, publish a page draft, and the airplane-mode test with 10 photo entries. All passed on 30 Nov 2026.
 
 ## Notes for the team

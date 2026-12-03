@@ -2,7 +2,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { knex } = require('../src/db');
-const { aiTriage } = require('../src/ai');
+const { aiTriage, ownerRole, TYPES, RANGES } = require('../src/ai');
 const { sendEmail } = require('../src/services');
 const { publishedPages, lines } = require('../src/site-content');
 
@@ -250,8 +250,6 @@ router.get('/university-projects', async (req, res) => {
 });
 
 // ---- inquiry form ----
-const TYPES = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
-const RANGES = ['Under $1k', '$1k to $5k', '$5k to $25k', '$25k to $50k', 'Over $50k'];
 const SUPPORT = ['funding', 'student projects', 'mentoring', 'expertise', 'in-kind'];
 const formMeta = { TYPES, RANGES, SUPPORT };
 
@@ -297,23 +295,24 @@ router.post('/get-involved', formLimiter, async (req, res) => {
     });
   }
 
-  const triage = await aiTriage({ inquiry_type: v.inquiry_type, message: v.message, giving_range: v.giving_range });
-  // The suggested owner is a fixed user id (src/ai.js). Only keep it if that person exists, is active and can
-  // reply (editor/admin). Otherwise a fresh RDS database with one admin failed the foreign key (500 on the form),
-  // and with the sample data "other"/"volunteer" inquiries were left unassigned.
-  if (triage.ownerId && !(await knex('staff_users').where({ user_id: triage.ownerId, is_active: true })
-    .whereIn('role', ['admin', 'editor']).first('user_id'))) triage.ownerId = null;
+  const triage = await aiTriage({
+    inquiry_type: v.inquiry_type, message: v.message, giving_range: v.giving_range,
+    pillars: allPillars.filter(p => v.pillars.includes(p.pillar_id)).map(p => p.slug),
+  });
   // `max` matches the column width in db/schema.sql; longer text used to fail the insert with a 500.
   const clean = (s, max = 1000) => (String(s || '').trim().slice(0, max) || null);
 
   // All-or-nothing: the contact, inquiry, pillars and support types save together or not at all.
-  const inquiryId = await knex.transaction(async trx => {
+  const { inquiryId, assignedOwner } = await knex.transaction(async trx => {
+    const eligibleOwners = trx('staff_users').where({ is_active: true, approval_status: 'approved' });
+    const owner = await eligibleOwners.clone().where('role', ownerRole(triage.type)).orderBy('user_id').first('user_id')
+      || await eligibleOwners.whereIn('role', ['admin', 'editor']).orderBy('user_id').first('user_id');
     // Repeat submitters are matched by email to one contact record (upsert on the unique email).
     const [contact] = await trx('contacts')
       .insert({
         full_name: clean(v.full_name, 120), email, phone: clean(v.phone, 40), organization: clean(v.organization, 160), org_role: clean(v.org_role, 120),
         country: clean(v.country, 60), state_region: clean(v.state_region, 60), contact_type: v.inquiry_type,
-        newsletter_opt_in: v.newsletter === 'yes', owner_user_id: triage.isSpam ? null : triage.ownerId,
+        newsletter_opt_in: v.newsletter === 'yes', owner_user_id: triage.isSpam ? null : owner?.user_id ?? null,
       })
       .onConflict('email')
       .merge({
@@ -322,13 +321,15 @@ router.post('/get-involved', formLimiter, async (req, res) => {
         organization: knex.raw('COALESCE(EXCLUDED.organization, contacts.organization)'),
         newsletter_opt_in: knex.raw('contacts.newsletter_opt_in OR EXCLUDED.newsletter_opt_in'),
       })
-      .returning('contact_id');
+      .returning(['contact_id', 'owner_user_id']);
     const [inq] = await trx('inquiries')
       .insert({
         contact_id: contact.contact_id, inquiry_type: v.inquiry_type, message: String(v.message).trim().slice(0, 5000),
         giving_range: clean(v.giving_range, 30), university_program: clean(v.university_program, 160),
         source_page: String(v.source_page || '/get-involved').slice(0, 200), consent_to_contact: true,
-        is_spam: triage.isSpam, ai_value: triage.value, ai_owner_user_id: triage.ownerId, ai_draft_reply: triage.draft,
+        ai_spam: triage.isSpam, ai_inquiry_type: triage.type, ai_pillar_slugs: JSON.stringify(triage.pillars),
+        ai_source: triage.source, reply_source: triage.replySource, ai_value: triage.value,
+        ai_owner_user_id: owner?.user_id ?? null, ai_draft_reply: triage.draft,
       })
       .returning('inquiry_id');
     const pillarRows = v.pillars.filter(Number.isInteger).map(pillar_id => ({ inquiry_id: inq.inquiry_id, pillar_id }));
@@ -339,14 +340,15 @@ router.post('/get-involved', formLimiter, async (req, res) => {
         .insert(supportIds.map(support_type_id => ({ inquiry_id: inq.inquiry_id, support_type_id })))
         .onConflict().ignore();
     }
-    return inq.inquiry_id;
+    return { inquiryId: inq.inquiry_id, assignedOwner: contact.owner_user_id };
   });
 
+  // The fixed acknowledgment never depends on a model's guess. Suspected spam remains visible for staff review.
+  void sendEmail({ to: email, subject: 'We received your message', text: 'Thank you for contacting Solomon Rise & Care. A member of our team will reply within 5 business days.\n\nSolomon Rise & Care Association' });
   if (!triage.isSpam) {
-    // Auto-reply to the person, and a heads-up to the suggested owner. Neither blocks the page.
-    sendEmail({ to: email, subject: 'We received your message', text: `Hi ${v.full_name},\n\nThank you for contacting Solomon Rise & Care. A member of our team will reply within 5 business days.\n\nSolomon Rise & Care Association` });
-    const owner = triage.ownerId ? await knex('staff_users').where('user_id', triage.ownerId).select('email').first() : null;
-    if (owner) sendEmail({ to: owner.email, subject: `New ${v.inquiry_type} inquiry`, text: `A new inquiry was assigned to you. Open the admin inbox: /admin/inquiries/${inquiryId}` });
+    const owner = assignedOwner ? await knex('staff_users').where({ user_id: assignedOwner, is_active: true, approval_status: 'approved' })
+      .whereIn('role', ['admin', 'editor']).first('email') : null;
+    if (owner) void sendEmail({ to: owner.email, subject: `New ${v.inquiry_type} inquiry`, text: `A new inquiry was assigned to you. Open the admin inbox: /admin/inquiries/${inquiryId}` });
   }
   res.redirect('/thanks?kind=inquiry');
 });

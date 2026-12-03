@@ -1,5 +1,5 @@
 <nav class="admin-nav" aria-label="Admin">
-  <% const links = [['/admin/inquiries', 'Inquiries (CRM)'], ['/admin/field-entries', 'Field entries'], ['/admin/stories', 'Consent'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
+  <% const links = [['/admin/inquiries', 'Inquiries (CRM)'], ['/admin/field-entries', 'Field entries'], ['/admin/donor-updates', 'Donor updates'], ['/admin/stories', 'Consent'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
      if (user.role === 'admin') links.push(['/admin/users', 'Users'], ['/admin/audit', 'Audit log']);
      links.forEach(([href, label]) => {
        const base = href === '/admin/content-records/projects' ? '/admin/content-records' : href;

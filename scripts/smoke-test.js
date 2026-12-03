@@ -143,9 +143,9 @@ setTimeout(async () => {
     !signedInLoginHtml.includes('<form method="post" action="/admin/login"'),
     'signed-in staff see a sign-out button instead of the sign-in form');
   const editorHome = await (await fetch(`${base}/`, { headers: { cookie: editorLogin.cookie } })).text();
-  check(editorHome.includes('id="edit-mode-toggle"') && editorHome.includes('>Sign out</button>')
+  check(editorHome.includes('id="edit-mode-toggle"') && editorHome.includes('>Sign out</button>') && editorHome.includes('href="/admin/donor-updates"')
     && !editorHome.includes('href="/admin/inquiries"') && !editorHome.includes('href="/admin/field-entries"')
-    && !editorHome.includes('href="/admin/stories"'), 'editors see only edit mode and sign out in the site toolbar');
+    && !editorHome.includes('href="/admin/stories"'), 'editors can open donor updates and edit mode from the site toolbar');
   const editorInbox = await fetch(`${base}/admin/inquiries`, { headers: { cookie: editorLogin.cookie } });
   const editorInboxHtml = await editorInbox.text();
   check(editorInbox.status === 200 && editorInboxHtml.includes('admin-head')

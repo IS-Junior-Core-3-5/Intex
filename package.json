@@ -16,9 +16,13 @@
     "db:create-admin": "node scripts/create-admin.js",
     "check:site": "node scripts/check-site.js",
     "check:db": "node scripts/check-db.js",
-    "test": "node scripts/smoke-test.js"
+    "test": "node scripts/smoke-test.js && npm run test:ai",
+    "test:ai": "node scripts/test-ai-features.js && node scripts/evaluate-ai-inquiries.js",
+    "evaluate:ai": "node scripts/evaluate-ai-inquiries.js"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1184.0",
+    "@aws-sdk/client-sesv2": "^3.1184.0",
     "@electric-sql/pglite": "^0.3.0",
     "bcryptjs": "^2.4.3",
     "compression": "^1.7.4",

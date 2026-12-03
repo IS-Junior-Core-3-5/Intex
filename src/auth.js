@@ -73,7 +73,7 @@ async function sendCode(user, purpose) {
   const text = `Your code to ${what} is ${code}. It expires in ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this message.`;
   const sent = channel === 'sms'
     ? await sendSms({ to: user.phone, text: `SR&C: ${text}` })
-    : await sendEmail({ to: user.email, subject: `Your SR&C code: ${code}`, text });
+    : await sendEmail({ to: user.email, subject: 'Your SR&C verification code', text });
   return { sent, channel, to: maskedDestination(user, channel), devCode: !sent && !isProd ? code : null };
 }
 
@@ -90,7 +90,9 @@ async function verifyCode(userId, purpose, code) {
     await knex('verification_codes').where({ code_id: row.code_id }).increment('attempts', 1);
     return row.attempts + 1 >= MAX_CODE_TRIES ? 'locked' : 'wrong';
   }
-  await knex('verification_codes').where({ code_id: row.code_id }).update({ used_at: knex.fn.now() });
+  const used = await knex('verification_codes').where({ code_id: row.code_id }).whereNull('used_at')
+    .where('expires_at', '>', knex.fn.now()).where('attempts', '<', MAX_CODE_TRIES).update({ used_at: knex.fn.now() });
+  if (!used) return 'expired';
   // A correct code proves the person controls that email or phone.
   await knex('staff_users').where({ user_id: userId }).whereNull('contact_verified_at').update({ contact_verified_at: knex.fn.now() });
   return 'ok';
