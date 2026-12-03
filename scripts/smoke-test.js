@@ -115,9 +115,9 @@ setTimeout(async () => {
   check(adminLogin.response.status === 302 && adminLogin.response.headers.get('location') === '/',
     'admins land on the public homepage after signing in');
   const adminHome = await (await fetch(`${base}/`, { headers: { cookie: adminLogin.cookie } })).text();
-  check(adminHome.includes('site-admin-toolbar') && !/<a href="\/"[^>]*>Overview<\/a>/.test(adminHome) &&
+  check(adminHome.includes('site-admin-toolbar') && /<a href="\/admin"[^>]*>Overview<\/a>/.test(adminHome) &&
     adminHome.includes('/admin/users') && /href="\/#site-admin-toolbar"[^>]*>Admin menu<\/a>/.test(adminHome),
-    'admins see the toolbar without an Overview link and retain admin-only links');
+    'admins see an Overview link (the metrics page) and keep admin-only links');
   check(adminHome.includes('data-banner-edit') && adminHome.includes('class="home-hero-photo"'),
     'homepage banner is available for photo editing');
   const aboutPage = await fetch(`${base}/about`, { headers: { cookie: adminLogin.cookie } });
@@ -126,8 +126,9 @@ setTimeout(async () => {
     aboutHtml.includes('class="page-head-photo"'),
     'photo banners on public pages are available for editing');
   const adminOverview = await fetch(`${base}/admin`, { headers: { cookie: adminLogin.cookie }, redirect: 'manual' });
-  check(adminOverview.status === 302 && adminOverview.headers.get('location') === '/',
-    'admin overview redirects to the public homepage');
+  const adminOverviewHtml = await adminOverview.text();
+  check(adminOverview.status === 200 && adminOverviewHtml.includes('href="/admin" aria-current="page">Overview</a>'),
+    'admins can open the Overview metrics page from the staff menu');
   const inboxPage = await fetch(`${base}/admin/inquiries`, { headers: { cookie: adminLogin.cookie } });
   const inboxHtml = await inboxPage.text();
   check(inboxPage.status === 200 && inboxHtml.includes('site-admin-toolbar') &&
