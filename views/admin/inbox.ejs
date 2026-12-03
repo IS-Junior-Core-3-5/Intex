@@ -155,13 +155,13 @@
     <%# Admins only (routes/deletes.js). Deleting the contact is how SRCA honors a request to delete someone's information. %>
     <details class="danger-zone">
       <summary>Delete</summary>
-      <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/delete" data-confirm="Delete this message permanently?">
+      <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/delete">
         <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>">
         <p class="small">Delete only this message. The contact, notes and their other messages stay.</p>
         <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
         <p><button class="btn btn-small btn-danger" type="submit">Delete this message</button></p>
       </form>
-      <form method="post" action="/admin/contacts/<%= selected.contact_id %>/delete" data-confirm="Delete <%= selected.full_name %> and everything about them permanently?">
+      <form method="post" action="/admin/contacts/<%= selected.contact_id %>/delete">
         <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>">
         <p class="small">Delete <%= selected.full_name %> completely: every message, note and extra person. Use this when someone asks SRCA to delete their information.</p>
         <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>

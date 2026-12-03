@@ -50,7 +50,7 @@
         <td><a class="btn btn-small" href="#edit-<%= u.user_id %>">Edit <span class="sr"><%= u.full_name %></span></a>
           <% if (!me) { %>
           <details class="inline-delete"><summary>Delete<span class="sr"> <%= u.full_name %></span></summary>
-            <form method="post" action="/admin/users/<%= u.user_id %>/delete" data-confirm="Delete <%= u.full_name %>'s account permanently? Their name stays on the audit log.">
+            <form method="post" action="/admin/users/<%= u.user_id %>/delete">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <label class="check small"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
               <button class="btn btn-small btn-danger" type="submit">Delete account</button></form></details>
