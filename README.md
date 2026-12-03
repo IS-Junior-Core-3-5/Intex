@@ -215,7 +215,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | AI donor update from field data | Done locally | Live Nova Micro drafts the opening. Approved figures link to their source entries in the staff portal |
 | AI accuracy test on 30+ inquiries | Done | Evaluated rules and two live Nova models on the same 40 labeled fictional inquiries |
 | University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
-| CRUD on all tables | Done | Inquiries, contacts, notes, entries, stories, consents, pages, user roles, projects, businesses and university problems. Users: create, approve, edit, turn off, change role |
+| CRUD on all tables | Done | Content records (projects, business profiles, university problems, stories), inquiries, contacts (edit details and the About-page partner listing), notes, extra people, field entries, consents, pages and users. **Admins** can delete every record type behind a confirm box (`routes/deletes.js`, audited); projects with field entries and consents still in use are protected. Staff accounts are turned off rather than deleted so the audit log keeps its names |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
 | WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
