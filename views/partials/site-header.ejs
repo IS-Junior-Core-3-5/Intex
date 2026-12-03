@@ -2,10 +2,8 @@
 <body class="<%= path === '/field' ? 'field-body' : 'pg' + (path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '')) %>">
 <a class="skip" href="#main">Skip to content</a>
 <%
-  const publicSite = !path.startsWith('/admin') && path !== '/field';
+  const publicSite = path !== '/field' && (!user || !path.startsWith('/admin'));
   const isAdmin = user?.role === 'admin';
-  const staffHref = isAdmin ? '/#site-admin-toolbar' : '/admin/login';
-  const staffLabel = isAdmin ? 'Admin menu' : 'Staff sign in';
   const navPath = path === '/' ? path : path.replace(/\/$/, '');
   const current = url => navPath === url ? 'aria-current="page"' : '';
   const activeWork = navPath.startsWith('/our-work/') || navPath === '/businesses';
@@ -39,17 +37,18 @@
         </li>
         <% if (!publicSite) { %><li><a href="/businesses" <%- current('/businesses') %>>Businesses</a></li><% } %>
         <li><a href="/impact" <%- current('/impact') %>><%= publicSite ? 'Impact & Accountability' : 'Impact' %></a></li>
+        <% if (publicSite) { %><li><a href="/about" <%- current('/about') %>>About</a></li><% } %>
+        <li><a href="/contact" <%- current('/contact') %>>Contact</a></li>
         <% if (publicSite) { %>
-          <li><a href="/about" <%- current('/about') %>>About</a></li>
+          <% if (!user) { %><li class="nav-sign-in"><a class="btn btn-small btn-outline-light" href="/admin/login" <%- current('/admin/login') %>>Staff Sign In</a></li><% } %>
           <li class="nav-involve"><a class="btn btn-small btn-ochre<%= activeInvolvement ? ' nav-section-active' : '' %>" href="/get-involved" <%- current('/get-involved') %>>Get Involved</a></li>
         <% } %>
-        <li><a href="/contact" <%- current('/contact') %>>Contact</a></li>
-        <% if (isAdmin || (!user && !publicSite)) { %><li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
+        <% if (isAdmin) { %><li class="nav-staff"><a href="/#site-admin-toolbar">Admin menu</a></li><% } %>
       </ul>
     </nav>
     <% if (isAdmin || !publicSite) { %>
       <div class="head-actions">
-        <% if (isAdmin || !user) { %><a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
+        <% if (isAdmin) { %><a class="btn btn-small btn-outline-light" href="/#site-admin-toolbar">Admin menu</a><% } %>
         <% if (!publicSite) { %><a class="btn btn-small btn-ochre" href="/get-involved" <%- current('/get-involved') %>>Get involved</a><% } %>
       </div>
     <% } %>
