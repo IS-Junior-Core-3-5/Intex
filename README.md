@@ -99,7 +99,8 @@ docs/email-delivery.md SES, SPF/DKIM/DMARC and delivery testing
 docs/privacy.md       Data inventory, consent, retention and privacy gaps
 docs/accessibility.md WCAG 2.2 AA evidence, gaps and the audit plan
 docs/staff-acceptance-test.md  The three tasks staff complete before sign-off
-intex_erd.png         ERD (23 tables; schema.sql now has 24 including verification_codes)
+docs/database/erd.md  ERD generated from schema.sql (24 tables), verified to match production RDS
+intex_erd.png         Original ERD from Nov 30 (23 tables; superseded by docs/database/erd.md)
 ```
 
 Diagrams (ERD, architecture, data flow): [docs/architecture](docs/architecture/).
@@ -193,7 +194,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Developer guide, data dictionary, API reference | Done | `docs/developer-guide.md`, `docs/data-dictionary.md`, `docs/api-reference.md` |
 | Running costs, privacy, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/privacy.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; privacy has one form gap; audit and acceptance test are still open |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
-| IS 402: 3NF schema, SQL create + populate script | Done | ERD: `intex_erd.png` (23 tables; `db/schema.sql` has 24, including `verification_codes`). Normalization steps: `docs/database/intex_database.xlsx` |
+| IS 402: 3NF schema, SQL create + populate script | Done | ERD: `docs/database/erd.md` (24 tables, generated from `db/schema.sql` and verified identical to production RDS on Dec 2). Normalization steps: `docs/database/intex_database.xlsx` |
 | IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
 
 ## AI features
