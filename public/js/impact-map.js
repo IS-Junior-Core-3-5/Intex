@@ -165,11 +165,14 @@ async function loadImpactMap() {
 
   function renderDetail(p) {
     detailTitle.textContent = p.name;
+    const overview = document.createElement('div');
+    overview.className = 'impact-detail-overview';
+    const metadata = document.createElement('div');
+    metadata.className = 'impact-detail-metadata';
     const report = p.lastReport ? `Last approved report ${dateFormat.format(new Date(p.lastReport))}` : 'No approved report yet';
-    detailFacts.replaceChildren(textElement('p', `${p.province} · ${report}`, 'small'));
+    metadata.append(textElement('p', `${p.province} · ${report}`, 'small'));
     const metric = projectMetric(p);
-    if (metric) detailFacts.append(textElement('p', metric.join(' '), 'impact-detail-metric'));
-    if (p.summary) detailFacts.append(textElement('p', p.summary));
+    if (metric) metadata.append(textElement('p', metric.join(' '), 'impact-detail-metric'));
     const image = p.photo || p.illustrativePhoto;
     if (/^\/(?:photos\/\d+|img\/photos\/(?:impact\/)?[a-z-]+\.jpg)$/.test(image?.url)) {
       const figure = document.createElement('figure');
@@ -177,7 +180,6 @@ async function loadImpactMap() {
       const photo = document.createElement('img');
       photo.src = image.url;
       photo.alt = image.alt || image.caption || `Photo from ${p.name}`;
-      photo.loading = 'lazy';
       photo.decoding = 'async';
       figure.append(photo);
       if (image.caption) {
@@ -191,8 +193,11 @@ async function loadImpactMap() {
         }
         figure.append(caption);
       }
-      detailFacts.append(figure);
+      overview.append(figure);
     }
+    overview.append(metadata);
+    detailFacts.replaceChildren(overview);
+    if (p.summary) detailFacts.append(textElement('p', p.summary));
     if (/^\/businesses#business-\d+$/.test(p.businessUrl)) {
       const profile = textElement('a', 'View business profile');
       profile.href = p.businessUrl;
@@ -209,6 +214,16 @@ async function loadImpactMap() {
 
   function showPin(marker) {
     map.panInside(marker.getLatLng(), { padding: [32, 32], animate: !motion.matches, duration: 0.2 });
+  }
+
+  function revealSelection() {
+    const mapBox = element.getBoundingClientRect();
+    const top = Math.min(mapBox.top, detail.getBoundingClientRect().top);
+    const bottom = Math.max(mapBox.bottom, detailFacts.firstElementChild.getBoundingClientRect().bottom);
+    const viewportHeight = window.innerHeight;
+    const bottomOffset = bottom - viewportHeight;
+    const offset = bottom - top > viewportHeight ? bottomOffset : Math.min(top, Math.max(0, bottomOffset));
+    if (offset) window.scrollBy(0, offset);
   }
 
   function selectProject(id, source) {
@@ -228,23 +243,19 @@ async function loadImpactMap() {
       if (row.bottom > list.bottom) projectScroll.scrollTop += row.bottom - list.bottom;
     }
     detailTitle.focus({ preventScroll: true });
-    if (detailTitle.getBoundingClientRect().top < 0) {
-      element.scrollIntoView({ block: 'start' });
-    } else {
-      detailTitle.scrollIntoView({ block: 'nearest' });
-    }
+    revealSelection();
   }
 
-  function dismissDetail() {
+  function dismissDetail(preventScroll = false) {
     if (selectedId === null) return;
     const project = projects.get(selectedId);
     setHighlight(project, false);
     selectedId = null;
     detail.hidden = true;
     const trigger = selectionSource === 'list' ? project.button : project.marker.getElement();
-    trigger?.focus();
+    trigger?.focus({ preventScroll });
   }
-  closeDetail.addEventListener('click', dismissDetail);
+  closeDetail.addEventListener('click', event => dismissDetail(event.detail > 0));
   element.closest('.map-wrap').addEventListener('keydown', event => {
     if (event.key !== 'Escape' || selectedId === null) return;
     event.preventDefault();
