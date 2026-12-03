@@ -66,7 +66,7 @@ SRCA must own and pay for every account. The current deployment sits in course i
 | Account / asset | Current state | Handoff action |
 |---|---|---|
 | AWS | Account `305740358700`, referenced by the deploy workflow | Transfer or recreate in an SRCA-owned AWS account; move Beanstalk, RDS, Secrets Manager, SES, CloudWatch; update OIDC role ARNs |
-| Domain / DNS | Course subdomain `3-05.is404.net`. Registration for the selected sender domain, `solomonriseandcare-sb.org`, is pending. | The interim custodian will run registration and DNS in their AWS account and transfer both to SRCA at handoff. Standard Route 53 registration and one zone are about $22/year before queries and taxes. [Registration and handoff](email-delivery.md#register-and-hand-off-the-domain) |
+| Domain / DNS | The website uses the course subdomain. Route 53 registered the sender domain, `solomonriseandcare-sb.org`, for one year at $16. | The interim custodian will transfer registration and DNS to SRCA at handoff. A $0.50/month Standard zone brings the annual baseline to $22 before queries and taxes. [Registration and handoff](email-delivery.md#register-and-hand-off-the-domain) |
 | GitHub | `IS-Junior-Core-3-5/Intex` | Transfer to an SRCA-owned organization; enable 2FA and branch protection |
 | Amazon SES | In the AWS account | Verify the SRCA domain and request production access |
 | Anthropic | Not created | Create under SRCA only if AI features are enabled |

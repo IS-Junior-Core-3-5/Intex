@@ -3,10 +3,10 @@
 ## Production status
 
 **Partial as of December 3, 2026.** The course deployment delivers email through Amazon SES.
-The selected SRCA sending domain is `solomonriseandcare-sb.org`. Registration is pending.
-The INTEX custodian will use their AWS account for the initial setup and hand off the
-registration and DNS to SRCA later. Completion requires the verified SRCA sender, aligned
-SPF and DKIM, DMARC, and delivered samples from the application.
+Route 53 registered `solomonriseandcare-sb.org` in the interim custodian's AWS account.
+The custodian will hand off registration and DNS to SRCA later. Completion requires
+registrant verification, a verified SRCA sender, aligned SPF and DKIM, DMARC, and
+delivered samples from the application.
 
 | Check | Evidence |
 |---|---|
@@ -47,22 +47,16 @@ captured SES requests. The Gmail evidence above comes from previously delivered 
 
 ## Register and hand off the domain
 
-The .org registry returned no record for `solomonriseandcare-sb.org` and public DNS returned
-NXDOMAIN on December 3. Route 53 also returned `AVAILABLE` at the standard price of $16 in
-AWS account ending in `8700`. AWS confirmed this is a standalone account that also hosts
-the INTEX deployment. The interim custodian approved billing this account for a one-year
-registration at $16 and a Standard public hosted zone at $0.50/month, plus DNS queries
-and applicable taxes. Registration is nonrefundable. The purchase is pending the
-registrant contact information.
+On December 3, 2026, Route 53 completed the approved $16, one-year registration for
+`solomonriseandcare-sb.org` in AWS account ending in `8700`. The standalone account also hosts
+the INTEX deployment. Contact privacy is enabled. Registration expires December 3, 2027,
+and auto-renew was left off for the approved one-year order. The Standard public hosted zone
+costs $0.50/month plus DNS queries and applicable taxes. Registrant email verification is pending.
 [Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
-1. Verify the custodian's AWS account with STS and check Route 53 availability before placing the
-   order for `solomonriseandcare-sb.org`. If using the registration API, submit a one-year
-   request with `Consent.Currency` set to `USD` and `Consent.MaxPrice` set to `16`.
-   Use the approved registrant, administrative and technical contacts. Use an existing mailbox
-   outside the new domain for registrant validation. Track the operation to completion, including
-   any verification email. Record the hosted zone ID, nameservers, renewal owner, and renewal date
-   in the account inventory. Keep personal contact fields out of the repository.
+1. Complete the registrant email verification through AWS Registrar. Record the hosted zone ID,
+   nameservers, renewal owner, and renewal date in the account inventory. Keep personal contact
+   fields in the registrar. The public hosted zone is `Z0546317V8AZ2F8T6W4X`.
    [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
 2. Create the new sender identity in the AWS account running the current Beanstalk app and SES.
    Publish the supplied records in the hosted zone in the custodian's AWS account. If a separate
@@ -108,10 +102,12 @@ registrant contact information.
 
 ### DNS changes to prepare
 
-The prepared records use the existing app's SES Region, `us-east-1`. Publish one MX and one
-SPF TXT record at the bounce name once the zone is ready. Preserve any existing apex mail
-records. Relaxed SPF alignment allows the bounce name and the From domain to align because
-they share the same organizational domain. [AWS custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html) · [AWS DMARC alignment](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)
+On December 3, 2026, Route 53 marked change `C007764935EVLMSNN4D9S` in sync, and direct
+queries to all four hosted-zone nameservers returned the six records below. The first checks
+of the parent .org zone and public recursive resolvers returned NXDOMAIN. Public delegation
+and SES verification still need confirmation. Relaxed SPF alignment allows the bounce name
+and the From domain to align because they share the same organizational domain.
+[AWS custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html) · [AWS DMARC alignment](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)
 
 | Name | Type | Value |
 |---|---|---|
