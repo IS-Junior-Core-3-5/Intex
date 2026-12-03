@@ -14,7 +14,7 @@ what is still open, who owns each account, and what must happen before sign-off.
 | Live site | <https://solomonrise.3-05.is404.net> |
 | Repository | <https://github.com/IS-Junior-Core-3-5/Intex> (`main`) |
 | Public site | `/` |
-| Staff site | `/admin` (admin and editor roles) |
+| Staff site | `/admin` (Admin and Board roles; Field staff use only `/field`) |
 | Field app (installable PWA) | `/field` |
 | Native Android field app | `android/` (vertical slice) |
 | Stack | Node.js 20+, Express 5, EJS, Knex, PostgreSQL (RDS) / PGlite locally |
@@ -42,7 +42,7 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 | Control | How it works | Where |
 |---|---|---|
 | **HTTPS everywhere** | Production redirects HTTP → HTTPS; Helmet sets HSTS, CSP and security headers; the load balancer uses an ACM certificate | `index.js` (HTTPS redirect, Helmet), `scripts/check-site.js` |
-| **Role-based access** | Server-side checks on every staff route. `admin` = everything, export, users, audit; `editor` = records, review, publish. The read-only `viewer` role was removed in migration 002 | `src/auth.js`, `routes/admin.js`, `db/migrations/002-remove-viewer-accounts.sql` |
+| **Role-based access** | Server-side checks on every staff route. `admin` = everything, export, users, audit; `editor` (shown as **Board**) = records, review, publish; `field` (**Field staff**) = the field app and its sync API only. The read-only `viewer` role was removed in migration 002; migration 005 adds `field` and clears staff phone numbers | `src/auth.js`, `routes/admin.js`, `db/migrations/005-field-staff-role.sql` |
 | **Staff MFA** | Password + 6-digit one-time code by email. Codes expire in 10 minutes, allow 5 tries, and are stored as keyed hashes. Sign-in is rate limited. Codes can't be delivered to `@byu.edu` addresses, so the sign-in and sign-up pages tell staff to use a personal email | `src/auth.js`, `routes/admin.js`, `routes/field-api.js` |
 | **Forgot password** | Staff request a reset link by email. The page answers the same way for any email (no account discovery). The link is signed with the server secret and the current password hash, expires in 30 minutes and works once. A reset signs the account out everywhere, voids unused sign-in codes, is audit-logged and sends a "password changed" email. Sign-in still needs the email code afterwards | `routes/password-reset.js`, `scripts/test-password-reset.js` |
 | **Audit log** | Records sign-in, approvals, edits, publishes, exports and role changes. The app database role can insert but **cannot update or delete** audit rows | `src/helpers.js`, `db/roles.sql`, `routes/admin.js`, `scripts/check-db.js` |
