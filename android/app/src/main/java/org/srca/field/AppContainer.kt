@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Constructs and shares database, API, and repository dependencies across the app. */
 import android.content.Context
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit

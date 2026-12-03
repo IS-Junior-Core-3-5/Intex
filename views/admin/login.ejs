@@ -1,3 +1,4 @@
+<%# Staff sign-in form and account status messages. %>
 <%- include('../partials/admin-header') %>
 <%
   const fieldErrors = typeof errors === 'object' && errors ? errors : {};
@@ -14,6 +15,7 @@
     <p class="muted">You are signed in.</p>
   <% } else { %>
     <p class="muted">For SR&amp;C staff only.</p>
+    <p class="notice"><b>BYU email addresses (@byu.edu) won't work.</b> BYU's email system blocks our sign-in codes. Use a personal email, like Gmail, for your staff account.</p>
   <% } %>
   <% if (user) { %>
     <p class="notice">Signed in as <b><%= user.full_name %></b> (<%= user.role %>). <a href="<%= user.role === 'admin' ? '/' : '/admin' %>">Go to staff workspace</a>.</p>

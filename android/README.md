@@ -14,7 +14,7 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 
 | Area | Behaviour |
 | --- | --- |
-| Sign in | Staff email + password, then the 6-digit code the office sends. Same roles, session and audit log as the staff site. |
+| Sign in | Staff email + password, then the 6-digit code the office sends. Same roles, session and audit log as the staff site. **Forgot your password?** and **Request an account** open the matching staff-site pages inside the app; only the emailed reset link itself leaves the app for the browser. |
 | Offline open | The signed-in user is cached, so the app opens with no signal. |
 | Projects | Cached in Room after the first online refresh, then refreshed at most every 12 hours, so the picker works offline without re-downloading. |
 | Entries | Project visit, people served, business numbers, story — same four types and payloads as the web app. |
@@ -80,6 +80,11 @@ The UI uses the same design tokens and Archivo font as the website. The three TT
 copied into `app/src/main/assets/licenses/`). To refresh them, decompress each WOFF2 to TTF
 with `fontTools` (`pip install fonttools brotli`) and keep the `archivo_regular`,
 `archivo_semibold` and `archivo_extrabold` names.
+
+The launcher icon is the site favicon — the blue-and-gold SR&C mark on paper white — built
+as an adaptive icon (`res/mipmap-anydpi-v26/`) from `public/img/scra-logo.svg`. The PNG
+layers under `res/mipmap-*dpi/` are pre-rendered; if the brand mark changes, rebuild them at
+108dp foreground and 48dp legacy sizes, keeping the mark inside the adaptive safe zone.
 
 Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
 

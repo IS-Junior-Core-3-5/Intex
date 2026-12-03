@@ -1,3 +1,4 @@
+<%# Detail page for one program pillar, including approved photos and field results. %>
 <%- include('../partials/site-header') %>
 <%
   const pillarPhoto = {
@@ -53,8 +54,8 @@
     <% if (pillar.slug === 'jobs') { %><p><a class="home-text-link" href="/businesses" data-page-edit-skip>Local Businesses</a></p><% } %>
   </section>
 
-  <div class="pillar-media section<%= photos.length || boxPhoto ? ' two-col' : '' %>">
-    <% if (photos.length || boxPhoto) { %>
+  <div class="pillar-media section<%= photos.length || fallbackPhoto ? ' two-col' : '' %>">
+    <% if (photos.length || fallbackPhoto) { %>
     <section aria-labelledby="pillar-photos-heading">
       <%# Keep the published inline edit positions when adding the Box photo. %>
       <h2 id="pillar-photos-heading"<% if (boxPhoto) { %> data-page-edit-skip<% } %>>Photos</h2>
@@ -62,11 +63,8 @@
         <% photos.forEach(photo => { %>
           <figure class="pillar-photo"><img data-image-key="pillar-<%= pillar.slug %>-<%= photo.photo_id %>" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" loading="lazy"><figcaption><%= photo.caption || photo.project %></figcaption></figure>
         <% }) %>
-        <% if (boxPhoto) { %>
-          <figure class="pillar-photo">
-            <img src="<%= boxPhoto.src %>" alt="<%= boxPhoto.alt %>" loading="lazy" data-page-edit-skip>
-            <figcaption data-page-edit-skip><%= boxPhoto.caption %></figcaption>
-          </figure>
+        <% if (!photos.length && fallbackPhoto) { %>
+          <figure class="pillar-photo"><img src="<%= fallbackPhoto.url %>" alt="<%= fallbackPhoto.alt %>" loading="lazy"></figure>
         <% } %>
       </div>
     </section>

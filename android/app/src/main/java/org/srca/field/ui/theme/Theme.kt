@@ -1,5 +1,6 @@
 package org.srca.field.ui.theme
 
+/** Central Material theme, typography, and color definitions for the field app. */
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes

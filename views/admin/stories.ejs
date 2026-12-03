@@ -1,7 +1,8 @@
+<%# Staff review of consented stories and linked photo permissions. %>
 <%- include('../partials/admin-header') %>
 <% const canEdit = ['admin', 'editor'].includes(user.role); const active = consents.filter(c => !c.withdrawn_at).length; %>
 <h1 class="staff-page-title">Consent</h1>
-<p class="staff-intro">Withdrawing consent removes linked photos and stories from the public site.</p>
+<p class="staff-intro">Withdrawing consent removes linked photos and stories from the public site. Stories are written and published under <a href="/admin/content-records/stories">Content records → Stories</a>.</p>
 <p class="small"><strong><%= active %> active</strong> · <%= consents.length - active %> withdrawn</p>
 <div class="scroll"><table class="data">
   <thead><tr><th>Person</th><th>Given</th><th>Guardian (children)</th><th>Recorded by</th><th>Used in</th><th>Consent status</th><th><span class="sr">Actions</span></th></tr></thead>
@@ -32,6 +33,12 @@
           </form>
         <% } else { %>
           <span class="muted small">View only</span>
+        <% } %>
+        <% if (user.role === 'admin' && !c.photos && !c.stories) { %>
+          <details class="inline-delete"><summary>Delete<span class="sr"> consent record for <%= c.person_name %></span></summary>
+            <form method="post" action="/admin/consents/<%= c.consent_id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>">
+              <label class="check small"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
+              <button class="btn btn-small btn-danger" type="submit">Delete unused consent</button></form></details>
         <% } %>
       </td>
     </tr>

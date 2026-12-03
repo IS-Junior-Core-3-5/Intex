@@ -1,5 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Register and deploy GitHub-tested INTEX releases to the production Beanstalk environment
+# Grants the release workflow short-lived, scoped production deployment credentials.
 Resources:
   ReleasePublisher:
     Type: AWS::IAM::Role

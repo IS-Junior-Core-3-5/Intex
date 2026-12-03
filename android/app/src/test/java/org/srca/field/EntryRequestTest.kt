@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Verifies local report fields serialize into the expected API request shape. */
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json

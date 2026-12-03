@@ -115,7 +115,7 @@ scripts/                 Setup, migration, admin creation, checks, smoke test
 5. Static files:
    - `/` → `public/` (`max-age=7d` in production)
    - `/vendor/leaflet/1.9.4` → vendored Leaflet (`max-age=1y`, immutable in production)
-6. `express-session` — 8-hour cookie, `httpOnly`, `sameSite=lax`, `secure` in production.
+6. `express-session` — 90-day rolling cookie (renewed on every request), `httpOnly`, `sameSite=lax`, `secure` in production.
    On RDS the store is the `sessions` table; locally it is memory.
 7. **Fresh user check** — every request re-reads `staff_users` so a deactivated account or changed
    role takes effect immediately, not when the session expires.
@@ -179,7 +179,7 @@ The public router loads `contact` and pillar page content for every request exce
   `HMAC-SHA256(SESSION_SECRET, code_id + ":" + code)`. A correct code marks the contact verified.
 - **Sign-in:** password → `202`/redirect to code page → code → session regenerated to prevent
   session fixation.
-- **Sessions:** 8 hours. Stored in PostgreSQL on RDS so all Beanstalk instances share them.
+- **Sessions:** 90 days, renewed on every request, so active staff never sign in again. Sign-out, deactivation and password reset end them at once. Stored in PostgreSQL on RDS so all Beanstalk instances share them.
 - **Roles:** `editor` can reply, review, publish, manage consent and content records; `admin` can
   also export CSV, manage users and read the audit log. There is no `viewer` role; migration 002
   removed it.

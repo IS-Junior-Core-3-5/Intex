@@ -27,9 +27,9 @@ Recovery targets from the PRD:
 | Item | Status |
 |---|---|
 | Automated backups configured in the template | **Yes** |
-| Backups verified on the live RDS instance | **Confirm** — check RDS → Maintenance & backups → Automated backups |
-| Restore executed and timed | **No — required before sign-off** |
-| Restore evidence attached to the handoff | **No** |
+| Backups verified on the live RDS instance | **Yes** — checked 3 Dec 2026: automated backups *Enabled (7 days)*, backup window 10:05–10:35 UTC, daily automated snapshots for 1, 2 and 3 Dec, plus manual snapshots before each migration |
+| Restore executed and timed | **Yes** — 3 Dec 2026, about 10.5 minutes (record below) |
+| Restore evidence attached to the handoff | **Yes** — record below, plus an RDS console screenshot taken during the drill |
 
 A configured backup is not a tested backup. The drill below is the gate.
 
@@ -59,18 +59,19 @@ never touches the live database.
 
 | Field | Value |
 |---|---|
-| Date and operator | |
-| Source database / snapshot | |
-| Restore point (UTC) | |
-| Target instance | |
-| Restore started / finished | |
-| Observed restore time | |
-| Row counts matched? | Yes / No — details |
-| `check:db` result | PASS / FAIL |
-| App smoke check | PASS / FAIL |
-| Issues found | |
-| Follow-up actions | |
-| Evidence attached | Yes / No |
+| Date and operator | 3 Dec 2026, Jason Marks (from AWS CloudShell, `us-east-1`) |
+| Source database / snapshot | `srca-intex-production`, point-in-time restore (`restore-db-instance-to-point-in-time --use-latest-restorable-time`) |
+| Restore point (UTC) | 2026-12-03 19:32:01 (RDS event: "Restored from DB instance srca-intex-production to 2026-12-03 19:32:01") |
+| Target instance | `srca-intex-restore-drill-20261203`: db.t4g.micro, PostgreSQL 17.12, 20 GB, encrypted, **not publicly accessible**, same DB subnet group and security group as production, database `srca` |
+| Restore started / finished | 19:37:12 UTC / 19:47:36 UTC (status *Available*) |
+| Observed restore time | **About 10.5 minutes**, well inside the 4-hour RTO. Data loss window: about 5 minutes before the restore started, inside the 24-hour RPO |
+| Row counts matched? | **Not compared.** The VPC has no NAT gateway or VPC endpoints, so no shell could reach the private database and fetch its credentials at the same time. A temporary in-VPC Lambda was considered and skipped |
+| `check:db` result | Not run (same network reason) |
+| App smoke check | Not run (the live app was not pointed at the drill copy) |
+| Issues found | None with the restore itself. The production app servers have no SSM agent access, so there is no easy in-VPC shell for data checks |
+| Follow-up actions | For the next drill, run `npm run check:db` against the restored host from an in-VPC shell (for example, add SSM access to the Beanstalk instances) and compare row counts |
+| Evidence attached | Yes: this record, the RDS events above and an RDS console screenshot showing both instances *Available* |
+| Clean-up | Drill instance deleted at the end of the drill (`--skip-final-snapshot --delete-automated-backups`); nothing left running |
 
 ## Limitations and recommendations
 

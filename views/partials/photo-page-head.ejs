@@ -1,3 +1,4 @@
+<%# Reusable page banner; published image overrides are read from page-version data. %>
 <% const { heading, introduction, headingEdit, introductionEdit, photo, alt, backToWork, imageKey, cropY, fixedHeading } = pageHeading; %>
 <% const publishedPhotoEdit = pageEditValues?.['element-1']; const publishedPhotoSrc = typeof publishedPhotoEdit?.src === 'string' ? publishedPhotoEdit.src : ''; %>
 <section class="page-head page-head-with-photo" data-banner-edit>

@@ -1,3 +1,4 @@
+// Staff views and editor updates for normalized project and business records.
 const express = require('express');
 const { knex } = require('../src/db');
 const { requireRole } = require('../src/auth');
@@ -27,6 +28,15 @@ const collections = {
     ['funding_usd', 'Potential funding in USD', 'number', 0, 99999999.99, '0.01'],
     ['status', 'Status', 'statuses'],
   ] },
+  // Stories shown on the pillar pages. Each needs an active consent from the person it is about;
+  // publishing is blocked by the public queries if that consent is later withdrawn.
+  stories: { label: 'Stories', table: 'stories', id: 'story_id', name: 'title', fields: [
+    ['title', 'Story title', 'text', 160],
+    ['project_id', 'Project', 'allProjects'],
+    ['consent_id', 'Consent from the person in the story', 'consents'],
+    ['body', 'Story', 'textarea', 6000],
+    ['status', 'Status', 'storyStatuses'],
+  ] },
 };
 
 async function loadEditor(collection, selected) {
@@ -35,15 +45,24 @@ async function loadEditor(collection, selected) {
   const records = isBusiness
     ? knex('businesses as b').join('projects as p', 'p.project_id', 'b.project_id').select('b.*', 'p.name').orderBy('p.name')
     : knex(table).select('*').orderBy(collection.name);
-  const [rows, pillars, provinces, projects] = await Promise.all([
+  const isStory = table === 'stories';
+  const [rows, pillars, provinces, projects, allProjects, consents] = await Promise.all([
     records,
     knex('pillars').select('pillar_id as id', 'name').orderBy('pillar_id'),
     knex('provinces').select('province_id as id', 'name').orderBy('name'),
     isBusiness ? knex('projects as p').leftJoin('businesses as b', 'b.project_id', 'p.project_id')
       .where(q => q.whereNull('b.project_id').orWhere('p.project_id', selected || 0))
       .select('p.project_id as id', 'p.name').orderBy('p.name') : [],
+    isStory ? knex('projects').select('project_id as id', 'name').orderBy('name') : [],
+    // Only active consents can be chosen (plus the one a story already uses, so it still shows).
+    isStory ? knex('consents as c').leftJoin('stories as s', q => q.on('s.consent_id', 'c.consent_id').andOn('s.story_id', knex.raw('?', [selected || 0])))
+      .where(q => q.whereNull('c.withdrawn_at').orWhereNotNull('s.story_id'))
+      .select('c.consent_id as id', knex.raw("c.person_name || CASE WHEN c.withdrawn_at IS NULL THEN '' ELSE ' (withdrawn)' END as name"))
+      .orderBy('c.person_name') : [],
   ]);
-  return { rows, choices: { pillars, provinces, projects, statuses: boardStatuses.map(value => ({ id: value, name: value })) } };
+  return { rows, choices: { pillars, provinces, projects, allProjects, consents,
+    statuses: boardStatuses.map(value => ({ id: value, name: value })),
+    storyStatuses: [{ id: 'draft', name: 'Draft (not public)' }, { id: 'published', name: 'Published' }] } };
 }
 
 function readFields(collection, body, choices, id) {
@@ -52,7 +71,7 @@ function readFields(collection, body, choices, id) {
   for (const [key, label, type, min, max, step] of collection.fields) {
     const input = String(body[key] ?? '').trim();
     if (type === 'checkbox') values[key] = input === 'yes';
-    else if (key === 'project_id' && id) values[key] = id;
+    else if (key === 'project_id' && id && collection.table === 'businesses') values[key] = id; // a profile stays with its project
     else if (choices[type]) {
       const option = choices[type].find(item => String(item.id) === input);
       if (!option) errors.push(`Choose a valid value for ${label}.`);
@@ -94,6 +113,13 @@ router.post('/content-records/:kind', requireRole('editor'), async (req, res, ne
   const data = await loadEditor(collection, id);
   if (id && !data.rows.some(row => row[collection.id] === id)) return next();
   const { values, errors } = readFields(collection, req.body, data.choices, id);
+  if (collection.table === 'stories' && !errors.length) {
+    // Keep the first publish date; clear it when a story goes back to draft.
+    const current = id ? data.rows.find(row => row.story_id === id) : null;
+    values.published_at = values.status === 'published' ? (current?.published_at || new Date()) : null;
+    const consent = await knex('consents').where({ consent_id: values.consent_id }).first('withdrawn_at');
+    if (values.status === 'published' && consent?.withdrawn_at) errors.push('That consent was withdrawn, so the story cannot be published.');
+  }
   if (!errors.length) {
     try {
       const recordId = await knex.transaction(async trx => {

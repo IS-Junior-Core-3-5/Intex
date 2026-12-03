@@ -1,3 +1,4 @@
+// Applies published image overrides to rendered HTML using the editor's DOM key order.
 const voidElements = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 const targetTags = new Set(['h1', 'h2', 'h3', 'h4', 'p', 'li', 'button', 'a', 'figcaption', 'span', 'img']);
 

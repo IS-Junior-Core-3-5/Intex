@@ -1,5 +1,6 @@
 package org.srca.field.ui.login
 
+/** Holds sign-in form state and coordinates authentication with the repository. */
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,6 +37,14 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     fun toggleServerField() = _state.update { it.copy(showServerField = !it.showServerField) }
     fun setCode(value: String) = _state.update { it.copy(code = value.filter(Char::isDigit).take(6), error = null) }
     fun startOver() = _state.update { it.copy(codeSentTo = null, code = "", password = "", error = null) }
+
+    /**
+     * Absolute URL for a page that only exists on the staff website (password reset, account
+     * request). Uses the address currently in the form, so it also works against a test server.
+     */
+    fun webUrl(path: String): String? = normalizeServerUrl(_state.value.serverUrl)?.let { base ->
+        base + if (path.startsWith("/")) path else "/$path"
+    }
 
     fun signIn() {
         val current = _state.value

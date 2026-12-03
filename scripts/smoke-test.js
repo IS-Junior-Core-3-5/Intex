@@ -49,10 +49,26 @@ setTimeout(async () => {
       name: 'CRM Contact Smoke Test',
       email: 'crm-contact-smoke@example.com',
       message: generalMessage,
+      consent: 'yes',
       form_extra_trap: '',
       website: 'https://autofilled.example',
     }),
   });
+  check(contactFormHtml.includes('name="consent"') && contactFormHtml.includes('I agree that SRCA may store my message'),
+    'Contact Us asks for consent with a checkbox');
+  const noConsent = await fetch(`${base}/contact`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie: contactCookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: contactToken, name: 'No Consent', email: 'no-consent@example.com', message: 'This message should not be stored without consent.' }),
+  });
+  const noConsentHtml = await noConsent.text();
+  check(noConsent.status === 422 && noConsentHtml.includes('Check this box so we are allowed to store your message')
+    && !(await knex('contacts').where({ email: 'no-consent@example.com' }).first()),
+    'Contact Us refuses and stores nothing without consent');
+  const privacyHtml = await (await fetch(`${base}/privacy`)).text();
+  check(['Last updated', 'AI tools', 'How long we keep it', 'Where your information is stored', 'Keeping it safe'].every(t => privacyHtml.includes(t)),
+    'the privacy policy has a date and covers AI, retention, storage and security');
   const contactRedirect = contactSubmission.headers.get('location') || '';
   check(contactSubmission.status === 302 && /^\/thanks\?kind=contact(?:&notification=failed)?$/.test(contactRedirect),
     'Contact Us accepts and confirms a saved general message');
@@ -128,7 +144,7 @@ setTimeout(async () => {
   const fieldPage = await fetch(`${base}/field`, { headers: { cookie: adminLogin.cookie } });
   const fieldHtml = await fieldPage.text();
   check(fieldPage.status === 200 && fieldHtml.includes('site-admin-toolbar') &&
-    fieldHtml.includes('admin-shell') && fieldHtml.includes('data-projects=') &&
+    fieldHtml.includes('site-head public-head') && fieldHtml.includes('data-projects=') &&
     fieldHtml.includes('/js/field.js'),
     'admin field app renders inside the regular site shell');
 
@@ -148,9 +164,10 @@ setTimeout(async () => {
     && !editorHome.includes('href="/admin/stories"'), 'editors can open donor updates and edit mode from the site toolbar');
   const editorInbox = await fetch(`${base}/admin/inquiries`, { headers: { cookie: editorLogin.cookie } });
   const editorInboxHtml = await editorInbox.text();
-  check(editorInbox.status === 200 && editorInboxHtml.includes('admin-head')
+  check(editorInbox.status === 200 && editorInboxHtml.includes('site-head public-head')
+    && editorInboxHtml.includes('site-admin-toolbar') && editorInboxHtml.includes('href="/admin/pages"')
     && !/<a href="\/admin"[^>]*>Overview<\/a>/.test(editorInboxHtml),
-    'the editor admin navigation also omits Overview');
+    'the editor workspace uses the shared header and retains its staff navigation');
 
   const staffRequestPage = await fetch(`${base}/admin/register`);
   const staffRequestHtml = await staffRequestPage.text();
@@ -169,9 +186,10 @@ setTimeout(async () => {
   const usersPage = await fetch(`${base}/admin/users`, { headers: { cookie: adminLogin.cookie } });
   const usersHtml = await usersPage.text();
   check(usersPage.status === 200 && !usersHtml.toLowerCase().includes('viewer')
-    && /<option(?:\s+[^>]*)?>\s*admin\s*<\/option>/i.test(usersHtml)
-    && /<option(?:\s+[^>]*)?>\s*editor\s*<\/option>/i.test(usersHtml),
-    'the user-management page offers only admin and editor roles');
+    && /<option value="admin"[^>]*>\s*Admin\s*<\/option>/.test(usersHtml)
+    && /<option value="editor"[^>]*>\s*Board\s*<\/option>/.test(usersHtml)
+    && /<option value="field"[^>]*>\s*Field staff\s*<\/option>/.test(usersHtml),
+    'the user-management page offers Admin, Board and Field staff');
   const usersToken = usersHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
   if (!usersToken) throw new Error('User-management page did not provide a CSRF token');
   const rejectedRole = await fetch(`${base}/admin/users`, {
@@ -221,7 +239,7 @@ setTimeout(async () => {
   check(fieldRes.status === 401, 'field API rejects a wrong code');
   fieldRes = await fieldPost('/api/field/verify', { code: fieldBody.dev_code });
   fieldBody = await fieldRes.json();
-  check(fieldRes.status === 200 && fieldBody.user && fieldBody.user.role === 'editor', 'field API signs in an editor');
+  check(fieldRes.status === 200 && fieldBody.user && fieldBody.user.role === 'field', 'field API signs in field staff');
 
   fieldRes = await fieldGet('/api/field/me');
   fieldBody = await fieldRes.json();

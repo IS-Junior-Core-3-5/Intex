@@ -1,5 +1,6 @@
 package org.srca.field.data
 
+/** Uploads queued reports and photos, recording each result for safe retry behavior. */
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

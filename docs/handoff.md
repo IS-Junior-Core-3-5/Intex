@@ -3,7 +3,7 @@
 This is the entry point for handing the SRCA system to the association. It says what is ready,
 what is still open, who owns each account, and what must happen before sign-off.
 
-**Source revision:** `5e87637` (`main`) · **Prepared:** 2 December 2026 · **Prepared by:** INTEX Section 3, Group 5
+**Source revision:** `main` · **Prepared:** 2 December 2026 · **Updated:** 3 December 2026 · **Prepared by:** INTEX Section 3, Group 5
 
 > Status key: **Ready** = built and checked; **Partial** = built but a configuration or test is outstanding; **Open** = not done yet.
 
@@ -14,14 +14,14 @@ what is still open, who owns each account, and what must happen before sign-off.
 | Live site | <https://solomonrise.3-05.is404.net> |
 | Repository | <https://github.com/IS-Junior-Core-3-5/Intex> (`main`) |
 | Public site | `/` |
-| Staff site | `/admin` (admin and editor roles) |
+| Staff site | `/admin` (Admin and Board roles; Field staff use only `/field`) |
 | Field app (installable PWA) | `/field` |
 | Native Android field app | `android/` (vertical slice) |
 | Stack | Node.js 20+, Express 5, EJS, Knex, PostgreSQL (RDS) / PGlite locally |
 | Hosting | AWS Elastic Beanstalk + RDS PostgreSQL, `us-east-1` |
 | Health check | `/health` → `{"status":"ok","database":"rds"}` |
 
-Architecture and data-flow diagrams: [architecture/README.md](architecture/README.md). Technical setup: [../README.md](../README.md).
+Architecture and data-flow diagrams: [architecture/README.md](architecture/README.md). AWS infrastructure handoff (IS 404): [is404/README.md](is404/README.md). Technical setup: [../README.md](../README.md).
 
 ## Handoff requirements
 
@@ -30,8 +30,8 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 | **Build vs. buy** for CRM, site management and email | Ready | [build-vs-buy.md](build-vs-buy.md) compares build, configure and buy, recommends build/build/configure, and gives cost, maintainability and fit reasons |
 | **Running costs** within SRCA's budget | Partial | [running-costs.md](running-costs.md) lists every paid service. Total is inside the documented $59–$70/month one-instance target. Confirm SRCA's written ceiling and transfer billing ownership |
 | **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built; see [Security controls](#security-controls) and [threat-model.md](threat-model.md). MFA needs SES production access so codes reach every staff email |
-| **Backups**: daily automated, one restore tested before launch | Partial | RDS retention and deletion protection are configured in `tools/devops/production/database.yml`; no restore has been executed yet. See [backups.md](backups.md) |
-| **Privacy**: published policy, consent on every form, only needed data | Partial | Policy is published at `/privacy`; partnership and photo consent are built. The general Contact form discloses CRM storage but has no explicit consent checkbox. See [privacy.md](privacy.md) |
+| **Backups**: daily automated, one restore tested before launch | Ready | Verified in AWS on 3 Dec: automated backups enabled (7 days) with daily snapshots. A point-in-time restore to a new private instance finished in about 10.5 minutes; the drill copy was then deleted. Row counts were not compared (no in-VPC shell). See [backups.md](backups.md#restore-drill-record) |
+| **Privacy**: published policy, consent on every form, only needed data | Ready | Policy published at `/privacy` (updated 3 Dec 2026: date, AI tools, storage location, retention, security). Both public forms now require a consent checkbox and store nothing without it; photo and story consent is recorded per person. SRCA still needs to confirm the retention schedule. See [privacy.md](privacy.md) |
 | **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
 | **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Open | The app sends through Amazon SES SMTP, but SES production access and DNS records are not set. See [email-delivery.md](email-delivery.md) and [runbook.md](runbook.md#7-set-up-email-so-it-doesnt-land-in-spam) |
 | **Handoff documents**: admin guide, technical README, runbook | Ready | [admin-guide.md](admin-guide.md), [../README.md](../README.md), [runbook.md](runbook.md), [developer-guide.md](developer-guide.md), [data-dictionary.md](data-dictionary.md), [api-reference.md](api-reference.md). This page and [docs/README.md](README.md) index them |
@@ -42,13 +42,14 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 | Control | How it works | Where |
 |---|---|---|
 | **HTTPS everywhere** | Production redirects HTTP → HTTPS; Helmet sets HSTS, CSP and security headers; the load balancer uses an ACM certificate | `index.js` (HTTPS redirect, Helmet), `scripts/check-site.js` |
-| **Role-based access** | Server-side checks on every staff route. `admin` = everything, export, users, audit; `editor` = records, review, publish. The read-only `viewer` role was removed in migration 002 | `src/auth.js`, `routes/admin.js`, `db/migrations/002-remove-viewer-accounts.sql` |
-| **Staff MFA** | Password + 6-digit one-time code by email. Codes expire in 10 minutes, allow 5 tries, and are stored as keyed hashes. Sign-in is rate limited | `src/auth.js`, `routes/admin.js`, `routes/field-api.js` |
+| **Role-based access** | Server-side checks on every staff route. `admin` = everything, export, users, audit; `editor` (shown as **Board**) = records, review, publish; `field` (**Field staff**) = the field app and its sync API only. The read-only `viewer` role was removed in migration 002; migration 005 adds `field` and clears staff phone numbers | `src/auth.js`, `routes/admin.js`, `db/migrations/005-field-staff-role.sql` |
+| **Staff MFA** | Password + 6-digit one-time code by email. Codes expire in 10 minutes, allow 5 tries, and are stored as keyed hashes. Sign-in is rate limited. Codes can't be delivered to `@byu.edu` addresses, so the sign-in and sign-up pages tell staff to use a personal email | `src/auth.js`, `routes/admin.js`, `routes/field-api.js` |
+| **Forgot password** | Staff request a reset link by email. The page answers the same way for any email (no account discovery). The link is signed with the server secret and the current password hash, expires in 30 minutes and works once. A reset signs the account out everywhere, voids unused sign-in codes, is audit-logged and sends a "password changed" email. Sign-in still needs the email code afterwards | `routes/password-reset.js`, `scripts/test-password-reset.js` |
 | **Audit log** | Records sign-in, approvals, edits, publishes, exports and role changes. The app database role can insert but **cannot update or delete** audit rows | `src/helpers.js`, `db/roles.sql`, `routes/admin.js`, `scripts/check-db.js` |
 | **Session safety** | Sessions stored in PostgreSQL, `httpOnly` + `secure` in production + `sameSite=lax`; session ID regenerated on sign-in; CSRF token on every staff form | `index.js`, `src/helpers.js` |
 | **Injection and XSS** | All SQL goes through Knex bindings; EJS escapes output; a strict Content Security Policy blocks inline scripts | `src/db.js`, `index.js`, `views/` |
 | **Least privilege** | The app connects as `srca_app` (no schema changes, no audit edits); secrets live in AWS Secrets Manager, never in the repo | `db/roles.sql`, `tools/devops/production/database.yml` |
-| **Abuse limits** | Inquiry form 5 per 15 minutes per IP; sign-in 10 per 15 minutes; sign-up 5 per hour; honeypot and spam keyword rules | `routes/public.js`, `routes/admin.js`, `src/ai.js` |
+| **Abuse limits** | Inquiry form 5 per 15 minutes per IP; sign-in 10 per 15 minutes; sign-up 5 per hour; password-reset requests 5 per 15 minutes; honeypot and spam keyword rules | `routes/public.js`, `routes/admin.js`, `src/ai.js` |
 
 Full threat analysis and remaining risks: [threat-model.md](threat-model.md).
 
@@ -57,15 +58,18 @@ Full threat analysis and remaining risks: [threat-model.md](threat-model.md).
 - **Configured in the database template:** automated backups retained **7 days**, point-in-time restore, deletion protection, storage encryption, final snapshot on delete.
 - **Recovery targets** (from the PRD): **RTO 4 hours**, **RPO 24 hours**.
 - **Limitation:** the production database template is **single-AZ** (`MultiAZ: false`).
-- **Outstanding:** execute the restore drill in [backups.md](backups.md) and attach the evidence before launch.
+- **Verified in AWS (3 Dec 2026):** automated backups *Enabled (7 days)*, backup window 10:05–10:35 UTC, daily automated snapshots, and manual snapshots before each migration.
+- **Restore drill done (3 Dec 2026):** point-in-time restore of `srca-intex-production` (restore point 19:32:01 UTC) to the private instance `srca-intex-restore-drill-20261203`. It was *Available* after about **10.5 minutes**, inside the 4-hour RTO; the drill copy was then deleted. See [backups.md](backups.md#restore-drill-record).
+- **Not yet done:** comparing row counts on the restored copy. The VPC has no NAT gateway or VPC endpoints, and the app servers have no SSM access, so there was no shell inside the VPC to run `npm run check:db`.
 
 ## Privacy summary
 
 - A public privacy policy is live at `/privacy`.
 - Partnership inquiries require an explicit consent checkbox; newsletter is a separate opt-in.
 - Photos and stories are published only with recorded consent; children require a guardian's consent; withdrawal removes linked public content.
-- AI triage receives only the inquiry type, giving range and message text — never beneficiary details or photos.
-- The general Contact form stores messages in the staff CRM and links to the policy, but does **not** yet ask for a consent checkbox. See [privacy.md](privacy.md) for the recommended fix.
+- The AI service receives only locally derived inquiry categories and standard reply text — never the message, contact details, beneficiary details or photos.
+- The general Contact form now requires a consent checkbox as well, and stores nothing without it.
+- The policy explains the AI tools (Amazon Bedrock receives categories only, staff approve everything), where data is stored (AWS, N. Virginia), how long it is kept, and how it is protected. See [privacy.md](privacy.md).
 
 ## Accessibility summary
 
@@ -96,8 +100,8 @@ Detailed cost and ownership notes: [running-costs.md](running-costs.md).
 |---|---|---|---|
 | 1 | Configure SES and DNS: SPF, DKIM, DMARC, production access, SMTP secrets | Dev team + SRCA | `dig` output, test email headers with `spf=pass`, `dkim=pass`, `dmarc=pass` |
 | 2 | Enable MFA end to end for every staff account | SRCA | Each staff member signs in with password + code |
-| 3 | Run one RDS restore drill and record the result | Dev team + SRCA | Completed record in [backups.md](backups.md); row counts match; app health verified |
-| 4 | Add an explicit consent checkbox to the general Contact form (or record the agreed legal basis) and update the privacy policy | Dev team + SRCA | Updated form + policy, smoke test pass |
+| 3 | ~~Run one RDS restore drill and record the result~~ Done 3 Dec 2026 (about 10.5 min). Remaining: compare row counts from an in-VPC shell at the next drill | Dev team | Record in [backups.md](backups.md#restore-drill-record) |
+| 4 | ~~Add a consent checkbox to the Contact form and update the privacy policy~~ Done 3 Dec 2026. Remaining: SRCA confirms the retention schedule in the policy | SRCA | Written confirmation |
 | 5 | Run axe/Lighthouse plus manual keyboard and screen-reader checks; fix findings | Dev team | Audit report and retest |
 | 6 | Complete the three staff acceptance tasks without developer help | SRCA staff | Signed record in [staff-acceptance-test.md](staff-acceptance-test.md) |
 | 7 | Transfer accounts, domain and billing to SRCA; rotate the RDS master password; remove demo accounts | Both | Ownership confirmed in writing; old credentials revoked |
@@ -115,4 +119,4 @@ Sign-off means the open items above are closed or explicitly accepted, and the t
 | Incoming technical maintainer | | Runbook and restore drill reviewed | | |
 | INTEX team lead | | Handoff complete | | |
 
-Attach: restore-drill record, email authentication headers, accessibility audit, and the signed acceptance-test sheet.
+Attach: restore-drill record (done: [backups.md](backups.md#restore-drill-record)), email authentication headers, accessibility audit, and the signed acceptance-test sheet.

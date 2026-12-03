@@ -1,3 +1,4 @@
+// Shared email rendering helpers keep staff messages consistent with site templates.
 const path = require('node:path');
 const ejs = require('ejs');
 const { publishedPages, sections } = require('./site-content');

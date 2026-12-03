@@ -3,7 +3,9 @@
 What personal information the SRCA system collects, why, who can see it, how long it is kept, and
 what is still missing for a clean handoff.
 
-The public policy is published at **`/privacy`** and its text is editable in the staff site. This
+The public policy is published at **`/privacy`** (last updated 3 December 2026). Its general sections
+are editable in the staff site; the sections on AI tools, storage location, retention and security are
+fixed in `views/public/privacy.ejs`, because they describe how the system works and change with the code. This
 page is the internal companion: the data inventory and the engineering gaps behind that policy.
 
 ## Principles
@@ -47,17 +49,13 @@ a **separate, unticked** opt-in. Repeated submissions are merged into one contac
 
 ### General Contact form
 
-The Contact form discloses that the message is stored in the staff CRM and links to the privacy
-policy, but it has **no consent checkbox** and it currently writes
-`consent_to_contact = true`. This is the main privacy gap.
+The Contact form discloses that the message is stored in the staff CRM, links to the privacy
+policy and, since 3 December 2026, has a **required** consent checkbox:
 
-**Recommended fix (choose one and record the decision):**
+> I agree that SRCA may store my message and contact me about it. See our privacy policy.
 
-1. Add a required consent checkbox, matching the inquiry form; or
-2. Treat a general message as a request for a reply and record that legal basis in the policy,
-   without implying broader marketing consent.
-
-Option 1 is the clearest and is a small template + route change.
+The server (`routes/public.js`) rejects the form and stores nothing unless `consent === 'yes'`, so
+`consent_to_contact = true` now records an explicit choice. `npm test` checks both cases.
 
 ### Photos and stories
 
@@ -86,7 +84,7 @@ Option 1 is the clearest and is a small template + route change.
 
 | Storage | Purpose | Details |
 |---|---|---|
-| `connect.sid` session cookie | Keep staff signed in; protect forms with CSRF tokens | `httpOnly`, `sameSite=lax`, `secure` in production, 8-hour lifetime |
+| `connect.sid` session cookie | Keep staff signed in; protect forms with CSRF tokens | `httpOnly`, `sameSite=lax`, `secure` in production, 90-day lifetime, renewed on each visit; ended by sign-out, deactivation or password reset |
 | Field app IndexedDB / service worker | Queue entries and photos while offline | On the field worker's own device; entries remain until they sync. Clear browser/app data when a phone is reassigned |
 | No analytics or ad cookies | — | None used |
 
@@ -125,7 +123,12 @@ There is **no automated retention or purge job** in the code. Records remain unt
 deletes them, and there is no delete screen for contacts or inquiries. That is acceptable for a
 small CRM but needs a written schedule before launch.
 
-Recommended schedule (agree with SRCA and put it in the public policy):
+The public policy (3 December 2026) commits to: keeping inquiries and contact details while SRCA is in
+contact with the person, a review of older records **at least once a year**, deleting spam, keeping
+consent records as proof after withdrawal, 7-day database backups, and deleting a person's
+information on request. The schedule below is the suggested way to carry that out.
+
+Recommended schedule (SRCA to confirm):
 
 | Data | Suggested retention | Action |
 |---|---|---|
@@ -158,8 +161,8 @@ Withdrawal of photo/story consent has a dedicated staff action and takes effect 
 
 | # | Gap | Risk | Action |
 |---|---|---|---|
-| 1 | General Contact form has no consent checkbox but stores `consent_to_contact = true` | Consent is implied, not explicit | Add a checkbox or document the legal basis; update the policy |
-| 2 | No retention/purge job and no delete screen | Data kept indefinitely; rights requests need SQL | Agree a schedule; add a documented deletion procedure |
+| 1 | ~~General Contact form has no consent checkbox~~ **Closed 3 Dec 2026**: required checkbox added; the form stores nothing without it | — | — |
+| 2 | No retention/purge job and no delete screen. The public policy now promises a yearly review, spam deletion and 7-day backups | The yearly review is a manual promise | SRCA confirms the schedule above and runs the yearly review; add a delete screen or documented query |
 | 3 | No signed data-processing terms on file | Unclear processor obligations | Record AWS/Anthropic terms in the handoff |
 | 4 | Audit log has no retention or archive step | Unbounded growth; old data kept | Add a yearly archive/delete step |
 | 5 | Demo accounts and sample data exist in the repo | Accidental use in production | Remove demo accounts and sample personal data before launch |

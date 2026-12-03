@@ -1,3 +1,4 @@
+<%# Admin-only controls for approving users and assigning staff roles. %>
 <%- include('../partials/admin-header') %>
 <%
   const err = k => errors[k] ? `<span class="error-text" id="nu-${k}-error">${errors[k]}</span>` : '';
@@ -6,21 +7,21 @@
   const v = k => values[k] || '';
 %>
 <h1 class="staff-page-title">Users and roles</h1>
-<p class="staff-intro">Admins approve account requests, create accounts and set roles. Editors update records, review field entries, and publish. Every sign-in needs a password and a one-time code sent by email.</p>
+<p class="staff-intro"><b>Admin</b>: everything, including users, CSV export and the audit log. <b>Board</b>: inquiries, field entry review, publishing and donor updates. <b>Field staff</b>: the field app only. Every sign-in needs a password and a one-time code sent by email.</p>
 <p class="staff-actions"><a class="btn btn-primary" href="#new-user">Create user</a></p>
 
 <section class="staff-section" aria-labelledby="pending-h">
   <h2 id="pending-h">Account requests (<%= pending.length %>)</h2>
   <% if (!pending.length) { %><p class="muted">No requests waiting.</p><% } else { %>
   <div class="scroll"><table class="data staff-table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Email confirmed</th><th scope="col">Requested</th><th scope="col">Decision</th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Email confirmed</th><th scope="col">Requested</th><th scope="col">Decision</th></tr></thead>
     <tbody><% pending.forEach(u => { %>
-      <tr><td><%= u.full_name %></td><td><%= u.email %></td><td><%= u.phone || '' %></td>
+      <tr><td><%= u.full_name %></td><td><%= u.email %></td>
         <td><%= u.contact_verified_at ? 'Yes' : 'Not yet' %></td><td><%= fmtDate(u.created_at) %></td>
         <td><div class="row-actions">
           <form method="post" action="/admin/users/<%= u.user_id %>/approve" class="row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
             <label class="sr" for="approve-role-<%= u.user_id %>">Role for <%= u.full_name %></label>
-            <select id="approve-role-<%= u.user_id %>" name="role"><% ['editor', 'admin'].forEach(r => { %><option><%= r %></option><% }) %></select>
+            <select id="approve-role-<%= u.user_id %>" name="role"><% [['field', 'Field staff'], ['editor', 'Board'], ['admin', 'Admin']].forEach(([r, label]) => { %><option value="<%= r %>"><%= label %></option><% }) %></select>
             <button class="btn btn-small btn-primary" type="submit">Approve</button></form>
           <form method="post" action="/admin/users/<%= u.user_id %>/reject"><input type="hidden" name="_csrf" value="<%= csrf %>">
             <button class="btn btn-small" type="submit">Reject <span class="sr"><%= u.full_name %></span></button></form>
@@ -33,20 +34,27 @@
 <section class="staff-section" aria-labelledby="users-h">
   <h2 id="users-h">Staff accounts</h2>
   <div class="scroll"><table class="data staff-table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Details</th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Details</th></tr></thead>
     <tbody><% users.forEach(u => { const me = u.user_id === user.user_id; %>
-      <tr><td><%= u.full_name %></td><td><%= u.email %></td><td><%= u.phone || '' %></td>
-        <td><% if (me) { %>Active (you)<% } else if (['admin', 'editor'].includes(u.role)) { %>
+      <tr><td><%= u.full_name %></td><td><%= u.email %></td>
+        <td><% if (me) { %>Active (you)<% } else if (['admin', 'editor', 'field'].includes(u.role)) { %>
           <form method="post" action="/admin/users/<%= u.user_id %>/active" class="row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
             <input type="hidden" name="active" value="<%= u.is_active ? 'false' : 'true' %>">
             <span><%= u.is_active ? 'Active' : 'Turned off' %></span>
             <button class="btn btn-small" type="submit"><%= u.is_active ? 'Turn off' : 'Turn on' %> <span class="sr"><%= u.full_name %></span></button></form><% } else { %>Unsupported role — disabled<% } %></td>
-        <td><% if (me) { %><%= u.role %> (you)<% } else if (['admin', 'editor'].includes(u.role)) { %>
+        <td><% if (me) { %><%= roleLabel(u.role) %> (you)<% } else if (['admin', 'editor', 'field'].includes(u.role)) { %>
           <form method="post" action="/admin/users/<%= u.user_id %>/role" class="row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
             <label class="sr" for="role-<%= u.user_id %>">Role for <%= u.full_name %></label>
-            <select id="role-<%= u.user_id %>" name="role"><% ['admin', 'editor'].forEach(r => { %><option <%= u.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select>
+            <select id="role-<%= u.user_id %>" name="role"><% [['field', 'Field staff'], ['editor', 'Board'], ['admin', 'Admin']].forEach(([r, label]) => { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= label %></option><% }) %></select>
             <button class="btn btn-small" type="submit">Save role</button></form><% } else { %>Unavailable<% } %></td>
-        <td><a class="btn btn-small" href="#edit-<%= u.user_id %>">Edit <span class="sr"><%= u.full_name %></span></a></td></tr>
+        <td><a class="btn btn-small" href="#edit-<%= u.user_id %>">Edit <span class="sr"><%= u.full_name %></span></a>
+          <% if (!me) { %>
+          <details class="inline-delete"><summary>Delete<span class="sr"> <%= u.full_name %></span></summary>
+            <form method="post" action="/admin/users/<%= u.user_id %>/delete">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <label class="check small"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
+              <button class="btn btn-small btn-danger" type="submit">Delete account</button></form></details>
+          <% } %></td></tr>
     <% }) %></tbody>
   </table></div>
   <% users.forEach(u => { %>
@@ -58,8 +66,6 @@
         <input type="text" id="eu-name-<%= u.user_id %>" name="full_name" required maxlength="120" autocomplete="off" value="<%= u.full_name %>"></div>
       <div class="field"><label for="eu-email-<%= u.user_id %>">Email</label>
         <input type="email" id="eu-email-<%= u.user_id %>" name="email" required autocomplete="off" value="<%= u.email %>"></div>
-      <div class="field"><label for="eu-phone-<%= u.user_id %>">Mobile phone <span class="hint">Optional. Include the country code.</span></label>
-        <input type="tel" id="eu-phone-<%= u.user_id %>" name="phone" autocomplete="off" value="<%= u.phone || '' %>"></div>
       <div class="field"><label for="eu-pw-<%= u.user_id %>">New temporary password <span class="hint">Leave blank to keep the current one. At least <%= minPassword %> characters.</span></label>
         <input type="password" id="eu-pw-<%= u.user_id %>" name="password" autocomplete="new-password" minlength="<%= minPassword %>"></div>
       <div class="row-actions"><button class="btn btn-primary" type="submit">Save changes</button>
@@ -83,10 +89,8 @@
       <input type="text" id="nu-full_name" name="full_name" autocomplete="name" required maxlength="120" value="<%= v('full_name') %>" <%- desc('full_name') %>><%- err('full_name') %></div>
     <div class="<%= cls('email') %>"><label for="nu-email">Email</label>
       <input type="email" id="nu-email" name="email" required value="<%= v('email') %>" <%- desc('email') %>><%- err('email') %></div>
-    <div class="<%= cls('phone') %>"><label for="nu-phone">Mobile phone <span class="hint">Optional. Include the country code.</span></label>
-      <input type="tel" id="nu-phone" name="phone" value="<%= v('phone') %>" <%- desc('phone') %>><%- err('phone') %></div>
     <div class="<%= cls('role') %>"><label for="nu-role">Role</label>
-      <select id="nu-role" name="role"><% ['editor', 'admin'].forEach(r => { %><option <%= values.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select><%- err('role') %></div>
+      <select id="nu-role" name="role"><% [['field', 'Field staff'], ['editor', 'Board'], ['admin', 'Admin']].forEach(([r, label]) => { %><option value="<%= r %>" <%= values.role === r ? 'selected' : '' %>><%= label %></option><% }) %></select><%- err('role') %></div>
     <div class="<%= cls('password') %>"><label for="nu-password">Temporary password <span class="hint">At least <%= minPassword %> characters.</span></label>
       <input type="password" id="nu-password" name="password" autocomplete="new-password" required minlength="<%= minPassword %>" <%- desc('password') %>><%- err('password') %></div>
     <div class="row-actions"><button class="btn btn-primary" type="submit">Create user</button>

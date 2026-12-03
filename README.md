@@ -14,6 +14,35 @@ Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 - Trello: https://trello.com/b/Mx27rQ4D/intex
 - FigJam: https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD
 
+## Project deliverables
+
+Every document the INTEX brief and the four classes ask for, in one place.
+
+| Requirement | Where it is |
+|---|---|
+| **Finished website** | <https://solomonrise.3-05.is404.net/> |
+| **IS 401** Scrum, FigJam board, Trello backlog and burndown | [FigJam](https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD), [Trello](https://trello.com/b/Mx27rQ4D/intex) |
+| **IS 402** 3NF normalization (one step per tab, surrogate keys) | [`docs/database/intex_database.xlsx`](docs/database/intex_database.xlsx) |
+| **IS 402** ERD (fields, types, relationships, cardinality, optionality) | [`docs/database/erd.md`](docs/database/erd.md), [`intex_erd.png`](intex_erd.png) |
+| **IS 402** SQL script that creates and populates the database | [`db/schema.sql`](db/schema.sql), [`db/seed.sql`](db/seed.sql), [`db/roles.sql`](db/roles.sql), [`db/migrations/`](db/migrations/) |
+| **IS 403** landing page, login, metric for signed-in users, cookies, external API, commented code | This repository; see [Requirements status](#requirements-status) |
+| **IS 404** infrastructure handoff (URL, saved configuration, CloudShell output, RDS screenshot, merged PR, security / reliability / scalability, diagram, traffic flow, health checks, roles and grants, cost estimate) | [`docs/is404/`](docs/is404/README.md) |
+| **IS 404** extra credit: VPC as code | [`tools/devops/production/vpc.yml`](tools/devops/production/vpc.yml) |
+| **Client handoff**: readiness, open items, ownership, sign-off | [`docs/handoff.md`](docs/handoff.md) |
+| Admin guide, technical README, runbook | [`docs/admin-guide.md`](docs/admin-guide.md), this README, [`docs/runbook.md`](docs/runbook.md) |
+| Build vs. buy, running costs | [`docs/build-vs-buy.md`](docs/build-vs-buy.md), [`docs/running-costs.md`](docs/running-costs.md) |
+| Security and threat model | [`docs/threat-model.md`](docs/threat-model.md), [`docs/handoff.md#security-controls`](docs/handoff.md#security-controls) |
+| Backups and tested restore | [`docs/backups.md`](docs/backups.md) |
+| Privacy policy (published) and privacy notes | <https://solomonrise.3-05.is404.net/privacy>, [`docs/privacy.md`](docs/privacy.md) |
+| Accessibility (WCAG 2.2 AA) | [`docs/accessibility.md`](docs/accessibility.md) |
+| Email delivery (SES, SPF/DKIM/DMARC) | [`docs/email-delivery.md`](docs/email-delivery.md) |
+| AI features: service, data sent, monthly cost, outage behavior, accuracy test on 30+ inquiries | [AI features](#ai-features) below |
+| AI disclosure statement | [`docs/ai-disclosure.md`](docs/ai-disclosure.md) |
+| Staff acceptance test | [`docs/staff-acceptance-test.md`](docs/staff-acceptance-test.md) |
+| Architecture and data-flow diagrams | [`docs/architecture/`](docs/architecture/README.md) |
+| Developer guide, data dictionary, API reference | [`docs/developer-guide.md`](docs/developer-guide.md), [`docs/data-dictionary.md`](docs/data-dictionary.md), [`docs/api-reference.md`](docs/api-reference.md) |
+| All documentation by audience | [`docs/README.md`](docs/README.md) |
+
 ---
 
 ## What this is
@@ -54,8 +83,8 @@ The app adds missing site content sections to an existing database at startup wh
 | Email | Role | Can do |
 |---|---|---|
 | admin@srca.org | admin | Everything, CSV export, users, audit log |
-| editor@srca.org | editor | Reply, update records, approve field entries, publish |
-| field@srca.org | editor | Same as editor; use this one for the field app |
+| editor@srca.org | Board (stored as `editor`) | Reply, update records, approve field entries, publish |
+| field@srca.org | Field staff (`field`) | The field app only; every other staff page sends them back to `/field` |
 
 ## Folder map (where to change things)
 
@@ -99,6 +128,9 @@ docs/email-delivery.md SES, SPF/DKIM/DMARC and delivery testing
 docs/privacy.md       Data inventory, consent, retention and privacy gaps
 docs/accessibility.md WCAG 2.2 AA evidence, gaps and the audit plan
 docs/staff-acceptance-test.md  The three tasks staff complete before sign-off
+docs/is404/           IS 404 infrastructure handoff (PDF + text), Beanstalk saved configuration, AWS evidence
+docs/ai-disclosure.md How the team used AI tools while building the project
+tools/devops/production/vpc.yml  VPC as CloudFormation (IS 404 extra credit)
 docs/database/erd.md  ERD generated from schema.sql (24 tables), verified to match production RDS
 intex_erd.png         Original ERD from Nov 30 (23 tables; superseded by docs/database/erd.md)
 ```
@@ -133,12 +165,12 @@ Do these in order the first time:
 3. Create the first staff login (a fresh database has none):
    `ADMIN_PASSWORD='at least 12 characters' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... npm run db:create-admin -- you@srca.org "Your Name"`
    The password is read from `ADMIN_PASSWORD`, never printed, and stored only as a bcrypt hash. Running it again for the same email resets that account's password.
-   An optional third argument sets the role (`admin` or `editor`; default `admin`). To recreate the three test accounts on RDS:
+   An optional third argument sets the role (`admin`, `editor` for Board, or `field` for Field staff; default `admin`). To recreate the three test accounts on RDS:
    ```bash
    export ADMIN_PASSWORD='ChangeMe!2026' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=...
    npm run db:create-admin -- admin@srca.org  "Mere Tafe"     admin
    npm run db:create-admin -- editor@srca.org "John Kiriau"   editor
-   npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
+   npm run db:create-admin -- field@srca.org  "Grace Tanaboe" field
    ```
 4. Configure and test code delivery before deploying two-step sign-in. For SES, set `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1`, and `MAIL_FROM` to a verified sender. The Beanstalk instance role needs `ses:SendEmail` for that sender's identity. In the SES sandbox, staff recipients also need verification. The app still supports `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` for SMTP. Test at least one real administrator and an editor before making the change live.
    The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The approved demo sender domain is `solomonrise.3-05.is404.net`. SES verified the domain and DKIM. The custom MAIL FROM domain `bounce.solomonrise.3-05.is404.net` still needs its SPF and MX records, and the sender domain needs its DMARC TXT record. For temporary Gmail delivery, use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and an app password in an environment secret. Request SES production access and test real sign-in codes, confirmations, and notifications in controlled inboxes.
@@ -167,7 +199,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured, and staff get a reply draft to review |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
 | Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
-| Staff login and roles (admin/editor) | Done | |
+| Staff login and roles: Admin, Board, Field staff | Done | Field staff can use only the field app. Board is stored as `editor`. Migration 005 adds the `field` role on RDS (`npm run db:migrate` with the master user). Staff accounts no longer store phone numbers |
 | MFA for staff | Tested locally | Codes go by email only. Real SES sandbox code worked; SES production access is pending |
 | Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, edit details, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
@@ -183,19 +215,20 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | AI donor update from field data | Done locally | Live Nova Micro drafts the opening. Approved figures link to their source entries in the staff portal |
 | AI accuracy test on 30+ inquiries | Done | Evaluated rules and two live Nova models on the same 40 labeled fictional inquiries |
 | University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
-| CRUD on all tables | Done | Inquiries, contacts, notes, entries, stories, consents, pages, user roles, projects, businesses and university problems. Users: create, approve, edit, turn off, change role |
+| CRUD on all tables | Done | Content records (projects, business profiles, university problems, stories), inquiries, contacts (edit details and the About-page partner listing), notes, extra people, field entries, consents, pages and users. **Admins** can delete every record type behind a confirm box (`routes/deletes.js`, audited); projects with field entries and consents still in use are protected. Staff accounts are turned off rather than deleted so the audit log keeps its names |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
 | WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
-| Daily backups + tested restore | Partial | RDS automated backups, deletion protection and encryption are configured in `tools/devops/production/database.yml`; the restore drill has not been run yet: `docs/backups.md` |
+| Daily backups + tested restore | Done | Automated backups verified in AWS (7 days, daily snapshots). Point-in-time restore drill run 3 Dec 2026: restored to a private instance in about 10.5 minutes, then deleted. Row counts not compared yet: `docs/backups.md` |
 | SPF/DKIM/DMARC | Not yet | SES and DNS records still to set up: `docs/email-delivery.md` |
 | Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/`; full logo files not made |
 | Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
 | Developer guide, data dictionary, API reference | Done | `docs/developer-guide.md`, `docs/data-dictionary.md`, `docs/api-reference.md` |
-| Running costs, privacy, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/privacy.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; privacy has one form gap; audit and acceptance test are still open |
+| Privacy: published policy, consent on every form, only needed data | Done | `/privacy` updated 3 Dec 2026 (date, AI tools, storage, retention, security); Contact and inquiry forms both require a consent checkbox: `docs/privacy.md` |
+| Running costs, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; audit and acceptance test are still open |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
 | IS 402: 3NF schema, SQL create + populate script | Done | ERD: `docs/database/erd.md` (24 tables, generated from `db/schema.sql` and verified identical to production RDS on Dec 2). Normalization steps: `docs/database/intex_database.xlsx` |
-| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
+| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS, handoff | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`). Handoff, saved configuration and VPC CloudFormation (extra credit): `docs/is404/`, `tools/devops/production/vpc.yml` |
 
 ## AI features
 
@@ -249,6 +282,8 @@ Keep Pijin rewriting and recorded Pijin help as future work while the team lacks
 - All database code uses Knex: `const { knex } = require('../src/db')`, then `knex('table').where(...)`. Use `knex.raw('... ?', [value])` only for SQL Knex can't express, and always pass values as bindings (never build SQL strings from user input).
 - The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
 - Two-step sign-in is back: every staff sign-in needs the password and a one-time code sent by email. "Staff sign in" is in the bar at the top of every public page.
+- Staff who forget their password use **Forgot your password?** on the sign-in page (`/admin/forgot-password`): a one-time link by email, valid 30 minutes. `npm test` includes `scripts/test-password-reset.js`.
+- Sign-in codes can't reach `@byu.edu` addresses; the sign-in and request-account pages tell staff to use a personal email.
 - New staff request an account at `/admin/register`. Requests can't sign in until an admin approves them on **Users and roles** (admins get an email for each request).
 
 ## Handoff
@@ -270,9 +305,9 @@ Start with **[docs/handoff.md](docs/handoff.md)** — what is ready, what is sti
 | [docs/accessibility.md](docs/accessibility.md) | Developer, tester | WCAG 2.2 AA evidence and audit plan |
 | [docs/staff-acceptance-test.md](docs/staff-acceptance-test.md) | SRCA staff, INTEX lead | The three no-help tasks before sign-off |
 
-**Before sign-off:** configure SES and DNS, enable MFA for every staff account, run one RDS
-restore drill, close the Contact-form consent gap, complete the accessibility audit, and pass the
-staff acceptance test. Owners and evidence are listed in
+**Before sign-off:** configure SES and DNS, enable MFA for every staff account, compare row
+counts at the next RDS restore drill (the first drill ran 3 Dec 2026), confirm the retention schedule in the
+privacy policy, complete the accessibility audit, and pass the staff acceptance test. Owners and evidence are listed in
 [docs/handoff.md](docs/handoff.md#open-items-before-sign-off).
 
 ### Branding Handoff

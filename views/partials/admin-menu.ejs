@@ -1,6 +1,8 @@
+<%# Navigation links available to staff administrators. %>
 <nav class="admin-nav" aria-label="Admin">
-  <% const links = [['/admin/inquiries', 'Inquiries (CRM)'], ['/admin/field-entries', 'Field entries'], ['/admin/donor-updates', 'Donor updates'], ['/admin/stories', 'Consent'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
-     if (user.role === 'admin') links.push(['/admin/users', 'Users'], ['/admin/audit', 'Audit log']);
+  <% const links = user.role === 'admin'
+       ? [['/admin/inquiries', 'Inquiries (CRM)'], ['/admin/field-entries', 'Field entries'], ['/admin/donor-updates', 'Donor updates'], ['/admin/stories', 'Consent'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app'], ['/admin/users', 'Users'], ['/admin/audit', 'Audit log']]
+       : [['/admin/inquiries', 'Inbox'], ['/admin/field-entries', 'Field entries'], ['/admin/donor-updates', 'Donor updates'], ['/admin/projects', 'Projects'], ['/admin/pillars', 'Pillars'], ['/admin/university-problems', 'University board'], ['/admin/stories', 'Stories and consent'], ['/admin/pages', 'Site content'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app']];
      links.forEach(([href, label]) => {
        const base = href === '/admin/content-records/projects' ? '/admin/content-records' : href;
        const active = base === '/' || base === '/admin' ? path === base : path === base || path.startsWith(base + '/'); %>

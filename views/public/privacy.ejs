@@ -1,16 +1,28 @@
 <%- include('../partials/site-header') %>
+<%# Staff can edit the sections marked data-inline-edit. The sections without it describe how the
+    system itself works (AI, hosting, retention, security), so they change with the code, not by staff. %>
 <section class="page-head"><div class="wrap"><h1>Privacy policy</h1><p data-inline-edit="privacy.introduction"><%= copy.introduction %></p></div></section>
 <div class="weave" role="presentation"></div>
 <div class="wrap section">
+  <p class="small">Last updated: December 3, 2026. Solomon Rise &amp; Care Association (SRCA) is responsible for the information collected on this website.</p>
   <h2>What we collect</h2>
   <p data-inline-edit="privacy.whatWeCollect"><%= copy.whatWeCollect %></p>
+  <p>We only collect what we need to reply to you and to report our results. Both forms ask you to agree before anything is stored. Staff accounts store the staff member's name, email, a scrambled (hashed) password and a record of their sign-ins.</p>
   <h2>People in our stories and photos</h2>
   <p data-inline-edit="privacy.photoAndStoryConsent"><%= copy.photoAndStoryConsent %></p>
+  <h2>AI tools</h2>
+  <p>To save our small team time, we use Amazon Bedrock, an AI service from Amazon Web Services, to suggest a first reply to inquiries and a first draft of donor updates. The AI service receives only general categories, such as the type of inquiry and the topics it is about, plus our standard reply wording. It does not receive your message, your name or your email. We never send information about the people we serve, or their photos, to an AI service. A staff member reads and edits every reply and update before it goes to anyone, and nothing is sent automatically.</p>
   <h2>Who can see your information</h2>
   <p data-inline-edit="privacy.access"><%= copy.access %></p>
+  <h2>Where your information is stored</h2>
+  <p>This website and its database run on Amazon Web Services in the United States (N. Virginia). Emails from the site are sent through Amazon's email service. We do not sell your information, show advertising, or use tracking or analytics cookies. The impact map loads map images from OpenStreetMap, which can see your internet address when the map loads.</p>
+  <h2>How long we keep it</h2>
+  <p>We keep inquiries and contact details while we are in contact with you, and we review older records at least once a year and delete the ones we no longer need. Spam is deleted. Consent records for photos and stories are kept as proof of consent, even after a photo is withdrawn from the site. Database backups are kept for 7 days. You can ask us to delete your information at any time.</p>
+  <h2>Keeping it safe</h2>
+  <p>All pages use an encrypted (HTTPS) connection. The database is encrypted and cannot be reached from the internet. Staff sign in with a password and a one-time code sent to their email, see only what their role allows, and every change and export is recorded in an audit log.</p>
   <h2>Cookies</h2>
   <p data-inline-edit="privacy.cookies"><%= copy.cookies %></p>
   <h2>Your choices</h2>
-  <p><span data-inline-edit="privacy.choices"><%= copy.choices %></span> <a href="/contact">Contact us</a></p>
+  <p><span data-inline-edit="privacy.choices"><%= copy.choices %></span> <a href="/contact">Contact us</a><% if (contact && contact.email) { %> or email <a href="mailto:<%= contact.email %>"><%= contact.email %></a><% } %>.</p>
 </div>
 <%- include('../partials/site-footer') %>

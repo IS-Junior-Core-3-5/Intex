@@ -1,3 +1,4 @@
+// Runs release smoke checks against a local or deployed site without changing its data.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';

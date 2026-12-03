@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon background: paper white, so the blue-and-gold favicon mark reads clearly. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

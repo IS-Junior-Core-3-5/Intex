@@ -1,3 +1,4 @@
+<%# New staff account request and email verification form. %>
 <%- include('../partials/admin-header') %>
 <%
   const err = k => errors[k] ? `<span class="error-text" id="${k}-error">${errors[k]}</span>` : '';
@@ -7,6 +8,7 @@
 %>
 <div class="auth-card">
   <h1 style="font-size:32px">Request a staff account</h1>
+  <p class="notice"><b>BYU email addresses (@byu.edu) won't work.</b> BYU's email system blocks our sign-in codes. Use a personal email, like Gmail, for your staff account.</p>
   <p class="muted">For SR&amp;C staff and board members. After you confirm your email, an admin reviews your request and sets your access.</p>
   <% if (error) { %>
     <div class="error-summary" role="alert" tabindex="-1">

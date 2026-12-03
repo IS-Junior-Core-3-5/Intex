@@ -1,5 +1,6 @@
 package org.srca.field.ui.entry
 
+/** Owns report form state and validates entries before saving them locally. */
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

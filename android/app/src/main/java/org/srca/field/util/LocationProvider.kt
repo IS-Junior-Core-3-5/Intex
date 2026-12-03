@@ -1,5 +1,6 @@
 package org.srca.field.util
 
+/** Requests a single best-effort location while respecting Android permission and provider state. */
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context

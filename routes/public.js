@@ -1,4 +1,5 @@
 // Public site for donors, funders and partners. Every number shown comes from approved field data.
+const { partnerLogo, foundersPhoto } = require('../src/partner-logos');
 const express = require('express');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
@@ -11,6 +12,7 @@ const { renderPublishedImages } = require('../src/inline-page-images');
 
 const router = express.Router();
 const pillarSlugs = ['education', 'basic-needs', 'jobs'];
+const aukiPlaceholderHash = 'a855b4327ebecb7c41b549ef62197165';
 const pageContent = (...slugs) => publishedPages(knex, ...slugs);
 const inlinePageSlug = page => `inline-${crypto.createHash('sha256').update(page).digest('hex').slice(0, 32)}`;
 
@@ -112,7 +114,9 @@ router.get('/about', async (req, res) => {
     pageContent('about', 'about-profile'),
     knex('contacts').where({ list_as_partner: true, status: 'Partner/Donor' }).select('organization', 'full_name').orderBy('organization'),
   ]);
-  res.render('public/about', { title: copy.heading || 'About us', about, copy, partners, lines });
+  // Each partner shows its logo when public/img/partners/ has one (src/partner-logos.js), else its name.
+  const withLogos = partners.map(p => ({ name: p.organization || p.full_name, logo: partnerLogo(p.organization || p.full_name) }));
+  res.render('public/about', { title: copy.heading || 'About us', about, copy, partners: withLogos, foundersPhoto, lines });
 });
 
 router.get('/our-work', async (req, res) => {
@@ -149,6 +153,7 @@ router.get('/our-work/:slug', async (req, res, next) => {
       projectsWithResults(q => q.where('pl.slug', pillar.slug)),
       publicStories(q => q.where('pl.slug', pillar.slug)),
       publicFieldPhotos().where('pl.slug', pillar.slug)
+        .whereNot(q => q.where('ph.photo_id', 1).whereRaw('md5(ph.image_data) = ?', [aukiPlaceholderHash]))
         .orderBy('ph.created_at', 'desc')
         .limit(12),
       results(),
@@ -156,13 +161,13 @@ router.get('/our-work/:slug', async (req, res, next) => {
   } catch (err) {
     console.error(`Pillar page data unavailable for ${req.params.slug}:`, err.message);
   }
-  res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r, demo });
+  res.render('public/pillar', { title: pillar.name, pillar, projects, stories, photos, r, demo,
+    fallbackPhoto: pillar.slug === 'basic-needs' ? impactIllustration({ name: 'Auki water station', pillar: 'basic-needs' }) : null });
 });
 
 async function impactMapProjects(filter) {
   const projectsQuery = projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
   // Auki's report contains a solid-green placeholder under photo 1.
-  const aukiPlaceholderHash = 'a855b4327ebecb7c41b549ef62197165';
   const photosQuery = publicFieldPhotos().where('p.is_active', true)
     .whereNot(q => q.where('ph.photo_id', 1).whereRaw('md5(ph.image_data) = ?', [aukiPlaceholderHash]))
     .distinctOn('p.project_id')
@@ -390,12 +395,17 @@ router.post('/get-involved', formLimiter, async (req, res) => {
 });
 
 router.post('/contact', formLimiter, async (req, res) => {
-  const values = { name: String(req.body.name || '').trim(), email: String(req.body.email || '').trim().toLowerCase(), message: String(req.body.message || '').trim() };
+  const values = {
+    name: String(req.body.name || '').trim(), email: String(req.body.email || '').trim().toLowerCase(),
+    message: String(req.body.message || '').trim(), consent: req.body.consent === 'yes' ? 'yes' : '',
+  };
   if (req.body.form_extra_trap) return res.redirect('/thanks');
   const errors = {};
   if (!values.name || values.name.length > 120) errors.name = 'Enter your name (up to 120 characters).';
   if (values.email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Enter an email address like name@example.com.';
   if (values.message.length < 10 || values.message.length > 5000) errors.message = 'Write a message between 10 and 5,000 characters.';
+  // Consent on every form (client brief): nothing is stored unless the visitor agrees.
+  if (values.consent !== 'yes') errors.consent = 'Check this box so we are allowed to store your message and reply.';
   if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors });
 
   const reply = await aiTriage({ inquiry_type: 'other', message: values.message, giving_range: null, pillars: [] });

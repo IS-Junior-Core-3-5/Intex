@@ -1,5 +1,6 @@
 package org.srca.field.data.local
 
+/** Room database definition and versioned schema migrations for field data. */
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room

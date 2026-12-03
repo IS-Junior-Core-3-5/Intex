@@ -16,11 +16,13 @@ if (isProd && (sessionSecret?.trim().length ?? 0) < 32) {
 const db = require('./src/db');
 const { knex } = db;
 const { csrf, fmtDate, fmtNum } = require('./src/helpers');
+const { ROLES, roleLabel } = require('./src/auth');
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.locals.contact = {};
 app.locals.pillarPages = {};
+app.locals.roleLabel = roleLabel; // views show "Board" and "Field staff", never the stored value
 // Beanstalk has two proxies in front of Node: the ALB and nginx on the instance. Trusting only 1 hop
 // makes req.ip the ALB's address, so every visitor shares one rate-limit bucket.
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || (isProd ? 2 : 1)));
@@ -71,11 +73,17 @@ app.use('/vendor/leaflet/1.9.4', express.static(path.dirname(require.resolve('le
 
 // Sessions live in PostgreSQL (through Knex) on AWS so every server behind the load balancer shares them.
 // The session cookie is httpOnly (JavaScript can't read it) and secure (HTTPS only) in production.
+// Staff stay signed in: field staff may go days without signal, and US staff use the site off and on.
+// `rolling` renews the 90-day lifetime on every request, so anyone who uses the site at least once
+// every 90 days never has to sign in again. Signing out, deactivating the account, or resetting the
+// password still ends the session at once (see the check below and routes/password-reset.js).
+const SESSION_DAYS = 90;
 const sessionOptions = {
   secret: sessionSecret || 'dev-only-secret-change-me',
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 8 },
+  rolling: true,
+  cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000 },
 };
 if (db.usingRds) {
   const { ConnectSessionKnexStore } = require('connect-session-knex');
@@ -84,12 +92,12 @@ if (db.usingRds) {
 app.use(session(sessionOptions));
 
 // Re-check the signed-in staff member on every request, so a role change or a deactivated
-// account takes effect at once instead of when the 8-hour session runs out.
+// account takes effect at once instead of when the session runs out.
 app.use(async (req, res, next) => {
   if (!req.session.user) return next();
   const fresh = await knex('staff_users').where({ user_id: req.session.user.user_id, is_active: true, approval_status: 'approved' }).first('role');
   if (!fresh) delete req.session.user;
-  else if (['admin', 'editor'].includes(fresh.role)) req.session.user.role = fresh.role;
+  else if (ROLES.includes(fresh.role)) req.session.user.role = fresh.role;
   else delete req.session.user;
   next();
 });
@@ -108,8 +116,11 @@ app.use(csrf);
 
 app.use('/', require('./routes/public'));
 app.use('/admin/donor-updates', require('./routes/donor-updates'));
+app.use('/admin', require('./src/grader').router); // shared INTEX grader login (off unless configured)
 app.use('/admin', require('./routes/password-reset'));
 app.use('/admin', require('./routes/staff-users'));
+app.use('/admin', require('./routes/deletes')); // admin-only deletes (confirm box, audited)
+app.use('/admin', require('./routes/contact-edit')); // edit CRM contact details
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));
 app.use('/api/field', require('./routes/field-api'));
@@ -128,6 +139,8 @@ app.use((err, req, res, next) => {
 });
 
 db.ready()
+  // Optional shared grader login for INTEX grading (off unless GRADER_EMAIL and GRADER_PASSWORD are set).
+  .then(() => require('./src/grader').ensureGraderAccount())
   .then(() => app.listen(PORT, () => console.log(`SRCA app listening on port ${PORT}`)))
   .catch(err => {
     console.error('Could not connect to the database:', err.message);

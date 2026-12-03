@@ -9,14 +9,18 @@ How to run the SR&C website day to day. No coding needed.
 
 | Role | Can do |
 |---|---|
-| **Editor** | Answer inquiries, add notes, review field entries, manage consent, edit and publish site text, edit projects and business profiles |
-| **Admin** | Everything an editor can do, plus export the CRM to CSV, approve new staff accounts, change roles, turn accounts off, and view the audit log |
+| **Field staff** | The field app only: record visits, people served, business metrics, photos and consent, and sync them. Every other staff page sends them back to the field app |
+| **Board** | Answer inquiries, add notes, review field entries, manage consent, edit and publish site text, edit projects and business profiles, draft donor updates |
+| **Admin** | Everything Board can do, plus export the CRM to CSV, approve new staff accounts, change roles, turn accounts off, and view the audit log |
 
 ## Signing in
 
 1. Enter your email and password.
 2. Enter the 6-digit code sent to your email (or phone, if you chose text). Codes last 10 minutes.
 3. Wrong code too many times? Click **Send a new code**.
+4. **Forgot your password?** Click **Forgot your password?** on the sign-in page and enter your email. Open the link we email you within 30 minutes (it works once), choose a new password, then sign in with it and the email code.
+
+**Use a personal email, not @byu.edu.** BYU's email system blocks our sign-in codes.
 
 **New staff:** go to **Staff sign in → Request an account**, confirm your email or phone with a code, then wait for an admin to approve you.
 
