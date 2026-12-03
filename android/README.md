@@ -14,7 +14,7 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 
 | Area | Behaviour |
 | --- | --- |
-| Sign in | Staff email + password, then the 6-digit code the office sends. Same roles, session and audit log as the staff site. |
+| Sign in | Staff email + password, then the 6-digit code the office sends. Same roles, session and audit log as the staff site. **Forgot your password?** and **Request an account** open the matching staff-site pages in the phone's browser, so the emailed reset link and admin approval work exactly as on the web. |
 | Offline open | The signed-in user is cached, so the app opens with no signal. |
 | Projects | Cached in Room after the first online refresh, then refreshed at most every 12 hours, so the picker works offline without re-downloading. |
 | Entries | Project visit, people served, business numbers, story — same four types and payloads as the web app. |
