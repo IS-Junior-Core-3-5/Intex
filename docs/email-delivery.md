@@ -4,9 +4,9 @@
 
 **Partial as of December 3, 2026.** The course deployment delivers email through Amazon SES.
 Route 53 registered `solomonriseandcare-sb.org` in the interim custodian's AWS account.
-The custodian will hand off registration and DNS to SRCA later. Completion requires
-registrant verification, a verified SRCA sender, aligned SPF and DKIM, DMARC, and
-delivered samples from the application.
+The custodian will hand off registration and DNS to SRCA later. The registrant email
+is verified. Completion requires a verified SRCA sender, aligned SPF and DKIM, DMARC,
+and delivered samples from the application.
 
 | Check | Evidence |
 |---|---|
@@ -51,12 +51,13 @@ On December 3, 2026, Route 53 completed the approved $16, one-year registration 
 `solomonriseandcare-sb.org` in AWS account ending in `8700`. The standalone account also hosts
 the INTEX deployment. Contact privacy is enabled. Registration expires December 3, 2027,
 and auto-renew was left off for the approved one-year order. The Standard public hosted zone
-costs $0.50/month plus DNS queries and applicable taxes. Registrant email verification is pending.
+costs $0.50/month plus DNS queries and applicable taxes. Route 53 confirmed registrant
+email verification on December 3.
 [Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
-1. Complete the registrant email verification through AWS Registrar. Record the hosted zone ID,
-   nameservers, renewal owner, and renewal date in the account inventory. Keep personal contact
-   fields in the registrar. The public hosted zone is `Z0546317V8AZ2F8T6W4X`.
+1. Keep the hosted zone ID, nameservers, renewal owner, and renewal date in the account inventory.
+   Keep personal contact fields in the registrar. The public hosted zone is
+   `Z0546317V8AZ2F8T6W4X`.
    [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
 2. Create the new sender identity in the AWS account running the current Beanstalk app and SES.
    Publish the supplied records in the hosted zone in the custodian's AWS account. If a separate
