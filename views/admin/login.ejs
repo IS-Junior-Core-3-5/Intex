@@ -7,6 +7,7 @@
   const cls = k => fieldErrors[k] ? 'field has-error' : 'field';
   const desc = k => fieldErrors[k] ? `aria-describedby="${k}-error" aria-invalid="true"` : '';
 %>
+<p class="auth-back-link"><a class="btn btn-secondary" href="/">Back to public site</a></p>
 <div class="auth-card">
   <h1 style="font-size:32px"><%= user ? 'Staff account' : 'Staff sign in' %></h1>
   <% if (user) { %>

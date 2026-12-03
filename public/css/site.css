@@ -593,6 +593,8 @@ table.data td { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--lin
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; margin-bottom: var(--s4); }
 
 /* login */
+.admin-main:has(.auth-back-link) { position: relative; }
+.auth-back-link { position: absolute; top: 8px; left: clamp(16px, 3vw, 28px); margin: 0; }
 .auth-card { max-width: 440px; margin: clamp(16px, 6vw, 72px) auto; }
 .auth-card form { border-top: 1px solid var(--public-rule); padding-top: var(--s5); }
 .auth-card img.qr { display: block; width: 200px; height: 200px; margin: var(--s4) auto; }
