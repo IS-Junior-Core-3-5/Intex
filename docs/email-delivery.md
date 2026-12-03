@@ -10,7 +10,7 @@ SPF and DKIM, DMARC, and delivered samples from the application.
 
 | Check | Evidence |
 |---|---|
-| Production deployment | GitHub Actions deployed `c2a082658f8861288971fccb305e6f71a480a5ce`. The public health check returned HTTP 200 and `{"status":"ok","database":"rds"}`. [Deployment job](https://github.com/IS-Junior-Core-3-5/Intex/actions/runs/47224922091/job/144677086830) |
+| Production deployment | Beanstalk reports `ec0fed1e5f84751fe71676886b0083663a4864e6` running with health `Green`. This release changes only the README compared with the application revision tested below. The public health check returned HTTP 200 and `{"status":"ok","database":"rds"}`. [Deployment run](https://github.com/IS-Junior-Core-3-5/Intex/actions/runs/47228675373) |
 | Visible From | The live Beanstalk configuration uses `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1` and `MAIL_FROM=Solomon Rise & Care <no-reply@solomonrise.3-05.is404.net>`. Existing Gmail messages show that From address. |
 | DKIM | SES shows the course identity is verified, with Easy DKIM enabled and status `SUCCESS`. Gmail reported `dkim=pass` for `d=solomonrise.3-05.is404.net`, which matches the From domain. The selector observed in the headers resolves to Amazon SES in authoritative DNS. |
 | SPF and envelope sender | SES shows custom MAIL FROM `bounce.solomonrise.3-05.is404.net` in `PENDING` status with `USE_DEFAULT_VALUE`. Both TXT and MX queries for that name returned NXDOMAIN. Gmail reported `spf=pass` with `smtp.mailfrom` and Return-Path at `amazonses.com`. This SPF result is unaligned with the course From domain. |
@@ -40,7 +40,7 @@ Messages contain branded HTML and a plain-text version.
 The newsletter opt-in is stored on the contact record for future use. The app sends transactional
 email only. Staff verification codes are short-lived, single-use, and stored hashed.
 
-At the deployed source revision, the test suite and local HTTP checks passed with mocked SES.
+At application revision `c2a0826`, the test suite and local HTTP checks passed with mocked SES.
 The Get Involved acknowledgment and owner notification, General Contact staff notification,
 staff sign-in code, and password reset link all used the configured From address in the
 captured SES requests. The Gmail evidence above comes from previously delivered course mail.
