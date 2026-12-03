@@ -654,3 +654,25 @@ html.installed-app body.field-body .skip, html.installed-app body.field-body .f-
   body[class^="pg-admin"] .site-head .site-admin-toolbar .admin-nav a:focus-visible { outline-color: var(--blue); outline-offset: -3px; }
 }
 @media (min-width: 1024px) { .site-head .site-admin-toolbar .admin-nav { flex-wrap: wrap; overflow: visible; } }
+
+/* Desktop admin bar: everything on one row (menu links, Edit mode, name and Sign out).
+   If the window is too narrow, the links scroll sideways instead of wrapping to a second row. */
+@media (min-width: 1024px) {
+  .site-admin-toolbar { flex-wrap: nowrap; gap: var(--s3); }
+  .site-head .site-admin-toolbar .admin-nav { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; gap: 0; scrollbar-width: thin; }
+  .site-admin-toolbar .admin-nav a { min-height: 44px; padding: 0 var(--s2); font-size: 15px; }
+  .site-admin-toolbar #edit-mode-toggle, .site-admin-toolbar #save-page-changes { flex: none; min-height: 34px; padding-block: 0; }
+  .site-admin-toolbar .me { flex: none; padding-bottom: 0; white-space: nowrap; font-size: 14px; gap: var(--s2); }
+}
+/* Narrower desktops: drop the name (Sign out stays) so every menu link still fits on the row. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .site-admin-toolbar .me > span { display: none; }
+  /* The hidden Publish button normally keeps its space; here the menu links need it.
+     In edit mode the links are hidden anyway, so nothing visibly shifts. */
+  .site-admin-toolbar #save-page-changes[hidden] { display: none !important; }
+}
+
+/* Users page: the Create user form stays hidden until the button at the top opens it (#new-user),
+   and reopens when a submission comes back with errors. Pure CSS, so it works without JavaScript. */
+.staff-actions { margin: 0 0 var(--s4); }
+.new-user-panel:not(:target):not(.is-open) { display: none; }
