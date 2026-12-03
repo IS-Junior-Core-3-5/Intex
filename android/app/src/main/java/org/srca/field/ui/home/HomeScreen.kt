@@ -2,6 +2,7 @@ package org.srca.field.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -183,7 +184,7 @@ fun HomeScreen(
                         "Waiting to send (${state.waiting})",
                         when {
                             state.waiting == 0 -> "Nothing waiting. Saved entries appear here until the office receives them."
-                            canEdit -> "Use Edit this entry to fix a mistake."
+                            canEdit -> "Use Edit this entry to fix a mistake before it sends."
                             else -> null
                         },
                     )
@@ -194,7 +195,7 @@ fun HomeScreen(
                     item { EmptyLine("Nothing waiting.") }
                 } else {
                     items(waiting, key = { it.clientUuid }) { entry ->
-                        EntryRow(entry, canEdit = canEdit, onEdit = { onEdit(entry) })
+                        EntryRow(entry, editable = canEdit, onEdit = { onEdit(entry) })
                     }
                     item {
                         TextButton(onClick = vm::sendNow, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -206,8 +207,8 @@ fun HomeScreen(
                 item {
                     SectionHeading(
                         "Sent to the office",
-                        if (canEdit && state.entries.any { it.status == SyncStatus.SENT }) {
-                            "Use Edit this entry to make a correction. Edits go back for review."
+                        if (state.entries.any { it.status == SyncStatus.SENT }) {
+                            "Received entries are read-only for now."
                         } else {
                             null
                         },
@@ -218,7 +219,7 @@ fun HomeScreen(
                     item { EmptyLine("Nothing sent yet.") }
                 } else {
                     items(sent, key = { it.clientUuid }) { entry ->
-                        EntryRow(entry, canEdit = canEdit, onEdit = { onEdit(entry) })
+                        EntryRow(entry, editable = false, onEdit = {})
                     }
                 }
             }
@@ -395,10 +396,12 @@ private fun EmptyLine(text: String) {
 }
 
 @Composable
-private fun EntryRow(entry: EntryEntity, canEdit: Boolean, onEdit: () -> Unit) {
+private fun EntryRow(entry: EntryEntity, editable: Boolean, onEdit: () -> Unit) {
     Card(
-        onClick = { if (canEdit) onEdit() },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .then(if (editable) Modifier.clickable(onClick = onEdit) else Modifier),
         colors = CardDefaults.cardColors(containerColor = Paper),
         border = BorderStroke(1.dp, Line),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -431,7 +434,7 @@ private fun EntryRow(entry: EntryEntity, canEdit: Boolean, onEdit: () -> Unit) {
             if (entry.error != null) {
                 Text(entry.error, style = MaterialTheme.typography.bodyMedium, color = Warn)
             }
-            if (canEdit) {
+            if (editable) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(
                         onClick = onEdit,
