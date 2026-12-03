@@ -710,3 +710,16 @@ html.installed-app body.field-body .skip, html.installed-app body.field-body .f-
    and reopens when a submission comes back with errors. Pure CSS, so it works without JavaScript. */
 .staff-actions { margin: 0 0 var(--s4); }
 .new-user-panel:not(:target):not(.is-open) { display: none; }
+
+/* About: founders photo and partner logos (src/partner-logos.js). */
+.founders-photo { margin: 0 0 var(--s5); }
+.founders-photo img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.founders-photo figcaption { font-size: 15px; color: var(--ink); margin-top: var(--s2); }
+.partners-section { border-top: 1px solid var(--public-rule); }
+.partner-grid { list-style: none; margin: 0 0 var(--s5); padding: 0; display: grid; gap: var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.partner-tile { display: flex; align-items: center; justify-content: center; min-height: 112px; padding: var(--s4);
+  background: var(--paper); border: 1px solid var(--public-rule); text-align: center; }
+.partner-tile img { max-height: 72px; max-width: 100%; width: auto; object-fit: contain; }
+.partner-name { font-family: var(--head); font-weight: 800; font-size: 18px; line-height: 1.2; color: var(--blue); }
+.partner-thanks { max-width: 72ch; }
