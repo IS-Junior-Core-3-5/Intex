@@ -731,3 +731,6 @@ html.installed-app body.field-body .skip, html.installed-app body.field-body .f-
 .inline-delete { display: inline; margin-left: var(--s2); }
 .inline-delete summary { display: inline; cursor: pointer; color: var(--warn); font-size: 14px; }
 .inline-delete form { margin-top: var(--s2); }
+
+/* Admins have nine staff links (Overview included); tighter link padding keeps them all visible at 1280px. */
+@media (min-width: 1024px) { .site-head .site-admin-toolbar .admin-nav a { padding: 0 var(--s1); } }
