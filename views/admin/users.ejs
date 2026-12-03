@@ -34,7 +34,7 @@
 <section class="staff-section" aria-labelledby="users-h">
   <h2 id="users-h">Staff accounts</h2>
   <div class="scroll"><table class="data staff-table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Codes by</th><th scope="col">Account</th><th scope="col">Role</th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Codes by</th><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Details</th></tr></thead>
     <tbody><% users.forEach(u => { const me = u.user_id === user.user_id; %>
       <tr><td><%= u.full_name %></td><td><%= u.email %></td><td><%= codeBy(u) %></td>
         <td><% if (me) { %>Active (you)<% } else if (['admin', 'editor'].includes(u.role)) { %>
@@ -46,9 +46,31 @@
           <form method="post" action="/admin/users/<%= u.user_id %>/role" class="row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
             <label class="sr" for="role-<%= u.user_id %>">Role for <%= u.full_name %></label>
             <select id="role-<%= u.user_id %>" name="role"><% ['admin', 'editor'].forEach(r => { %><option <%= u.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select>
-            <button class="btn btn-small" type="submit">Save role</button></form><% } else { %>Unavailable<% } %></td></tr>
+            <button class="btn btn-small" type="submit">Save role</button></form><% } else { %>Unavailable<% } %></td>
+        <td><a class="btn btn-small" href="#edit-<%= u.user_id %>">Edit <span class="sr"><%= u.full_name %></span></a></td></tr>
     <% }) %></tbody>
   </table></div>
+  <% users.forEach(u => { %>
+  <div class="staff-section new-user-panel edit-user-panel" id="edit-<%= u.user_id %>" style="max-width:560px">
+    <h3>Edit <%= u.full_name %></h3>
+    <form method="post" action="/admin/users/<%= u.user_id %>/edit" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label for="eu-name-<%= u.user_id %>">Full name</label>
+        <input type="text" id="eu-name-<%= u.user_id %>" name="full_name" required maxlength="120" autocomplete="off" value="<%= u.full_name %>"></div>
+      <div class="field"><label for="eu-email-<%= u.user_id %>">Email</label>
+        <input type="email" id="eu-email-<%= u.user_id %>" name="email" required autocomplete="off" value="<%= u.email %>"></div>
+      <div class="field"><label for="eu-phone-<%= u.user_id %>">Mobile phone <span class="hint">Include the country code.</span></label>
+        <input type="tel" id="eu-phone-<%= u.user_id %>" name="phone" autocomplete="off" value="<%= u.phone || '' %>"></div>
+      <div class="field"><label for="eu-mfa-<%= u.user_id %>">Send sign-in codes by</label>
+        <select id="eu-mfa-<%= u.user_id %>" name="mfa_method"><option value="email">Email</option><option value="sms" <%= u.mfa_method === 'sms' ? 'selected' : '' %>>Text message (SMS)</option></select>
+          <% if (!smsReady) { %><span class="hint">Texting isn't set up yet, so codes go to email for now.</span><% } %></div>
+      <div class="field"><label for="eu-pw-<%= u.user_id %>">New temporary password <span class="hint">Leave blank to keep the current one. At least <%= minPassword %> characters.</span></label>
+        <input type="password" id="eu-pw-<%= u.user_id %>" name="password" autocomplete="new-password" minlength="<%= minPassword %>"></div>
+      <div class="row-actions"><button class="btn btn-primary" type="submit">Save changes</button>
+        <a class="btn" href="#users-h">Cancel</a></div>
+    </form>
+  </div>
+  <% }) %>
   <% if (rejected.length) { %><p class="muted">Rejected requests: <%= rejected.map(u => u.email).join(', ') %></p><% } %>
 </section>
 
@@ -68,7 +90,8 @@
     <div class="<%= cls('phone') %>"><label for="nu-phone">Mobile phone <span class="hint">Needed for codes by text. Include the country code.</span></label>
       <input type="tel" id="nu-phone" name="phone" value="<%= v('phone') %>" <%- desc('phone') %>><%- err('phone') %></div>
     <div class="field"><label for="nu-mfa_method">Send sign-in codes by</label>
-      <select id="nu-mfa_method" name="mfa_method"><option value="email">Email</option><option value="sms" <%= values.mfa_method === 'sms' ? 'selected' : '' %>>Text message (SMS)</option></select></div>
+      <select id="nu-mfa_method" name="mfa_method"><option value="email">Email</option><option value="sms" <%= values.mfa_method === 'sms' ? 'selected' : '' %>>Text message (SMS)</option></select>
+      <% if (!smsReady) { %><span class="hint">Texting isn't set up yet, so codes go to email for now.</span><% } %></div>
     <div class="<%= cls('role') %>"><label for="nu-role">Role</label>
       <select id="nu-role" name="role"><% ['editor', 'admin'].forEach(r => { %><option <%= values.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select><%- err('role') %></div>
     <div class="<%= cls('password') %>"><label for="nu-password">Temporary password <span class="hint">At least <%= minPassword %> characters.</span></label>

@@ -71,10 +71,16 @@ async function sendCode(user, purpose) {
 
   const what = purpose === 'signup' ? 'confirm your new SR&C staff account' : 'finish signing in to SR&C';
   const text = `Your code to ${what} is ${code}. It expires in ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this message.`;
-  const sent = channel === 'sms'
-    ? await sendSms({ to: user.phone, text: `SR&C: ${text}` })
-    : await sendEmail({ to: user.email, subject: 'Your SR&C verification code', text });
-  return { sent, channel, to: maskedDestination(user, channel), devCode: !sent && !isProd ? code : null };
+  let used = channel;
+  let sent = channel === 'sms' ? await sendSms({ to: user.phone, text: `SR&C: ${text}` }) : false;
+  // Email is the fallback: if a text can't be sent (Twilio not set up, bad number, outage),
+  // the same code goes to the account's email so the person isn't locked out.
+  if (!sent) {
+    used = 'email';
+    sent = await sendEmail({ to: user.email, subject: 'Your SR&C verification code', text });
+  }
+  if (used !== channel) await knex('verification_codes').where({ code_id }).update({ channel: used });
+  return { sent, channel: used, to: maskedDestination(user, used), devCode: !sent && !isProd ? code : null };
 }
 
 // Checks a code. Returns 'ok', 'wrong', 'expired' or 'locked' (too many tries: ask for a new code).
