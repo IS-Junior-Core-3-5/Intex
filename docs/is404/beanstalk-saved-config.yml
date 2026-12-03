@@ -1,0 +1,67 @@
+# Elastic Beanstalk saved configuration "is404-handoff-20261202", saved from the live
+# environment srca-intex-team on December 2, 2026 (IS 404 deliverable).
+# Secrets Manager values appear only as ARN references; no secret values are stored here.
+# The HTTP 80 -> HTTPS 301 redirect is a rule on the ALB listener (configured in the EC2 console).
+EnvironmentConfigurationMetadata:
+  Description: IS 404 handoff snapshot from srca-intex-team (Dec 2)
+  DateCreated: '1796262315000'
+  DateModified: '1796262315000'
+Platform:
+  PlatformArn: arn:aws:elasticbeanstalk:us-east-1::platform/Node.js 24 running on
+    64bit Amazon Linux 2023/6.12.4
+OptionSettings:
+  aws:ec2:instances:
+    InstanceTypes: t3.small
+  aws:elasticbeanstalk:application:environment:
+    AWS_REGION: us-east-1
+    RDS_HOSTNAME: srca-intex-production.c8t6qsggmz0b.us-east-1.rds.amazonaws.com
+    PORT: '8080'
+    MAIL_FROM: Solomon Rise & Care <no-reply@solomonrise.3-05.is404.net>
+    AI_PROVIDER: bedrock
+    NODE_ENV: production
+    EMAIL_PROVIDER: ses
+    NPM_CONFIG_IGNORE_SCRIPTS: true
+  aws:elbv2:listener:default:
+    ListenerEnabled: true
+  aws:elasticbeanstalk:environment:
+    ServiceRole: arn:aws:iam::305740358700:role/service-role/aws-elasticbeanstalk-service-role
+    EnvironmentType: LoadBalanced
+    LoadBalancerType: application
+  aws:elasticbeanstalk:healthreporting:system:
+    SystemType: enhanced
+  aws:ec2:vpc:
+    Subnets: subnet-0ea3699866bddef80,subnet-0155cc4c05285ee2a
+    VPCId: vpc-0daca5eaa06371088
+    ELBSubnets: subnet-0ea3699866bddef80,subnet-0155cc4c05285ee2a
+    ELBScheme: public
+    AssociatePublicIpAddress: true
+  aws:elbv2:loadbalancer:
+    ManagedSecurityGroup: sg-0c77d4d5d68a1f19b
+    SecurityGroups: sg-0c77d4d5d68a1f19b
+  aws:elbv2:listener:443:
+    ListenerEnabled: true
+    SSLCertificateArns: arn:aws:acm:us-east-1:305740358700:certificate/22e79b5c-ccd4-4718-93ac-4b1babed7a9d
+    DefaultProcess: default
+    Protocol: HTTPS
+  aws:autoscaling:launchconfiguration:
+    SecurityGroups: sg-01909c30a3cba63e2,sg-0e3093dcd6f9e21e6
+    DisableDefaultEC2SecurityGroup: true
+    RootVolumeSize: '10'
+    DisableIMDSv1: true
+    IamInstanceProfile: srca-intex-preview-web
+    RootVolumeType: gp3
+  aws:elasticbeanstalk:application:environmentsecrets:
+    RDS_PASSWORD: arn:aws:secretsmanager:us-east-1:305740358700:secret:srca-intex/production/database-app-Dqdk87:password
+    SESSION_SECRET: arn:aws:secretsmanager:us-east-1:305740358700:secret:srca-intex/production/session-StePx8
+    RDS_USERNAME: arn:aws:secretsmanager:us-east-1:305740358700:secret:srca-intex/production/database-app-Dqdk87:username
+  aws:autoscaling:asg:
+    MinSize: '1'
+    MaxSize: '2'
+EnvironmentTier:
+  Type: Standard
+  Name: WebServer
+AWSConfigurationTemplateVersion: 1.1.0.0
+Tags:
+  Project: srca-intex
+  Environment: production
+  Owner: INTEX-team

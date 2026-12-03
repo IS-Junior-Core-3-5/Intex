@@ -24,6 +24,10 @@
       </div>
       <div class="<%= cls('message') %>"><label for="message">Message</label><textarea id="message" name="message" required <%- desc('message') %>><%= val('message') %></textarea><%- err('message') %></div>
       <p class="small">Your message and contact details are stored in our staff CRM so our team can respond. See our <a href="/privacy">Privacy Notice</a>.</p>
+      <div class="<%= errors.consent ? 'has-error' : '' %>">
+        <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required <%- desc('consent') %> <%= val('consent') === 'yes' ? 'checked' : '' %>><span>I agree that SRCA may store my message and contact me about it. See our <a href="/privacy">privacy policy</a>.</span></label>
+        <%- err('consent') %>
+      </div>
       <p><button class="btn btn-primary" type="submit">Send message</button></p>
     </form>
   </section>

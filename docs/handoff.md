@@ -21,7 +21,7 @@ what is still open, who owns each account, and what must happen before sign-off.
 | Hosting | AWS Elastic Beanstalk + RDS PostgreSQL, `us-east-1` |
 | Health check | `/health` → `{"status":"ok","database":"rds"}` |
 
-Architecture and data-flow diagrams: [architecture/README.md](architecture/README.md). Technical setup: [../README.md](../README.md).
+Architecture and data-flow diagrams: [architecture/README.md](architecture/README.md). AWS infrastructure handoff (IS 404): [is404/README.md](is404/README.md). Technical setup: [../README.md](../README.md).
 
 ## Handoff requirements
 
@@ -31,7 +31,7 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 | **Running costs** within SRCA's budget | Partial | [running-costs.md](running-costs.md) lists every paid service. Total is inside the documented $59–$70/month one-instance target. Confirm SRCA's written ceiling and transfer billing ownership |
 | **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built; see [Security controls](#security-controls) and [threat-model.md](threat-model.md). MFA needs SES production access so codes reach every staff email |
 | **Backups**: daily automated, one restore tested before launch | Ready | Verified in AWS on 3 Dec: automated backups enabled (7 days) with daily snapshots. A point-in-time restore to a new private instance finished in about 10.5 minutes; the drill copy was then deleted. Row counts were not compared (no in-VPC shell). See [backups.md](backups.md#restore-drill-record) |
-| **Privacy**: published policy, consent on every form, only needed data | Partial | Policy is published at `/privacy`; partnership and photo consent are built. The general Contact form discloses CRM storage but has no explicit consent checkbox. See [privacy.md](privacy.md) |
+| **Privacy**: published policy, consent on every form, only needed data | Ready | Policy published at `/privacy` (updated 3 Dec 2026: date, AI tools, storage location, retention, security). Both public forms now require a consent checkbox and store nothing without it; photo and story consent is recorded per person. SRCA still needs to confirm the retention schedule. See [privacy.md](privacy.md) |
 | **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
 | **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Open | The app sends through Amazon SES SMTP, but SES production access and DNS records are not set. See [email-delivery.md](email-delivery.md) and [runbook.md](runbook.md#7-set-up-email-so-it-doesnt-land-in-spam) |
 | **Handoff documents**: admin guide, technical README, runbook | Ready | [admin-guide.md](admin-guide.md), [../README.md](../README.md), [runbook.md](runbook.md), [developer-guide.md](developer-guide.md), [data-dictionary.md](data-dictionary.md), [api-reference.md](api-reference.md). This page and [docs/README.md](README.md) index them |
@@ -67,8 +67,9 @@ Full threat analysis and remaining risks: [threat-model.md](threat-model.md).
 - A public privacy policy is live at `/privacy`.
 - Partnership inquiries require an explicit consent checkbox; newsletter is a separate opt-in.
 - Photos and stories are published only with recorded consent; children require a guardian's consent; withdrawal removes linked public content.
-- AI triage receives only the inquiry type, giving range and message text — never beneficiary details or photos.
-- The general Contact form stores messages in the staff CRM and links to the policy, but does **not** yet ask for a consent checkbox. See [privacy.md](privacy.md) for the recommended fix.
+- The AI service receives only locally derived inquiry categories and standard reply text — never the message, contact details, beneficiary details or photos.
+- The general Contact form now requires a consent checkbox as well, and stores nothing without it.
+- The policy explains the AI tools (Amazon Bedrock receives categories only, staff approve everything), where data is stored (AWS, N. Virginia), how long it is kept, and how it is protected. See [privacy.md](privacy.md).
 
 ## Accessibility summary
 
@@ -100,7 +101,7 @@ Detailed cost and ownership notes: [running-costs.md](running-costs.md).
 | 1 | Configure SES and DNS: SPF, DKIM, DMARC, production access, SMTP secrets | Dev team + SRCA | `dig` output, test email headers with `spf=pass`, `dkim=pass`, `dmarc=pass` |
 | 2 | Enable MFA end to end for every staff account | SRCA | Each staff member signs in with password + code |
 | 3 | ~~Run one RDS restore drill and record the result~~ Done 3 Dec 2026 (about 10.5 min). Remaining: compare row counts from an in-VPC shell at the next drill | Dev team | Record in [backups.md](backups.md#restore-drill-record) |
-| 4 | Add an explicit consent checkbox to the general Contact form (or record the agreed legal basis) and update the privacy policy | Dev team + SRCA | Updated form + policy, smoke test pass |
+| 4 | ~~Add a consent checkbox to the Contact form and update the privacy policy~~ Done 3 Dec 2026. Remaining: SRCA confirms the retention schedule in the policy | SRCA | Written confirmation |
 | 5 | Run axe/Lighthouse plus manual keyboard and screen-reader checks; fix findings | Dev team | Audit report and retest |
 | 6 | Complete the three staff acceptance tasks without developer help | SRCA staff | Signed record in [staff-acceptance-test.md](staff-acceptance-test.md) |
 | 7 | Transfer accounts, domain and billing to SRCA; rotate the RDS master password; remove demo accounts | Both | Ownership confirmed in writing; old credentials revoked |
