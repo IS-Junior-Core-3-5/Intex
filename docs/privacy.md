@@ -99,16 +99,15 @@ public forms uses a token tied to the request/session, not advertising identifie
 | OpenStreetMap tile server | IP address, requested tile coordinates | Only on pages with the impact map | Free map tiles; attribution is shown |
 | Open-Meteo | Approximate coordinates of Honiara/Auki/Gizo | When weather is requested | No account, no personal data |
 | Anthropic (optional) | Inquiry type, giving range, message excerpt | Only if `AI_API_KEY` is set | No names, contact details, photos or beneficiary data |
-| Twilio (optional) | Phone number and sign-in code | Only if SMS codes are enabled | Email codes avoid this processor |
 
 There is no data-sharing agreement in the repository. Before launch, SRCA should confirm that its
-AWS, Anthropic and Twilio terms cover its use, and record them in the handoff.
+AWS and Anthropic terms cover its use, and record them in the handoff.
 
 ## Access, security and accountability
 
 - Two staff roles: **editor** (reply, review, publish, consent) and **admin** (everything, CSV
   export, users, audit log). The read-only `viewer` role was removed.
-- Staff sign in with a password plus a 6-digit one-time code (email or SMS). Codes expire in 10
+- Staff sign in with a password plus a 6-digit one-time code sent by email. Codes expire in 10
   minutes, allow 5 tries and are stored as keyed hashes. Sign-in is rate limited.
 - Every staff form carries a CSRF token; sessions are regenerated on sign-in.
 - The audit log records sign-ins, replies, notes, approvals, publishes, consent withdrawals, role
@@ -158,7 +157,7 @@ Withdrawal of photo/story consent has a dedicated staff action and takes effect 
 |---|---|---|---|
 | 1 | General Contact form has no consent checkbox but stores `consent_to_contact = true` | Consent is implied, not explicit | Add a checkbox or document the legal basis; update the policy |
 | 2 | No retention/purge job and no delete screen | Data kept indefinitely; rights requests need SQL | Agree a schedule; add a documented deletion procedure |
-| 3 | No signed data-processing terms on file | Unclear processor obligations | Record AWS/Anthropic/Twilio terms in the handoff |
+| 3 | No signed data-processing terms on file | Unclear processor obligations | Record AWS/Anthropic terms in the handoff |
 | 4 | Audit log has no retention or archive step | Unbounded growth; old data kept | Add a yearly archive/delete step |
 | 5 | Demo accounts and sample data exist in the repo | Accidental use in production | Remove demo accounts and sample personal data before launch |
 | 6 | Privacy policy text is editable by staff | Policy could drift from practice | Review the policy at each release; keep this page in sync |
