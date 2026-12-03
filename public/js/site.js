@@ -5,6 +5,16 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().the
   .filter(reg => new URL(reg.scope).pathname === '/').forEach(reg => reg.unregister())).catch(() => {});
 
 document.addEventListener('DOMContentLoaded', () => {
+  const homeStats = document.querySelector('.home-results .impact-stats');
+  if (homeStats && 'IntersectionObserver' in window && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      homeStats.classList.add('impact-stats-enter');
+      observer.disconnect();
+    });
+    observer.observe(homeStats);
+  }
+
   document.querySelectorAll('form[action="/admin/logout"]').forEach(form => form.addEventListener('submit', () => {
     sessionStorage.removeItem('srca-edit-mode');
     sessionStorage.removeItem('srca-edit-session');
