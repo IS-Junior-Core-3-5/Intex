@@ -1,0 +1,5 @@
+/* Field app with no signal: show only the field app. The website header, menus, admin bar and
+   footer are hidden because their links can't load offline. The class is set by public/sw.js
+   (on its offline copy of /field) and by public/js/field.js (when the phone loses signal). */
+.is-offline .site-head, .is-offline .site-foot, .is-offline .skip, .is-offline .f-link { display: none !important; }
+.is-offline .f-app-head { padding-top: var(--s4); }

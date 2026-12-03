@@ -53,10 +53,17 @@
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data === 'srca-synced') { render(); refreshNet(); } });
   let signedOut = false;
+  // With no signal, only the field app shows: the website header, menus and footer are hidden
+  // (the service worker also marks its offline copy of this page the same way).
+  const root = document.documentElement;
+  const noSignal = () => !navigator.onLine || root.classList.contains('is-offline');
+  if (!navigator.onLine) root.classList.add('is-offline');
+  window.addEventListener('offline', () => root.classList.add('is-offline'));
+  window.addEventListener('online', () => root.classList.remove('is-offline'));
   async function refreshNet() {
     const waiting = (await all('entries')).filter(e => !isDone(e)).length;
     if (signedOut) return showNet('Sign in to send', false);
-    if (!navigator.onLine) return showNet(waiting ? 'No signal. Reports saved on this phone.' : 'No signal. You can still save.', false);
+    if (noSignal()) return showNet(waiting ? 'No signal. Reports saved on this phone.' : 'No signal. You can still save.', false);
     showNet(waiting ? 'Have signal. Reports waiting to send.' : 'Have signal. All reports sent.', true);
   }
   window.addEventListener('online', sync);
