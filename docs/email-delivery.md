@@ -46,17 +46,20 @@ captured SES requests. The Gmail evidence above comes from previously delivered 
 ## Register and hand off the domain
 
 The .org registry returned no record for `solomonriseandcare-sb.org` and public DNS returned
-NXDOMAIN on December 3. Route 53 availability and the final registration price are pending an
-authenticated check. Standard .org registration and renewal are $16/year. One Standard public
-hosted zone adds $0.50/month, for about $22/year before DNS queries and taxes. Domain
-registration is nonrefundable.
+NXDOMAIN on December 3. The interim custodian approved a one-year registration at $16 and a
+Standard public hosted zone at $0.50/month, plus DNS queries and applicable taxes.
+Registration is nonrefundable. Route 53 availability and the final price are pending
+authentication to the custodian's personal AWS account. The configured `intex` profile points
+to the separate course AWS account.
 [Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
-1. Confirm the custodian's intended AWS account, availability, and price before placing the
-   order for `solomonriseandcare-sb.org`. Use SRCA's confirmed registrant details with its
-   authorization. Use existing mailboxes outside the new domain for account recovery and
-   registrant validation. Complete any registrar email verification. Record the hosted zone ID,
-   nameservers, renewal owner, and renewal date in the account inventory.
+1. Verify the custodian's AWS account with STS and check Route 53 availability before placing the
+   order for `solomonriseandcare-sb.org`. If using the registration API, submit a one-year
+   request with `Consent.Currency` set to `USD` and `Consent.MaxPrice` set to `16`.
+   Use the approved registrant, administrative and technical contacts. Use an existing mailbox
+   outside the new domain for registrant validation. Track the operation to completion, including
+   any verification email. Record the hosted zone ID, nameservers, renewal owner, and renewal date
+   in the account inventory. Keep personal contact fields out of the repository.
    [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
 2. Create the new sender identity in the AWS account running the current Beanstalk app and SES.
    Publish the supplied records in the hosted zone in the custodian's AWS account. If a separate
