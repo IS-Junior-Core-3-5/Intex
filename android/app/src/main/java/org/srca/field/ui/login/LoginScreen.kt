@@ -1,9 +1,5 @@
 package org.srca.field.ui.login
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -64,6 +59,7 @@ import org.srca.field.ui.theme.Ink2
 import org.srca.field.ui.theme.Paper
 import org.srca.field.ui.theme.Warn
 import org.srca.field.ui.theme.WarnBg
+import org.srca.field.ui.web.SiteWebScreen
 
 @Composable
 fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
@@ -71,12 +67,31 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
         factory = viewModelFactory { initializer { LoginViewModel(container) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var linkError by remember { mutableStateOf<String?>(null) }
+    var sitePath by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(state.signedIn) {
         if (state.signedIn) onSignedIn()
+    }
+
+    val openSite: (String) -> Unit = { path ->
+        if (vm.webUrl(path) == null) {
+            linkError = "Enter the site address first, then try again."
+        } else {
+            linkError = null
+            sitePath = path
+        }
+    }
+
+    val siteUrl = sitePath?.let { vm.webUrl(it) }
+    if (sitePath != null && siteUrl != null) {
+        SiteWebScreen(
+            url = siteUrl,
+            title = if (sitePath == "/admin/register") "Request an account" else "Reset your password",
+            onClose = { sitePath = null },
+        )
+        return
     }
 
     Column(
@@ -232,9 +247,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
 
             if (state.codeSentTo == null) {
                 TextButton(
-                    onClick = {
-                        linkError = openSitePage(context, vm.webUrl("/admin/forgot-password"))
-                    },
+                    onClick = { openSite("/admin/forgot-password") },
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(0.dp),
                 ) {
@@ -262,7 +275,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
                     color = Ink2,
                 )
                 TextButton(
-                    onClick = { linkError = openSitePage(context, vm.webUrl("/admin/register")) },
+                    onClick = { openSite("/admin/register") },
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) {
                     Text("Request an account", color = Blue, fontWeight = FontWeight.SemiBold)
@@ -294,14 +307,3 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = Blue,
     cursorColor = Blue,
 )
-
-/** Opens a staff-site page in the phone's browser; returns a message when it cannot. */
-private fun openSitePage(context: Context, url: String?): String? {
-    if (url == null) return "Enter the site address first, then try again."
-    return try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        null
-    } catch (_: ActivityNotFoundException) {
-        "No web browser is installed on this phone."
-    }
-}
