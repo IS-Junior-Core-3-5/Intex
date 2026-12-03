@@ -186,9 +186,10 @@ setTimeout(async () => {
   const usersPage = await fetch(`${base}/admin/users`, { headers: { cookie: adminLogin.cookie } });
   const usersHtml = await usersPage.text();
   check(usersPage.status === 200 && !usersHtml.toLowerCase().includes('viewer')
-    && /<option(?:\s+[^>]*)?>\s*admin\s*<\/option>/i.test(usersHtml)
-    && /<option(?:\s+[^>]*)?>\s*editor\s*<\/option>/i.test(usersHtml),
-    'the user-management page offers only admin and editor roles');
+    && /<option value="admin"[^>]*>\s*Admin\s*<\/option>/.test(usersHtml)
+    && /<option value="editor"[^>]*>\s*Board\s*<\/option>/.test(usersHtml)
+    && /<option value="field"[^>]*>\s*Field staff\s*<\/option>/.test(usersHtml),
+    'the user-management page offers Admin, Board and Field staff');
   const usersToken = usersHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
   if (!usersToken) throw new Error('User-management page did not provide a CSRF token');
   const rejectedRole = await fetch(`${base}/admin/users`, {
@@ -238,7 +239,7 @@ setTimeout(async () => {
   check(fieldRes.status === 401, 'field API rejects a wrong code');
   fieldRes = await fieldPost('/api/field/verify', { code: fieldBody.dev_code });
   fieldBody = await fieldRes.json();
-  check(fieldRes.status === 200 && fieldBody.user && fieldBody.user.role === 'editor', 'field API signs in an editor');
+  check(fieldRes.status === 200 && fieldBody.user && fieldBody.user.role === 'field', 'field API signs in field staff');
 
   fieldRes = await fieldGet('/api/field/me');
   fieldBody = await fieldRes.json();
