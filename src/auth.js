@@ -69,8 +69,12 @@ async function sendCode(user, purpose) {
   await knex('verification_codes').where({ code_id }).update({ code_hash: hashCode(code_id, code) });
 
   const what = purpose === 'signup' ? 'confirm your new SR&C staff account' : 'finish signing in to SR&C';
-  const text = `Your code to ${what} is ${code}. It expires in ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this message.`;
-  const sent = await sendEmail({ to: user.email, subject: 'Your SR&C verification code', text });
+  const sent = await sendEmail({
+    to: user.email,
+    subject: 'Your SR&C verification code',
+    text: `Enter this code to ${what}.`,
+    verification: { code, minutes: CODE_MINUTES },
+  });
   return { sent, channel, to: maskedDestination(user), devCode: !sent && !isProd ? code : null };
 }
 

@@ -1,9 +1,10 @@
 // Email and the external weather API.
 const nodemailer = require('nodemailer');
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
+const { knex } = require('./db');
+const { emailContent } = require('./email-content');
 
-// Email: send through Amazon SES (SMTP) from SRCA's own domain, with SPF/DKIM/DMARC set up
-// in DNS so messages don't land in spam. Without SMTP settings, emails are printed to the log.
+// Email uses the Amazon SES API or a configured SMTP server.
 let transport = null;
 if (process.env.SMTP_HOST) {
   transport = nodemailer.createTransport({
@@ -14,39 +15,42 @@ if (process.env.SMTP_HOST) {
 }
 
 let ses;
-async function sendEmailWithSes({ to, subject, text, replyTo }) {
-  const from = process.env.MAIL_FROM?.trim();
-  if (!from) {
+async function sendEmail(message, db = knex) {
+  const { to, subject } = message;
+  const useSes = process.env.EMAIL_PROVIDER === 'ses';
+  const sender = process.env.MAIL_FROM?.trim();
+  if (useSes && !sender) {
     console.error('SES email unavailable: configure a verified MAIL_FROM address.');
     return false;
   }
-  ses ||= new SESv2Client({ region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1', maxAttempts: 1 });
-  try {
-    const response = await ses.send(new SendEmailCommand({
-      FromEmailAddress: from,
-      Destination: { ToAddresses: [to] },
-      Content: { Simple: { Subject: { Data: subject, Charset: 'UTF-8' }, Body: { Text: { Data: text, Charset: 'UTF-8' } } } },
-      ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
-    }), { abortSignal: AbortSignal.timeout(8000) });
-    return Boolean(response.MessageId);
-  } catch (error) {
-    console.error('SES email failed:', error.name);
-    return false;
-  }
-}
-
-async function sendEmail({ to, subject, text, replyTo }) {
-  if (process.env.EMAIL_PROVIDER === 'ses') return sendEmailWithSes({ to, subject, text, replyTo });
-  const from = process.env.MAIL_FROM || 'Solomon Rise & Care <hello@srca.org>';
-  if (!transport) {
+  if (!useSes && !transport) {
     console.log(`[email not sent: SMTP not configured] to=${to} subject="${subject}"`);
     return false;
   }
   try {
-    const info = await transport.sendMail({ from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
+    const { html, text, replyTo } = await emailContent(message, db);
+    if (useSes) {
+      ses ||= new SESv2Client({ region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1', maxAttempts: 1 });
+      const response = await ses.send(new SendEmailCommand({
+        FromEmailAddress: sender,
+        Destination: { ToAddresses: [to] },
+        Content: { Simple: {
+          Subject: { Data: subject, Charset: 'UTF-8' },
+          Body: {
+            Text: { Data: text, Charset: 'UTF-8' },
+            ...(html ? { Html: { Data: html, Charset: 'UTF-8' } } : {}),
+          },
+        } },
+        ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
+      }), { abortSignal: AbortSignal.timeout(8000) });
+      return Boolean(response.MessageId);
+    }
+    const address = sender || 'hello@srca.org';
+    const from = address.includes('<') ? address : `Solomon Rise & Care <${address}>`;
+    const info = await transport.sendMail({ from, to, subject, html, text, ...(replyTo ? { replyTo } : {}) });
     return info.accepted.length > 0;
   } catch (err) {
-    console.error('Email failed:', err.message); // a failed email must never break the form
+    console.error('Email failed:', useSes ? err.name : err.message);
     return false;
   }
 }
