@@ -1,4 +1,5 @@
 // Public site for donors, funders and partners. Every number shown comes from approved field data.
+const { partnerLogo, foundersPhoto } = require('../src/partner-logos');
 const express = require('express');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
@@ -113,7 +114,9 @@ router.get('/about', async (req, res) => {
     pageContent('about', 'about-profile'),
     knex('contacts').where({ list_as_partner: true, status: 'Partner/Donor' }).select('organization', 'full_name').orderBy('organization'),
   ]);
-  res.render('public/about', { title: copy.heading || 'About us', about, copy, partners, lines });
+  // Each partner shows its logo when public/img/partners/ has one (src/partner-logos.js), else its name.
+  const withLogos = partners.map(p => ({ name: p.organization || p.full_name, logo: partnerLogo(p.organization || p.full_name) }));
+  res.render('public/about', { title: copy.heading || 'About us', about, copy, partners: withLogos, foundersPhoto, lines });
 });
 
 router.get('/our-work', async (req, res) => {
