@@ -723,3 +723,11 @@ html.installed-app body.field-body .skip, html.installed-app body.field-body .f-
 .partner-tile img { max-height: 72px; max-width: 100%; width: auto; object-fit: contain; }
 .partner-name { font-family: var(--head); font-weight: 800; font-size: 18px; line-height: 1.2; color: var(--blue); }
 .partner-thanks { max-width: 72ch; }
+
+/* Admin-only delete controls (routes/deletes.js): tucked behind a disclosure with a confirm box. */
+.danger-zone { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.danger-zone summary { cursor: pointer; color: var(--warn); font-weight: 700; }
+.danger-zone form { margin-top: var(--s3); }
+.inline-delete { display: inline; margin-left: var(--s2); }
+.inline-delete summary { display: inline; cursor: pointer; color: var(--warn); font-size: 14px; }
+.inline-delete form { margin-top: var(--s2); }

@@ -119,6 +119,8 @@ app.use('/admin/donor-updates', require('./routes/donor-updates'));
 app.use('/admin', require('./src/grader').router); // shared INTEX grader login (off unless configured)
 app.use('/admin', require('./routes/password-reset'));
 app.use('/admin', require('./routes/staff-users'));
+app.use('/admin', require('./routes/deletes')); // admin-only deletes (confirm box, audited)
+app.use('/admin', require('./routes/contact-edit')); // edit CRM contact details
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));
 app.use('/api/field', require('./routes/field-api'));
