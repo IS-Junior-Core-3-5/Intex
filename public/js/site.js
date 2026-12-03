@@ -90,6 +90,10 @@ document.addEventListener('DOMContentLoaded', () => {
     genericTargets.forEach((el, index) => {
       el.dataset.pageEditKey = `element-${index}`;
       el.dataset.pageEditOriginal = el.textContent;
+      // Image edits are loaded from the published page values below. Keep the
+      // template image hidden until that request completes so visitors never
+      // see an outdated photo while the replacement is being applied.
+      if (el.tagName === 'IMG') el.classList.add('page-image-pending');
     });
     if (genericTargets.length) fetch(`/admin/inline-edit/page-values?path=${encodeURIComponent(pagePath)}&preview=${enabled ? '1' : '0'}&sessionId=${encodeURIComponent(editSessionId || '')}`)
       .then(response => response.ok ? response.json() : {}).then(values => genericTargets.forEach(el => {
@@ -104,7 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
           setImageSource(image, value.src);
           applyImageCrop(image, value.zoom, value.x, value.y);
         }
-      })).catch(() => {});
+      })).catch(() => {}).finally(() => {
+        genericTargets.filter(el => el.tagName === 'IMG').forEach(el => el.classList.remove('page-image-pending'));
+      });
     if (enabled) {
       const sectionSlugs = [...new Set([...document.querySelectorAll('[data-inline-edit]')].map(el => el.dataset.inlineEdit.split('.')[0]))];
       sectionSlugs.forEach(slug => fetch(`/admin/inline-edit/section-values?section=${encodeURIComponent(slug)}&sessionId=${encodeURIComponent(editSessionId)}`).then(response => response.ok ? response.json() : {}).then(values => {

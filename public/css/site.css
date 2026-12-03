@@ -482,6 +482,7 @@ fieldset { border: 0; padding: 0; margin: 0 0 var(--s5); }
 .photo-editor-actions button { flex: 1; padding: 10px; border: 1px solid var(--blue); border-radius: 4px; background: var(--blue); color: white; font: inherit; cursor: pointer; }
 .photo-editor-actions button + button { background: white; color: var(--blue); }
 .image-crop-frame { box-sizing: border-box; }
+.page-image-pending { visibility: hidden; }
 .inline-edit-mode main .image-crop-frame.page-image-edit-frame { cursor: pointer; }
 .inline-edit-mode main .image-crop-frame.page-image-edit-frame::after { content: ""; position: absolute; z-index: 1; inset: 0; border: 2px dashed var(--gold); pointer-events: none; }
 .inline-edit-mode main img[data-page-edit-key] { cursor: pointer; outline: 2px dashed var(--gold); outline-offset: 3px; }
