@@ -98,6 +98,18 @@ const count = async (table, where) => Number((await knex(table).where(where).cou
     await a(`/admin/consents/${unused}/delete`);
     check(await count('consents', { consent_id: unused }) === 0, 'admins can delete an unused consent');
 
+    // Staff accounts: delete keeps the name on their history; no deleting yourself; Board can't.
+    const field = await knex('staff_users').where({ email: 'field@srca.org' }).first('user_id', 'full_name');
+    await knex('audit_log').insert({ user_id: field.user_id, actor_name: field.full_name, action: 'test', entity: 'x' });
+    res = await post(`/admin/users/${field.user_id}/delete`, board.cookie, { _csrf: board.csrf, confirm: 'yes' });
+    check(res.status === 403 && await count('staff_users', { user_id: field.user_id }) === 1, 'Board members cannot delete staff accounts');
+    await a(`/admin/users/${field.user_id}/delete`);
+    const kept = await knex('audit_log').where({ action: 'test', actor_name: field.full_name }).first('user_id');
+    check(await count('staff_users', { user_id: field.user_id }) === 0 && kept && kept.user_id === null, 'admins can delete a staff account; the audit log keeps the name');
+    const me = await knex('staff_users').where({ email: 'admin@srca.org' }).first('user_id');
+    await a(`/admin/users/${me.user_id}/delete`);
+    check(await count('staff_users', { user_id: me.user_id }) === 1, 'admins cannot delete their own account');
+
     const audits = await knex('audit_log').where({ action: 'delete' }).count({ n: '*' });
     check(Number(audits[0].n) >= 9, 'every delete is written to the audit log');
   } catch (err) {
