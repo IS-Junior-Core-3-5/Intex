@@ -282,10 +282,13 @@ private fun WhereStep(
             style = MaterialTheme.typography.bodyMedium,
             color = Warn,
         )
-        TextButton(onClick = vm::refreshProjects) { Text("Load projects", color = Blue) }
     } else if (selected == null) {
         Spacer(Modifier.height(4.dp))
         Text("Search by province, then pick the project.", style = MaterialTheme.typography.bodyMedium, color = Ink2)
+    }
+    // The list is cached for 12 hours, so let staff fetch the current one on demand.
+    TextButton(onClick = { vm.refreshProjects(force = true) }) {
+        Text(if (projects.isEmpty()) "Load projects" else "Refresh project list", color = Blue)
     }
 
     Spacer(Modifier.height(16.dp))

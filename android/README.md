@@ -147,6 +147,8 @@ android/
 - Foreground refresh, **Send now** and the periodic job share one mutex, so a weak link
   cannot upload the same photo twice.
 - An empty project cache always fetches; otherwise the list is reused for 12 hours.
+  **Refresh project list** on the picker forces a download when an admin has just
+  added or retired a project.
 
 ### Data use on a weak connection
 

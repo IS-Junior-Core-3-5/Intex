@@ -59,11 +59,12 @@ class EntryRepository(
 
     /**
      * Projects change rarely, so the phone keeps the cached list for 12 hours instead of
-     * downloading it on every screen open or reconnect. An empty cache always fetches.
+     * downloading it on every screen open or reconnect. An empty cache always fetches, and
+     * the picker's refresh button passes [force] to fetch on demand.
      */
-    suspend fun refreshProjects(): ApiResult<Unit> = projectRefresh.withLock {
+    suspend fun refreshProjects(force: Boolean = false): ApiResult<Unit> = projectRefresh.withLock {
         val now = System.currentTimeMillis()
-        if (dao.projectCount() > 0 && now - sessionStore.projectsFetchedAt < PROJECT_CACHE_MS) {
+        if (!force && dao.projectCount() > 0 && now - sessionStore.projectsFetchedAt < PROJECT_CACHE_MS) {
             return@withLock ApiResult.Ok(Unit)
         }
         when (val result = api.projects()) {
