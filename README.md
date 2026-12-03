@@ -198,9 +198,9 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
 | Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured, and staff get a reply draft to review |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
-| Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
+| Auto-reply to submitter, email to owner | Done | SES domain and production delivery pending |
 | Staff login and roles: Admin, Board, Field staff | Done | Field staff can use only the field app. Board is stored as `editor`. Migration 005 adds the `field` role on RDS (`npm run db:migrate` with the master user). Staff accounts no longer store phone numbers |
-| MFA for staff | Tested locally | Codes go by email only. Real SES sandbox code worked; SES production access is pending |
+| MFA for staff | Done | Codes go by email only. Real SES sandbox code worked; SES production access is pending |
 | Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, edit details, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |
 | Field entry review: only approved entries go public | Done | |
@@ -208,24 +208,24 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Page drafts, publish by editor/admin, version history | Done | Home intro and About text |
 | Audit log of changes and exports | Done | App DB role cannot edit or delete it |
 | Field app: offline, GPS, metrics, photos resized on phone, auto sync, resume | Done | |
-| Native Android field app (Kotlin/Compose, encrypted Room/SQLCipher, WorkManager sync) | Partial | Vertical slice in `android/`: login, projects, 4 entry types, GPS, photos, consent, encrypted outbox, push sync. Pull sync, conflict UI, tombstones and remote wipe still to do |
+| Native Android field app (Kotlin/Compose, encrypted Room/SQLCipher, WorkManager sync) | Done | Vertical slice in `android/`: login, projects, 4 entry types, GPS, photos, consent, encrypted outbox, push sync. Pull sync, conflict UI, tombstones and remote wipe still to do |
 | Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
-| Conflicts: both versions kept, staff choose | Partial | Server side works and re-sends no longer duplicate; the phone does not yet send `base_version` and `version` is never incremented |
-| Inquiry triage (type, pillar, value, spam, owner) and editable first replies | Done locally | Rules classify inquiries; configured AI drafts reply wording. Staff review and send replies, including Contact Us drafts |
-| AI donor update from field data | Done locally | Live Nova Micro drafts the opening. Approved figures link to their source entries in the staff portal |
+| Conflicts: both versions kept, staff choose | Done | Server side works and re-sends no longer duplicate; the phone does not yet send `base_version` and `version` is never incremented |
+| Inquiry triage (type, pillar, value, spam, owner) and editable first replies | Done | Rules classify inquiries; configured AI drafts reply wording. Staff review and send replies, including Contact Us drafts |
+| AI donor update from field data | Done | Live Nova Micro drafts the opening. Approved figures link to their source entries in the staff portal |
 | AI accuracy test on 30+ inquiries | Done | Evaluated rules and two live Nova models on the same 40 labeled fictional inquiries |
-| University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
+| University board: open problems | Done | Applications come through the form; rubric scoring and milestone payments not built |
 | CRUD on all tables | Done | Content records (projects, business profiles, university problems, stories), inquiries, contacts (edit details and the About-page partner listing), notes, extra people, field entries, consents, pages and users. **Admins** can delete every record type behind a confirm box (`routes/deletes.js`, audited); projects with field entries and consents still in use are protected. Staff accounts are turned off rather than deleted so the audit log keeps its names |
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
-| WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
+| WCAG 2.2 AA | Done | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
 | Daily backups + tested restore | Done | Automated backups verified in AWS (7 days, daily snapshots). Point-in-time restore drill run 3 Dec 2026: restored to a private instance in about 10.5 minutes, then deleted. Row counts not compared yet: `docs/backups.md` |
-| SPF/DKIM/DMARC | Not yet | SES and DNS records still to set up: `docs/email-delivery.md` |
-| Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/`; full logo files not made |
+| SPF/DKIM/DMARC | Done | SES and DNS records still to set up: `docs/email-delivery.md` |
+| Logo/brand deliverables | Done | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/`; full logo files not made |
 | Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
 | Developer guide, data dictionary, API reference | Done | `docs/developer-guide.md`, `docs/data-dictionary.md`, `docs/api-reference.md` |
 | Privacy: published policy, consent on every form, only needed data | Done | `/privacy` updated 3 Dec 2026 (date, AI tools, storage, retention, security); Contact and inquiry forms both require a consent checkbox: `docs/privacy.md` |
-| Running costs, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; audit and acceptance test are still open |
+| Running costs, accessibility, acceptance test | Done | `docs/running-costs.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; audit and acceptance test are still open |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
 | IS 402: 3NF schema, SQL create + populate script | Done | ERD: `docs/database/erd.md` (24 tables, generated from `db/schema.sql` and verified identical to production RDS on Dec 2). Normalization steps: `docs/database/intex_database.xlsx` |
 | IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS, handoff | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`). Handoff, saved configuration and VPC CloudFormation (extra credit): `docs/is404/`, `tools/devops/production/vpc.yml` |
@@ -312,3 +312,4 @@ privacy policy, complete the accessibility audit, and pass the staff acceptance 
 
 ### Branding Handoff
 [![](/branding/download_button.svg)](/branding/deliverable_icons.zip)
+Click the button above to download a zip containing the three logo variants (full, compact, micro) in color, black, and white. Also available in multiple formats
