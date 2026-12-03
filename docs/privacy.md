@@ -84,7 +84,7 @@ The server (`routes/public.js`) rejects the form and stores nothing unless `cons
 
 | Storage | Purpose | Details |
 |---|---|---|
-| `connect.sid` session cookie | Keep staff signed in; protect forms with CSRF tokens | `httpOnly`, `sameSite=lax`, `secure` in production, 8-hour lifetime |
+| `connect.sid` session cookie | Keep staff signed in; protect forms with CSRF tokens | `httpOnly`, `sameSite=lax`, `secure` in production, 90-day lifetime, renewed on each visit; ended by sign-out, deactivation or password reset |
 | Field app IndexedDB / service worker | Queue entries and photos while offline | On the field worker's own device; entries remain until they sync. Clear browser/app data when a phone is reassigned |
 | No analytics or ad cookies | — | None used |
 
