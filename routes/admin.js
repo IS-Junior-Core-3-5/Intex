@@ -482,7 +482,7 @@ router.get('/inquiries/:id', async (req, res, next) => {
     .join('contacts as c', 'c.contact_id', 'i.contact_id')
     .leftJoin('staff_users as ao', 'ao.user_id', 'i.ai_owner_user_id')
     .where('i.inquiry_id', id)
-    .select('i.*', 'c.full_name', 'c.email', 'c.phone', 'c.organization', 'c.org_role', 'c.country', 'c.state_region',
+    .select('i.*', 'c.full_name', 'c.email', 'c.phone', 'c.organization', 'c.org_role', 'c.country', 'c.state_region', 'c.list_as_partner',
       'c.status', 'c.owner_user_id', 'c.newsletter_opt_in', 'ao.full_name as ai_owner_name',
       pillarNames.as('pillars'), supportNames.as('support'))
     .first();
@@ -490,7 +490,7 @@ router.get('/inquiries/:id', async (req, res, next) => {
   const [notes, people, history, selectedPillars] = await Promise.all([
     knex('contact_notes as n').leftJoin('staff_users as u', 'u.user_id', 'n.user_id')
       .where('n.contact_id', selected.contact_id)
-      .select('n.body', 'n.created_at', knex.raw("COALESCE(u.full_name, 'Former staff member') as full_name"))
+      .select('n.note_id', 'n.body', 'n.created_at', knex.raw("COALESCE(u.full_name, 'Former staff member') as full_name"))
       .orderBy('n.created_at', 'desc'),
     knex('contact_people').where('contact_id', selected.contact_id).orderBy('full_name'),
     knex('inquiries').where('contact_id', selected.contact_id).whereNot('inquiry_id', id)
@@ -782,7 +782,8 @@ router.get('/stories', async (req, res) => {
   const consents = await knex('consents as c')
       .leftJoin('staff_users as u', 'u.user_id', 'c.recorded_by')
       .select('c.*', knex.raw("COALESCE(u.full_name, 'Former staff member') as recorded_by_name"),
-        knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'))
+        knex('photo_consents as pc').whereRaw('pc.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('photos'),
+        knex('stories as s').whereRaw('s.consent_id = c.consent_id').select(knex.raw('COUNT(*)::int')).as('stories'))
       .orderBy('c.given_on', 'desc');
   res.render('admin/stories', { title: 'Consent', consents });
 });
