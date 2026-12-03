@@ -25,7 +25,7 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 | Local storage | Room over SQLCipher. Entry bytes and photo bytes are encrypted at rest. |
 | Sync | WorkManager every 15 min plus manual **Send now**. Only one sync runs at a time. Client UUIDs make retries idempotent. |
 | Status | `saved` → `sending` → `sent`, with `error` for a rejected item. |
-| Design | "Cover" tokens from `public/css/site.css`: ink/paper, one blue accent, square corners. |
+| Design | Matches `public/css/site.css`: ocean blue `#01407F`, ink `#12344A`, light blue `#DDF2FB`, hibiscus gold `#F8B70B`, and the self-hosted Archivo font. |
 
 ## Not built yet (next sprints)
 
@@ -74,6 +74,12 @@ Express app running on the laptop. A physical phone needs the laptop's LAN addre
 the deployed site. Change it on the sign-in screen under **Change server address**, or edit
 `DEFAULT_SERVER_URL` in `app/build.gradle.kts`. Cleartext HTTP is enabled **only** in the
 debug manifest; release builds require HTTPS.
+
+The UI uses the same design tokens and Archivo font as the website. The three TTF files in
+`app/src/main/res/font/` are generated from the WOFF2 files in `public/fonts/` (OFL licence
+copied into `app/src/main/assets/licenses/`). To refresh them, decompress each WOFF2 to TTF
+with `fontTools` (`pip install fonttools brotli`) and keep the `archivo_regular`,
+`archivo_semibold` and `archivo_extrabold` names.
 
 Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
 
@@ -124,7 +130,7 @@ android/
       local/                 Room entities/DAO, SQLCipher database, Keystore passphrase
       remote/FieldApi.kt     JSON client and serializable payloads
     ui/
-      theme/Theme.kt         Cover design tokens as a Material3 theme
+      theme/Theme.kt         Website colour, type and shape tokens as a Material3 theme
       login/                 Sign-in screen + ViewModel
       home/                  Outbox, status chip, four entry tiles
       entry/                 4-step wizard: where → numbers → photos/consent → note

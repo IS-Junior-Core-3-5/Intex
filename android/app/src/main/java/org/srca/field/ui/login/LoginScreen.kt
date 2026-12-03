@@ -24,6 +24,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,11 +44,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import org.srca.field.AppContainer
 import org.srca.field.ui.theme.Blue
+import org.srca.field.ui.theme.BlueLight
 import org.srca.field.ui.theme.Ink
 import org.srca.field.ui.theme.Ink2
-import org.srca.field.ui.theme.Line
 import org.srca.field.ui.theme.Paper
 import org.srca.field.ui.theme.Warn
+import org.srca.field.ui.theme.WarnBg
 
 @Composable
 fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
@@ -64,133 +66,162 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(Paper)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .verticalScroll(rememberScrollState()),
     ) {
-        Text(
-            text = "SOLOMON RISE & CARE",
-            color = Blue,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text("Field app", style = MaterialTheme.typography.displaySmall, color = Ink)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Record projects and stories with no signal. Entries stay encrypted on this phone until the office receives them.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ink2,
-        )
-
-        Spacer(Modifier.height(28.dp))
-        HorizontalDivider(color = Ink, thickness = 2.dp)
-        Spacer(Modifier.height(24.dp))
-
-        if (state.codeSentTo == null) {
-            OutlinedTextField(
-                value = state.email,
-                onValueChange = vm::setEmail,
-                label = { Text("Email") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = vm::setPassword,
-                label = { Text("Password") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = vm::toggleServerField) {
-                Text(
-                    if (state.showServerField) "Hide server address" else "Change server address",
-                    color = Blue,
-                )
-            }
-            if (state.showServerField) {
-                OutlinedTextField(
-                    value = state.serverUrl,
-                    onValueChange = vm::setServerUrl,
-                    label = { Text("Server address") },
-                    supportingText = { Text("Use the site address, e.g. https://solomonrise.3-05.is404.net") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        } else {
+        // Header block mirrors the website's blue brand header.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Blue)
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+        ) {
             Text(
-                "We sent a 6-digit code to your ${state.codeSentTo}. It expires in 10 minutes.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ink,
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = state.code,
-                onValueChange = vm::setCode,
-                label = { Text("6-digit code") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.fillMaxWidth(),
+                text = "SOLOMON RISE & CARE",
+                color = Paper,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.5.sp,
             )
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = vm::startOver) {
-                Text("Start over (new code)", color = Blue)
-            }
+            Text("Field app", style = MaterialTheme.typography.displaySmall, color = Paper)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Record projects and stories with no signal. Entries stay encrypted on this phone until the office receives them.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = BlueLight,
+            )
         }
 
-        if (state.error != null) {
-            Spacer(Modifier.height(12.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFFFBEDE7))
-                    .padding(12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Default.Lock, contentDescription = null, tint = Warn, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(state.error!!, color = Warn, style = MaterialTheme.typography.bodyMedium)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+        ) {
+            if (state.codeSentTo == null) {
+                OutlinedTextField(
+                    value = state.email,
+                    onValueChange = vm::setEmail,
+                    label = { Text("Email") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraSmall,
+                    colors = fieldColors(),
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.password,
+                    onValueChange = vm::setPassword,
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraSmall,
+                    colors = fieldColors(),
+                )
+
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = vm::toggleServerField) {
+                    Text(
+                        if (state.showServerField) "Hide server address" else "Change server address",
+                        color = Blue,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (state.showServerField) {
+                    OutlinedTextField(
+                        value = state.serverUrl,
+                        onValueChange = vm::setServerUrl,
+                        label = { Text("Server address") },
+                        supportingText = { Text("Use the site address, e.g. https://solomonrise.3-05.is404.net") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraSmall,
+                        colors = fieldColors(),
+                    )
+                }
+            } else {
+                Text(
+                    "We sent a 6-digit code to your ${state.codeSentTo}. It expires in 10 minutes.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.code,
+                    onValueChange = vm::setCode,
+                    label = { Text("6-digit code") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraSmall,
+                    colors = fieldColors(),
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = vm::startOver) {
+                    Text("Start over (new code)", color = Blue, fontWeight = FontWeight.SemiBold)
                 }
             }
-        }
 
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = vm::signIn,
-            enabled = !state.loading,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Paper),
-        ) {
-            if (state.loading) {
-                CircularProgressIndicator(color = Paper, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-            } else {
-                Text(if (state.codeSentTo == null) "Continue" else "Sign in", style = MaterialTheme.typography.labelLarge)
+            if (state.error != null) {
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(WarnBg)
+                        .padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = Warn, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(state.error!!, color = Warn, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
-        }
 
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Staff only.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ink2,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Lock, contentDescription = null, tint = Line, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = vm::signIn,
+                enabled = !state.loading,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = MaterialTheme.shapes.extraSmall,
+                colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Paper),
+            ) {
+                if (state.loading) {
+                    CircularProgressIndicator(color = Paper, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                } else {
+                    Text(if (state.codeSentTo == null) "Continue" else "Sign in", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            HorizontalDivider(color = Color(0x3D01407F), thickness = 1.dp)
+            Spacer(Modifier.height(16.dp))
             Text(
-                "Local records are encrypted.",
+                "Staff only.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Ink2,
             )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Lock, contentDescription = null, tint = Ink2, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Local records are encrypted.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink2,
+                )
+            }
         }
     }
 }
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = Blue,
+    unfocusedBorderColor = Color(0x3D01407F),
+    focusedLabelColor = Blue,
+    cursorColor = Blue,
+)
