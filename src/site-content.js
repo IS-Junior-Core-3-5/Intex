@@ -71,7 +71,7 @@ const sections = {
   } },
   privacy: { label: 'Privacy policy', fields: {
     introduction: 'What we collect, why, and how to ask us to remove it.',
-    whatWeCollect: 'The general message form collects your name, email, and message. The partnership inquiry form also asks for information about your interests and how to follow up. These details are stored in the staff CRM so we can respond. We send updates only if you opt in.',
+    whatWeCollect: 'The general message form collects your name, email, and message. The partnership inquiry form also asks for information about your interests and how to follow up. These details are stored in the staff CRM so we can respond. For suggested replies, the configured AI provider receives only the locally derived inquiry type, pillar categories, and standard reply text; it does not receive your message or contact details. Staff review and send replies. Newsletter opt-ins are recorded, but this site does not currently send newsletters.',
     photoAndStoryConsent: 'We publish stories and photos only when we have a record of consent. Children need consent from a parent or guardian. You can ask us to withdraw consent at any time.',
     access: 'Authorized SRCA staff can access records through the staff site. The site logs changes and exports.',
     cookies: 'The site uses a session cookie to protect forms and keep staff signed in.',

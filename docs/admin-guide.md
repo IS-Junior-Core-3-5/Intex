@@ -25,7 +25,7 @@ How to run the SR&C website day to day. No coding needed.
 Menu: **Inquiries (CRM)**
 
 1. New inquiries appear at the top with a suggested type, pillar, value and owner (from AI or simple rules). Change any of these if they're wrong; changes are logged.
-2. Open an inquiry to see the message and a **draft reply**. Edit the draft, then click **Send reply**. Nothing is ever sent automatically.
+2. Open an inquiry to see the message and a **draft reply**. Contact Us messages get the same reply draft. Edit it, then click **Send reply**. Nothing is ever sent automatically.
 3. Set the **owner** and move the **status**: New → Contacted → In conversation → Partner/Donor → Closed.
 4. Add **notes** or **extra contacts** to the record.
 5. Inquiries with no reply after **5 business days** are flagged as overdue.

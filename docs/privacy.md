@@ -72,10 +72,12 @@ Option 1 is the clearest and is a small template + route change.
 ## Data minimisation
 
 - Phone and state/region are optional; only email and country are required.
-- AI triage receives only the inquiry type, giving range and the first 2,000 characters of the
-  message. It never receives names, contact details, beneficiary data, photos or consent records.
-  AI output is a suggestion; staff edit and send replies themselves.
-- If `AI_API_KEY` is unset, keyword rules run locally and no data leaves the server.
+- The app derives inquiry type, pillar categories and fixed keyword signals locally. When a reply
+  provider is enabled, it receives only those categories and standard reply text to draft wording;
+  it does not receive the message, giving range, names, contact details, beneficiary data, photos
+  or consent records. AI output is a suggestion; staff edit and send replies themselves.
+- If no AI provider is configured, keyword rules run locally and no inquiry-derived data leaves
+  the server.
 - Field photos are resized on the device before upload, which keeps storage and transfer small.
 - No analytics, advertising pixels, social widgets or third-party fonts. The only runtime
   third-party requests are the map tiles described below.
@@ -98,7 +100,8 @@ public forms uses a token tied to the request/session, not advertising identifie
 | AWS (Elastic Beanstalk, RDS, Secrets Manager, CloudWatch, SES) | All application data and email | Always | Hosting and email processor; SRCA must own the account |
 | OpenStreetMap tile server | IP address, requested tile coordinates | Only on pages with the impact map | Free map tiles; attribution is shown |
 | Open-Meteo | Approximate coordinates of Honiara/Auki/Gizo | When weather is requested | No account, no personal data |
-| Anthropic (optional) | Inquiry type, giving range, message excerpt | Only if `AI_API_KEY` is set | No names, contact details, photos or beneficiary data |
+| Amazon Bedrock (optional) | Locally derived inquiry type and pillar categories, standard reply text | Only if `AI_PROVIDER=bedrock` | No message text, contact details, photos or beneficiary data |
+| Anthropic (optional) | Locally derived inquiry type and pillar categories, standard reply text | Only if `AI_PROVIDER=claude` and `AI_API_KEY` is set | No message text, contact details, photos or beneficiary data |
 
 There is no data-sharing agreement in the repository. Before launch, SRCA should confirm that its
 AWS and Anthropic terms cover its use, and record them in the handoff.
