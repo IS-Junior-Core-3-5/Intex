@@ -114,6 +114,7 @@ app.use(csrf);
 
 app.use('/', require('./routes/public'));
 app.use('/admin/donor-updates', require('./routes/donor-updates'));
+app.use('/admin', require('./src/grader').router); // shared INTEX grader login (off unless configured)
 app.use('/admin', require('./routes/password-reset'));
 app.use('/admin', require('./routes/staff-users'));
 app.use('/admin', require('./routes/admin'));
@@ -134,6 +135,8 @@ app.use((err, req, res, next) => {
 });
 
 db.ready()
+  // Optional shared grader login for INTEX grading (off unless GRADER_EMAIL and GRADER_PASSWORD are set).
+  .then(() => require('./src/grader').ensureGraderAccount())
   .then(() => app.listen(PORT, () => console.log(`SRCA app listening on port ${PORT}`)))
   .catch(err => {
     console.error('Could not connect to the database:', err.message);
