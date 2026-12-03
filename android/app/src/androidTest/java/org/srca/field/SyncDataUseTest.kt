@@ -109,17 +109,20 @@ class SyncDataUseTest {
     }
 
     @Test
-    fun projectListIsDownloadedOncePerCacheWindow() {
-        server.enqueue(
-            json("""[{"id":1,"name":"Water","pillar":"Health","province":"Guadalcanal"}]"""),
-        )
+    fun projectListIsDownloadedOncePerCacheWindowUnlessForced() {
+        val projects = json("""[{"id":1,"name":"Water","pillar":"Health","province":"Guadalcanal"}]""")
+        server.enqueue(projects)
+        server.enqueue(projects)
 
         runBlocking {
             repository.refreshProjects()
             repository.refreshProjects()
+            assertEquals(1, server.requestCount)
+
+            repository.refreshProjects(force = true)
         }
 
-        assertEquals(1, server.requestCount)
+        assertEquals(2, server.requestCount)
         assertEquals(1, runBlocking { repository.cachedProjectCount() })
     }
 

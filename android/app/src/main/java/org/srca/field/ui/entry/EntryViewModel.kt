@@ -115,8 +115,8 @@ class EntryViewModel(
 
     fun hasLocationPermission(): Boolean = container.location.hasPermission()
 
-    fun refreshProjects() {
-        viewModelScope.launch { container.repository.refreshProjects() }
+    fun refreshProjects(force: Boolean = false) {
+        viewModelScope.launch { container.repository.refreshProjects(force) }
     }
 
     fun captureLocation() {
