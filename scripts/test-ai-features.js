@@ -152,6 +152,7 @@ async function run() {
     name: 'General Contact Fixture',
     email: contactEmail,
     message: contactMessage,
+    consent: 'yes',
     form_extra_trap: '',
   });
   assert.match(contactResponse.location, /^\/thanks\?kind=contact(?:&notification=failed)?$/);

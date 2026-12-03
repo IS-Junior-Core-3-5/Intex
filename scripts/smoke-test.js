@@ -49,10 +49,26 @@ setTimeout(async () => {
       name: 'CRM Contact Smoke Test',
       email: 'crm-contact-smoke@example.com',
       message: generalMessage,
+      consent: 'yes',
       form_extra_trap: '',
       website: 'https://autofilled.example',
     }),
   });
+  check(contactFormHtml.includes('name="consent"') && contactFormHtml.includes('I agree that SRCA may store my message'),
+    'Contact Us asks for consent with a checkbox');
+  const noConsent = await fetch(`${base}/contact`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie: contactCookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: contactToken, name: 'No Consent', email: 'no-consent@example.com', message: 'This message should not be stored without consent.' }),
+  });
+  const noConsentHtml = await noConsent.text();
+  check(noConsent.status === 422 && noConsentHtml.includes('Check this box so we are allowed to store your message')
+    && !(await knex('contacts').where({ email: 'no-consent@example.com' }).first()),
+    'Contact Us refuses and stores nothing without consent');
+  const privacyHtml = await (await fetch(`${base}/privacy`)).text();
+  check(['Last updated', 'AI tools', 'How long we keep it', 'Where your information is stored', 'Keeping it safe'].every(t => privacyHtml.includes(t)),
+    'the privacy policy has a date and covers AI, retention, storage and security');
   const contactRedirect = contactSubmission.headers.get('location') || '';
   check(contactSubmission.status === 302 && /^\/thanks\?kind=contact(?:&notification=failed)?$/.test(contactRedirect),
     'Contact Us accepts and confirms a saved general message');
