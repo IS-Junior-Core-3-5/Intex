@@ -69,7 +69,8 @@ class EntryRepository(
         }
         when (val result = api.projects()) {
             is ApiResult.Ok -> {
-                dao.upsertProjects(result.value.map { ProjectEntity(it.id, it.name, it.pillar, it.province) })
+                // Replace, not merge: a project retired by an admin must leave the picker.
+                dao.replaceProjects(result.value.map { ProjectEntity(it.id, it.name, it.pillar, it.province) })
                 sessionStore.projectsFetchedAt = now
                 ApiResult.Ok(Unit)
             }
