@@ -164,8 +164,7 @@ router.post('/verify', codeLimiter, async (req, res, next) => {
       await audit(req, 'login', 'staff_user', user.user_id, 'Signed in (password + email code)');
       // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
       const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
-      // Field staff can only use the field app, so that is always where they land.
-      const destination = safeReturn === '/field' || user.role === 'field' ? '/field' : '/';
+      const destination = safeReturn === '/field' ? '/field' : '/';
       res.redirect(destination);
     } catch (e) { next(e); }
   });
@@ -196,11 +195,14 @@ router.post('/register', signupLimiter, async (req, res) => {
   const values = {
     full_name: String(req.body.full_name || '').trim().slice(0, 120),
     email: String(req.body.email || '').trim(),
+    phone: String(req.body.phone || '').trim(),
   };
   const password = String(req.body.password || '');
+  const phone = auth.normPhone(values.phone);
   const errors = {};
   if (!values.full_name) errors.full_name = 'Enter your full name.';
   if (!auth.validEmail(values.email)) errors.email = 'Enter a valid email address, like name@srca.org.';
+  if (values.phone && !phone) errors.phone = 'Enter the phone number with its country code, like +677 7412345.';
   if (password.length < auth.MIN_PASSWORD) errors.password = `Use at least ${auth.MIN_PASSWORD} characters.`;
   else if (password !== String(req.body.password_confirm || '')) errors.password_confirm = "The passwords don't match.";
   if (Object.keys(errors).length) return renderRegister(res, 400, { error: 'Check the highlighted fields and try again.', errors, values });
@@ -210,10 +212,9 @@ router.post('/register', signupLimiter, async (req, res) => {
     return renderRegister(res, 409, { error: 'An account with that email already exists. Sign in, or ask an admin to reset it.', errors: { email: 'This email already has an account.' }, values });
   }
   const [user] = await knex('staff_users').insert({
-    // A request starts with the least access; the admin picks the real role when approving it.
-    email: auth.normEmail(values.email), full_name: values.full_name, role: 'field',
+    email: auth.normEmail(values.email), full_name: values.full_name, role: 'editor',
     password_hash: await auth.hashPassword(password), is_active: false, approval_status: 'pending',
-    mfa_method: 'email',
+    phone, mfa_method: 'email',
   }).returning('*');
   await audit(req, 'signup_requested', 'staff_user', user.user_id, 'Account requested');
   if (!(await startCode(req, user, 'signup'))) {
