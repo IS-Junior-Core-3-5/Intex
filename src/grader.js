@@ -72,7 +72,7 @@ router.post('/login', (req, res, next) => {
       try {
         req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
         await audit(req, 'login', 'staff_user', user.user_id, 'Signed in (grader account, password only)');
-        res.redirect(returnTo === '/field' || user.role === 'field' ? '/field' : '/');
+        res.redirect(returnTo === '/field' ? '/field' : '/');
       } catch (e) { next(e); }
     });
   } catch (e) { next(e); }
