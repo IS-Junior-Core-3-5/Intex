@@ -211,7 +211,8 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         sessionStorage.setItem('srca-edit-session', newEditSessionId());
         sessionStorage.setItem('srca-edit-mode', 'on');
-        location.assign('/');
+        if (publicPath) location.reload();
+        else location.assign('/');
       }
     });
     document.addEventListener('click', event => {
