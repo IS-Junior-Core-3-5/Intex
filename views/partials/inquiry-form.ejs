@@ -1,3 +1,4 @@
+<%# Reusable public inquiry form with inline validation feedback. %>
 <%
   const err = k => errors[k] ? `<span class="error-text" id="${k}-error">${errors[k]}</span>` : '';
   const cls = k => errors[k] ? 'field has-error' : 'field';

@@ -1,5 +1,6 @@
 package org.srca.field.ui.login
 
+/** Holds sign-in form state and coordinates authentication with the repository. */
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

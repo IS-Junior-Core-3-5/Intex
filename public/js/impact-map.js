@@ -1,5 +1,6 @@
 'use strict';
 
+// Builds the interactive project map, synchronized list, and accessible photo carousel.
 async function loadImpactMap() {
   const element = document.getElementById('impact-map');
   if (!element) return;

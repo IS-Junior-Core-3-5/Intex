@@ -1,3 +1,4 @@
+// Packages only the reviewed runtime paths from the exact approved main commit.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { linkSync, mkdirSync, readFileSync, rmSync } from 'node:fs';

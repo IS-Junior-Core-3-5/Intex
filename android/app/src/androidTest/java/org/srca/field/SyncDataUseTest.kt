@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Exercises repository and sync behavior against a local HTTP test server. */
 import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4

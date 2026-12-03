@@ -1,3 +1,4 @@
+// Staff views and editor updates for normalized project and business records.
 const express = require('express');
 const { knex } = require('../src/db');
 const { requireRole } = require('../src/auth');

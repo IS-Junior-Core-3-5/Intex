@@ -1,5 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: GitHub main deployment access for the existing INTEX team preview
+# Grants the main-branch workflow short-lived credentials for preview deployment only.
 Resources:
   GitHubIdentity:
     Type: AWS::IAM::OIDCProvider

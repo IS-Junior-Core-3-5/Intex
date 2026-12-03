@@ -1,5 +1,6 @@
 package org.srca.field.data.local
 
+/** Room table models for cached projects and reports waiting to sync. */
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index

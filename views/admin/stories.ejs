@@ -1,3 +1,4 @@
+<%# Staff review of consented stories and linked photo permissions. %>
 <%- include('../partials/admin-header') %>
 <% const canEdit = ['admin', 'editor'].includes(user.role); const active = consents.filter(c => !c.withdrawn_at).length; %>
 <h1 class="staff-page-title">Consent</h1>

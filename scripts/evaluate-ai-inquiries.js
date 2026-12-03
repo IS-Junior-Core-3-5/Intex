@@ -1,3 +1,4 @@
+// Compares AI inquiry triage with the expected outcomes in the evaluation fixtures.
 const assert = require('node:assert/strict');
 const { aiTriage, modelTriage, ruleTriage, ownerRole, aiProvider } = require('../src/ai');
 const { draftNarrative } = require('../src/donor-updates');

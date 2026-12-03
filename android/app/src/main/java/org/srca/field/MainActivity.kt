@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Hosts the Compose navigation and applies system-bar behavior for the field app. */
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent

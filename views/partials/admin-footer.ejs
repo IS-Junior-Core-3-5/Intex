@@ -1,3 +1,4 @@
+<%# Closes the correct page shell for each staff role. %>
 <% if (user && user.role === 'admin') { %>
 <%- include('site-footer') %>
 <% } else { %>

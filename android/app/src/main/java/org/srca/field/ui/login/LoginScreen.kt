@@ -1,5 +1,6 @@
 package org.srca.field.ui.login
 
+/** Login screen for returning field staff, including offline-session messaging. */
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

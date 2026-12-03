@@ -1,3 +1,4 @@
+<%# Navigation links available to staff administrators. %>
 <nav class="admin-nav" aria-label="Admin">
   <% const links = user.role === 'admin'
        ? [['/admin/inquiries', 'Inquiries (CRM)'], ['/admin/field-entries', 'Field entries'], ['/admin/donor-updates', 'Donor updates'], ['/admin/stories', 'Consent'], ['/admin/content-records/projects', 'Content records'], ['/field', 'Field app'], ['/admin/users', 'Users'], ['/admin/audit', 'Audit log']]

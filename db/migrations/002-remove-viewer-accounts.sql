@@ -1,3 +1,4 @@
+-- Removes the retired viewer role and normalizes remaining staff-account records.
 BEGIN;
 
 ALTER TABLE contact_notes ALTER COLUMN user_id DROP NOT NULL;

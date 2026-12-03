@@ -1,3 +1,4 @@
+<%# Public navigation and role-aware staff toolbar shared by public pages. %>
 <%- include('head') %>
 <body class="<%= path === '/field' ? 'field-body' : 'pg' + (path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '')) %>">
 <a class="skip" href="#main">Skip to content</a>

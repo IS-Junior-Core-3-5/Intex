@@ -1,5 +1,6 @@
 package org.srca.field.ui.home
 
+/** Main field-app screen with entry creation, sync status, and queued reports. */
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

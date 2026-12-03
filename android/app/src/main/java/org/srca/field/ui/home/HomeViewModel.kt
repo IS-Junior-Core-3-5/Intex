@@ -1,5 +1,6 @@
 package org.srca.field.ui.home
 
+/** Loads the signed-in landing state and exposes pending offline report counts. */
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow

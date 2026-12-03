@@ -1,5 +1,6 @@
 package org.srca.field.data.remote
 
+/** Retrofit service definitions matching the field API routes on the server. */
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString

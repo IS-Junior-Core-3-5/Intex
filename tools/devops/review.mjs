@@ -1,3 +1,4 @@
+// Classifies a candidate commit's changes to support a human integration review.
 import { execFileSync } from 'node:child_process';
 
 const [baseRef, headRef] = process.argv.slice(2);

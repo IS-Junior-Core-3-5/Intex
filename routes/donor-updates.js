@@ -1,3 +1,4 @@
+// Staff routes for drafting, reviewing, and publishing donor-facing updates.
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { randomUUID } = require('crypto');

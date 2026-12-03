@@ -1,5 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Private PostgreSQL for the INTEX production application
+# Defines the private production database, network placement, and backup safeguards.
 Parameters:
   VpcId:
     Type: AWS::EC2::VPC::Id

@@ -1,5 +1,6 @@
 package org.srca.field.data
 
+/** WorkManager entry point that retries queued report uploads when connectivity permits. */
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints

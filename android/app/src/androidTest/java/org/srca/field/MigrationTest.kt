@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Confirms stored field reports survive supported Room schema upgrades. */
 import android.content.Context
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase

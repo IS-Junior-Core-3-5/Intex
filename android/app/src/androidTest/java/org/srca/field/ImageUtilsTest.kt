@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Checks device image conversion, sizing, and supported upload formats. */
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas

@@ -1,3 +1,4 @@
+// Converts the app's RDS environment settings into a TLS-enabled PostgreSQL config.
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 

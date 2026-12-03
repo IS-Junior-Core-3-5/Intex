@@ -1,3 +1,4 @@
+// Generates donor-ready drafts from approved, non-sensitive project information.
 const { knex } = require('./db');
 const { generateJson } = require('./ai');
 

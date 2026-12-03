@@ -1,5 +1,6 @@
 package org.srca.field.data
 
+/** Coordinates local report persistence, project caching, and sync scheduling. */
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

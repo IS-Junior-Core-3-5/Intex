@@ -1,5 +1,6 @@
 package org.srca.field.data.local
 
+/** Room queries for locally cached projects and queued field reports. */
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy

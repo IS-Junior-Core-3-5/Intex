@@ -1,5 +1,6 @@
 package org.srca.field
 
+/** Application entry point that installs the shared dependency container. */
 import android.app.Application
 import org.srca.field.data.SyncWorker
 

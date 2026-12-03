@@ -1,5 +1,6 @@
 package org.srca.field.ui.entry
 
+/** Multi-step field report form, including optional photo capture and review. */
 import android.Manifest
 import android.graphics.BitmapFactory
 import android.net.Uri

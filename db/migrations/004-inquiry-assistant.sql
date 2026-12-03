@@ -1,3 +1,4 @@
+-- Adds persisted assistant classification fields to existing inquiry records.
 ALTER TABLE inquiries
   ADD COLUMN IF NOT EXISTS ai_spam BOOLEAN,
   ADD COLUMN IF NOT EXISTS spam_reviewed BOOLEAN NOT NULL DEFAULT FALSE,
