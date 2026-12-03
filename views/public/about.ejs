@@ -6,6 +6,12 @@
     <h2>Our story</h2>
     <% lines(copy.history).forEach(para => { %><p data-inline-edit="about-profile.history"><%= para %></p><% }) %>
     <h2>Founders and leadership</h2>
+    <% if (foundersPhoto) { %>
+      <figure class="founders-photo">
+        <img src="<%= foundersPhoto %>" alt="Corey and Janis Lindley, founders of Solomon Rise &amp; Care" width="1200" height="800" loading="lazy" decoding="async">
+        <figcaption>Corey and Janis Lindley, founders</figcaption>
+      </figure>
+    <% } %>
     <% lines(copy.leadership).forEach(para => { %><p data-inline-edit="about-profile.leadership"><%= para %></p><% }) %>
     <% if (about.body) { %>
       <h2>From our team</h2>
@@ -18,13 +24,20 @@
       <h3>Legal status</h3>
       <p><%= copy.legalStatus %> See <a href="/impact#money" data-page-edit-fixed>Financial Reports &amp; Governance</a>.</p>
     </div>
-    <div class="card">
-      <h3>Current partners</h3>
-      <% if (partners.length) { %>
-        <ul class="list-rows"><% partners.forEach(p => { %><li><span><%= p.organization || p.full_name %></span></li><% }) %></ul>
-      <% } %>
-      <% if (copy.partnerAcknowledgments) { %><p><%= copy.partnerAcknowledgments %></p><% } %>
-    </div>
   </aside>
 </div>
+<section class="wrap section partners-section" aria-labelledby="partners-title">
+  <h2 id="partners-title">Current partners</h2>
+  <% if (partners.length) { %>
+    <ul class="partner-grid">
+      <% partners.forEach(p => { %>
+        <li class="partner-tile">
+          <% if (p.logo) { %><img src="<%= p.logo %>" alt="<%= p.name %>" loading="lazy" decoding="async"><% } else { %><span class="partner-name"><%= p.name %></span><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+  <% if (copy.partnerAcknowledgments) { %><p class="partner-thanks" data-inline-edit="about-profile.partnerAcknowledgments"><%= copy.partnerAcknowledgments %></p><% } %>
+  <p><a href="/get-involved" data-page-edit-skip>Become a partner</a></p>
+</section>
 <%- include('../partials/site-footer') %>
