@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shown for the split second before Compose draws. Square corners, ink on paper,
+    <!-- Shown for the split second before Compose draws. Ocean blue and paper,
          matching the web design tokens in public/css/site.css. -->
     <style name="Theme.SRCAField" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFFFFF</item>
-        <item name="android:statusBarColor">#111111</item>
+        <item name="android:statusBarColor">#01407F</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>

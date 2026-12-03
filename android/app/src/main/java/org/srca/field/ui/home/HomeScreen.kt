@@ -55,13 +55,16 @@ import org.srca.field.data.local.EntryEntity
 import org.srca.field.data.local.SyncStatus
 import org.srca.field.ui.theme.Blue
 import org.srca.field.ui.theme.BlueLight
+import org.srca.field.ui.theme.Gold
 import org.srca.field.ui.theme.Gray
 import org.srca.field.ui.theme.Ink
 import org.srca.field.ui.theme.Ink2
 import org.srca.field.ui.theme.Line
 import org.srca.field.ui.theme.Ok
+import org.srca.field.ui.theme.OkBg
 import org.srca.field.ui.theme.Paper
 import org.srca.field.ui.theme.Warn
+import org.srca.field.ui.theme.WarnBg
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -251,24 +254,24 @@ fun HomeScreen(
 
 @Composable
 private fun Header(name: String, onSignOut: () -> Unit) {
-    Box(Modifier.fillMaxWidth().background(Ink)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
+    Box(Modifier.fillMaxWidth().background(Blue)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "SRCA FIELD",
-                        color = BlueLight,
+                        "SOLOMON RISE & CARE",
+                        color = Paper,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.4.sp,
                     )
                     Text("Field app", color = Paper, style = MaterialTheme.typography.titleLarge)
                 }
                 TextButton(onClick = onSignOut) {
-                    Text("Sign out", color = Paper)
+                    Text("Sign out", color = Paper, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Text(name, color = Line, style = MaterialTheme.typography.bodyMedium)
+            Text(name, color = BlueLight, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -276,25 +279,37 @@ private fun Header(name: String, onSignOut: () -> Unit) {
 @Composable
 private fun ConnectionBar(online: Boolean, syncing: Boolean, waiting: Int, onSync: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().background(Gray).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Paper)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(8.dp)
-                .background(if (online) Ok else Warn),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            when {
-                !online && waiting > 0 -> "Offline, $waiting saved on this phone"
-                !online -> "Offline"
-                waiting > 0 -> "Online, $waiting waiting to send"
-                else -> "Online, all sent"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ink,
-        )
+                .background(if (online) OkBg else WarnBg)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(if (online) Ok else Warn),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    when {
+                        !online && waiting > 0 -> "Offline, $waiting saved"
+                        !online -> "Offline"
+                        waiting > 0 -> "Online, $waiting waiting"
+                        else -> "Online, all sent"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink,
+                )
+            }
+        }
         Spacer(Modifier.weight(1f))
         if (syncing) {
             CircularProgressIndicator(strokeWidth = 2.dp, color = Blue, modifier = Modifier.size(20.dp))
@@ -324,19 +339,34 @@ private fun Tile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    // Matches the website's field-app tile: solid blue, gold icon, dark bottom edge.
     Card(
         onClick = onClick,
-        modifier = modifier.height(104.dp),
-        colors = CardDefaults.cardColors(containerColor = Paper),
-        border = BorderStroke(1.dp, Ink),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = modifier.height(128.dp),
+        colors = CardDefaults.cardColors(containerColor = Blue),
+        shape = MaterialTheme.shapes.extraSmall,
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(24.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink2)
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(end = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(icon, contentDescription = null, tint = Gold, modifier = Modifier.size(22.dp))
+                    Column {
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = Paper)
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = BlueLight)
+                    }
+                }
+                Text(
+                    "→",
+                    color = Gold,
+                    fontSize = 22.sp,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
             }
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Ink))
         }
     }
 }
@@ -426,8 +456,8 @@ private fun StatusChip(status: String) {
         Modifier
             .background(
                 when (status) {
-                    SyncStatus.SENT -> Color(0xFFE7F2EC)
-                    SyncStatus.ERROR -> Color(0xFFFBEDE7)
+                    SyncStatus.SENT -> OkBg
+                    SyncStatus.ERROR -> WarnBg
                     SyncStatus.SENDING -> BlueLight
                     else -> Gray
                 },

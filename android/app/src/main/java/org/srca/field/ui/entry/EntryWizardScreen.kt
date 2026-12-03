@@ -85,6 +85,7 @@ import org.srca.field.ui.theme.Ink2
 import org.srca.field.ui.theme.Line
 import org.srca.field.ui.theme.Paper
 import org.srca.field.ui.theme.Warn
+import org.srca.field.ui.theme.WarnBg
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -172,7 +173,7 @@ fun EntryWizardScreen(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFFBEDE7))
+                            .background(WarnBg)
                             .padding(12.dp),
                     ) {
                         Text(state.error!!, color = Warn, style = MaterialTheme.typography.bodyMedium)
@@ -208,7 +209,7 @@ fun EntryWizardScreen(
 
 @Composable
 private fun WizardHeader(title: String, step: Int, total: Int, onBack: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Ink)) {
+    Column(Modifier.fillMaxWidth().background(Blue)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -218,7 +219,7 @@ private fun WizardHeader(title: String, step: Int, total: Int, onBack: () -> Uni
             }
             Column(Modifier.weight(1f)) {
                 Text(title, color = Paper, style = MaterialTheme.typography.titleLarge)
-                Text("Step $step of $total", color = Line, style = MaterialTheme.typography.bodyMedium)
+                Text("Step $step of $total", color = BlueLight, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -474,12 +475,22 @@ private fun PhotosStep(
     Spacer(Modifier.height(12.dp))
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onCapture, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, Ink)) {
+        OutlinedButton(
+            onClick = onCapture,
+            modifier = Modifier.weight(1f),
+            border = BorderStroke(1.dp, Line),
+            shape = MaterialTheme.shapes.extraSmall,
+        ) {
             Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Blue, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text("Take photo", color = Ink)
         }
-        OutlinedButton(onClick = onPick, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, Ink)) {
+        OutlinedButton(
+            onClick = onPick,
+            modifier = Modifier.weight(1f),
+            border = BorderStroke(1.dp, Line),
+            shape = MaterialTheme.shapes.extraSmall,
+        ) {
             Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = Blue, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text("Choose photo", color = Ink)
@@ -604,18 +615,23 @@ private fun Footer(
     onNext: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().background(Gray).padding(16.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(Paper)
+            .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedButton(
             onClick = onBack,
             modifier = Modifier.weight(1f).height(52.dp),
-            border = BorderStroke(1.dp, Ink),
+            border = BorderStroke(1.dp, Line),
+            shape = MaterialTheme.shapes.extraSmall,
         ) { Text(if (isFirst) "Cancel" else "Back", color = Ink) }
         Button(
             onClick = onNext,
             enabled = !saving,
             modifier = Modifier.weight(1f).height(52.dp),
+            shape = MaterialTheme.shapes.extraSmall,
             colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Paper),
         ) {
             if (saving) {
