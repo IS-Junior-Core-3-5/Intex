@@ -18,7 +18,7 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 | Offline open | The signed-in user is cached, so the app opens with no signal. |
 | Projects | Cached in Room after the first online refresh, then refreshed at most every 12 hours, so the picker works offline without re-downloading. |
 | Entries | Project visit, people served, business numbers, story — same four types and payloads as the web app. |
-| Editing | Tap an entry on the home list to change any field or add photos. Sending an edit returns it to staff review. |
+| Editing | Use **Edit this entry** on any waiting record to change its fields or add photos. Sent records are read-only for now; editing after the office receives them can be added later. |
 | GPS | One high-accuracy fix at the start of each entry. Failure is non-blocking. |
 | Photos | System camera or gallery, downscaled to 1280 px / WebP 65 on the phone. JPEG is the fallback on devices that cannot encode WebP. |
 | Consent | Person name, minor flag and guardian name; a story cannot be saved without a consent name. |
