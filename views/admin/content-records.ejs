@@ -55,7 +55,7 @@
       <%# Admins only. The server refuses if other records still depend on this one (routes/deletes.js). %>
       <details class="danger-zone">
         <summary>Delete this record</summary>
-        <form method="post" action="/admin/content-records/<%= kind %>/<%= id %>/delete" data-confirm="Delete <%= record[collection.name] %> permanently? This can't be undone.">
+        <form method="post" action="/admin/content-records/<%= kind %>/<%= id %>/delete">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <% if (kind === 'projects') { %><p class="small">Deleting a project also deletes its business profile. A project with field entries or stories can't be deleted; hide it from the impact map instead.</p><% } %>
           <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>

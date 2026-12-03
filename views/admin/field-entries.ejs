@@ -94,7 +94,7 @@
     <% if (user.role === 'admin') { %>
       <details class="danger-zone">
         <summary>Delete entry #<%= e.entry_id %></summary>
-        <form method="post" action="/admin/field-entries/<%= e.entry_id %>/delete" data-confirm="Delete entry #<%= e.entry_id %> and its photos permanently?">
+        <form method="post" action="/admin/field-entries/<%= e.entry_id %>/delete">
           <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/field-entries?status=<%= status %>">
           <p class="small">Deletes the entry, its numbers and photos. Approved numbers leave the public results straight away.</p>
           <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
