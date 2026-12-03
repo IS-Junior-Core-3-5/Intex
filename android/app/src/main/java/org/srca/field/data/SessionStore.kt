@@ -55,7 +55,18 @@ class SessionStore(context: Context) {
 
     var serverUrl: String
         get() = prefs.getString(KEY_SERVER, BuildConfig.DEFAULT_SERVER_URL) ?: BuildConfig.DEFAULT_SERVER_URL
-        set(value) = prefs.edit().putString(KEY_SERVER, value).apply()
+        set(value) {
+            // A different server has a different project list; do not reuse the old cache.
+            val changed = prefs.getString(KEY_SERVER, null) != value
+            prefs.edit().putString(KEY_SERVER, value).apply {
+                if (changed) putLong(KEY_PROJECTS_FETCHED_AT, 0L)
+            }.apply()
+        }
+
+    /** When the project list was last downloaded; 0 means "fetch on next sign-in". */
+    var projectsFetchedAt: Long
+        get() = prefs.getLong(KEY_PROJECTS_FETCHED_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_PROJECTS_FETCHED_AT, value).apply()
 
     fun user(): SessionUser? = prefs.getString(KEY_USER, null)?.let {
         runCatching { json.decodeFromString<SessionUser>(it) }.getOrNull()
@@ -84,5 +95,6 @@ class SessionStore(context: Context) {
         const val KEY_SERVER = "server_url"
         const val KEY_USER = "user"
         const val KEY_COOKIES = "cookies"
+        const val KEY_PROJECTS_FETCHED_AT = "projects_fetched_at"
     }
 }

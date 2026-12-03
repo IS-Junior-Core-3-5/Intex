@@ -1,6 +1,8 @@
 package org.srca.field.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.srca.field.data.local.AppDatabase
 import org.srca.field.data.local.EntryEntity
 import org.srca.field.data.local.PhotoEntity
@@ -8,6 +10,7 @@ import org.srca.field.data.local.ProjectEntity
 import org.srca.field.data.local.SyncStatus
 import org.srca.field.data.remote.ApiResult
 import org.srca.field.data.remote.FieldApi
+import org.srca.field.util.EncodedPhoto
 import java.time.LocalDate
 import java.util.UUID
 
@@ -42,8 +45,10 @@ data class EntryDraft(
 class EntryRepository(
     private val db: AppDatabase,
     private val api: FieldApi,
+    private val sessionStore: SessionStore,
 ) {
     private val dao = db.dao()
+    private val projectRefresh = Mutex()
 
     fun entries(): Flow<List<EntryEntity>> = dao.observeEntries()
     fun projects(): Flow<List<ProjectEntity>> = dao.observeProjects()
@@ -52,19 +57,30 @@ class EntryRepository(
 
     suspend fun cachedProjectCount(): Int = dao.projectCount()
 
-    suspend fun refreshProjects(): ApiResult<Unit> = when (val result = api.projects()) {
-        is ApiResult.Ok -> {
-            dao.upsertProjects(result.value.map { ProjectEntity(it.id, it.name, it.pillar, it.province) })
-            ApiResult.Ok(Unit)
+    /**
+     * Projects change rarely, so the phone keeps the cached list for 12 hours instead of
+     * downloading it on every screen open or reconnect. An empty cache always fetches.
+     */
+    suspend fun refreshProjects(): ApiResult<Unit> = projectRefresh.withLock {
+        val now = System.currentTimeMillis()
+        if (dao.projectCount() > 0 && now - sessionStore.projectsFetchedAt < PROJECT_CACHE_MS) {
+            return@withLock ApiResult.Ok(Unit)
         }
-        is ApiResult.Failure -> result
+        when (val result = api.projects()) {
+            is ApiResult.Ok -> {
+                dao.upsertProjects(result.value.map { ProjectEntity(it.id, it.name, it.pillar, it.province) })
+                sessionStore.projectsFetchedAt = now
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Failure -> result
+        }
     }
 
     /**
      * Writes the entry and its photos to the encrypted database first. Only after both are
      * committed does the caller show "saved", so a force-quit cannot lose the record.
      */
-    suspend fun enqueue(draft: EntryDraft, photos: List<ByteArray>): String {
+    suspend fun enqueue(draft: EntryDraft, photos: List<EncodedPhoto>): String {
         val uuid = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         dao.upsertEntry(
@@ -95,11 +111,12 @@ class EntryRepository(
         )
         if (photos.isNotEmpty()) {
             dao.upsertPhotos(
-                photos.mapIndexed { index, bytes ->
+                photos.mapIndexed { index, photo ->
                     PhotoEntity(
                         clientUuid = UUID.randomUUID().toString(),
                         entryUuid = uuid,
-                        bytes = bytes,
+                        bytes = photo.bytes,
+                        mimeType = photo.mimeType,
                         caption = null,
                         sent = false,
                         createdAt = now + index,
@@ -115,7 +132,7 @@ class EntryRepository(
      * next sync sends the new version; photos already accepted by the office stay attached and
      * only newly added photos are queued.
      */
-    suspend fun update(uuid: String, draft: EntryDraft, photos: List<ByteArray>): Boolean {
+    suspend fun update(uuid: String, draft: EntryDraft, photos: List<EncodedPhoto>): Boolean {
         val existing = dao.entry(uuid) ?: return false
         val now = System.currentTimeMillis()
         val consentName = draft.consentPersonName?.trim()?.takeIf { it.isNotEmpty() }
@@ -151,11 +168,12 @@ class EntryRepository(
         )
         if (photos.isNotEmpty()) {
             dao.upsertPhotos(
-                photos.mapIndexed { index, bytes ->
+                photos.mapIndexed { index, photo ->
                     PhotoEntity(
                         clientUuid = UUID.randomUUID().toString(),
                         entryUuid = uuid,
-                        bytes = bytes,
+                        bytes = photo.bytes,
+                        mimeType = photo.mimeType,
                         caption = null,
                         sent = false,
                         createdAt = now + index,
@@ -165,5 +183,9 @@ class EntryRepository(
         }
         dao.refreshPhotoCount(uuid)
         return true
+    }
+
+    private companion object {
+        const val PROJECT_CACHE_MS = 12 * 60 * 60 * 1000L
     }
 }

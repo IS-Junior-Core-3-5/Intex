@@ -277,6 +277,17 @@ setTimeout(async () => {
   check(fieldRes.status === 200 && fieldBody.status === 'conflict',
     'field API keeps a stale edit as a conflict instead of overwriting');
 
+  // The Android app now uploads WebP q65 to cut photo data by roughly a third.
+  const webpPhotoUuid = '5b0f0c9e-3a5d-4a0f-9a4e-2f7b1c8d6e23';
+  fieldRes = await fieldPost('/api/field/photos', {
+    client_uuid: webpPhotoUuid,
+    entry_uuid: entryBody.client_uuid,
+    data: 'data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAACQAQCdASoEAAQAAkA4JaACdLoAA5gA/vDEC/8lP67vKLtc/xbSOhUaAAA=',
+  });
+  const storedPhoto = await knex('photos').where({ client_uuid: webpPhotoUuid }).first('mime_type');
+  check(fieldRes.status === 200 && storedPhoto?.mime_type === 'image/webp',
+    'field API accepts and stores the WebP photo the Android app sends');
+
   const oldCookie = fieldCookie;
   fieldRes = await fieldPost('/api/field/logout', {});
   check(fieldRes.status === 200, 'field API signs out');

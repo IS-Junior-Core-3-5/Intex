@@ -21,6 +21,7 @@ import org.srca.field.ui.entry.EntryViewModel.Step.NOTE
 import org.srca.field.ui.entry.EntryViewModel.Step.NUMBERS
 import org.srca.field.ui.entry.EntryViewModel.Step.PHOTOS
 import org.srca.field.ui.entry.EntryViewModel.Step.WHERE
+import org.srca.field.util.EncodedPhoto
 import org.srca.field.util.ImageUtils
 import java.time.LocalDate
 import java.util.UUID
@@ -33,7 +34,7 @@ class EntryViewModel(
 
     enum class Step { WHERE, NUMBERS, PHOTOS, NOTE }
 
-    data class DraftPhoto(val id: String, val bytes: ByteArray)
+    data class DraftPhoto(val id: String, val bytes: ByteArray, val mimeType: String)
 
     data class State(
         val step: Int = 0,
@@ -149,12 +150,19 @@ class EntryViewModel(
 
     fun addPhoto(uri: Uri) {
         viewModelScope.launch {
-            val bytes = withContext(Dispatchers.IO) { ImageUtils.resizedJpeg(container.appContext, uri) }
-            if (bytes == null) {
+            val encoded = withContext(Dispatchers.IO) { ImageUtils.encodeForUpload(container.appContext, uri) }
+            if (encoded == null) {
                 _state.update { it.copy(error = "That photo could not be read. Try another one.") }
             } else {
                 _state.update {
-                    it.copy(photos = it.photos + DraftPhoto(UUID.randomUUID().toString(), bytes), error = null)
+                    it.copy(
+                        photos = it.photos + DraftPhoto(
+                            id = UUID.randomUUID().toString(),
+                            bytes = encoded.bytes,
+                            mimeType = encoded.mimeType,
+                        ),
+                        error = null,
+                    )
                 }
             }
         }
@@ -267,13 +275,14 @@ class EntryViewModel(
                 consentIsMinor = s.consentMinor,
                 consentGuardianName = s.guardianName.takeIf { it.isNotBlank() },
             )
+            val photos = s.photos.map { EncodedPhoto(it.bytes, it.mimeType) }
             if (entryUuid != null) {
-                if (!container.repository.update(entryUuid, draft, s.photos.map { it.bytes })) {
+                if (!container.repository.update(entryUuid, draft, photos)) {
                     _state.update { it.copy(saving = false, error = "This entry is no longer on this phone.") }
                     return@launch
                 }
             } else {
-                container.repository.enqueue(draft, s.photos.map { it.bytes })
+                container.repository.enqueue(draft, photos)
             }
             _state.update { it.copy(saving = false, saved = true) }
             SyncWorker.syncNow(container.appContext)

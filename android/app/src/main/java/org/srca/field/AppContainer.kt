@@ -2,6 +2,7 @@ package org.srca.field
 
 import android.content.Context
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import org.srca.field.data.EntryRepository
 import org.srca.field.data.PersistentCookieJar
 import org.srca.field.data.SessionStore
@@ -23,12 +24,20 @@ class AppContainer(val appContext: Context) {
     val api = FieldApi(
         client = OkHttpClient.Builder()
             .cookieJar(PersistentCookieJar(sessionStore))
+            // Field links are slow and photo uploads are the long part. The defaults (10 s
+            // read/write) abort a healthy upload on a weak signal, so allow more time while
+            // still giving up on a dead connection.
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(120, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build(),
         store = sessionStore,
     )
 
     val database = AppDatabase.get(appContext, DatabaseKey.get(appContext))
-    val repository = EntryRepository(database, api)
+    val repository = EntryRepository(database, api, sessionStore)
     val syncEngine = SyncEngine(database, api)
     val network = NetworkMonitor(appContext)
     val location = LocationProvider(appContext)

@@ -1,7 +1,8 @@
 package org.srca.field.data
 
-import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.srca.field.data.local.AppDatabase
 import org.srca.field.data.local.EntryEntity
@@ -32,11 +33,19 @@ class SyncEngine(
 ) {
     private val dao = db.dao()
 
-    suspend fun sync(): SyncReport = withContext(Dispatchers.IO) {
+    // Foreground refresh, the manual job and the periodic job can all fire together. One run
+    // at a time keeps a slow link from uploading the same photo twice.
+    private val syncMutex = Mutex()
+
+    suspend fun sync(): SyncReport = syncMutex.withLock {
+        withContext(Dispatchers.IO) { syncLocked() }
+    }
+
+    private suspend fun syncLocked(): SyncReport {
         var sent = 0
         var failed = 0
         val pending = dao.pendingEntries()
-        if (pending.isEmpty()) return@withContext SyncReport(0, 0, 0, false, null)
+        if (pending.isEmpty()) return SyncReport(0, 0, 0, false, null)
 
         for (entry in pending) {
             dao.setStatus(entry.clientUuid, SyncStatus.SENDING, null)
@@ -53,7 +62,7 @@ class SyncEngine(
                     is ApiResult.Failure -> {
                         if (resolved.code == 401) {
                             dao.setStatus(entry.clientUuid, SyncStatus.SAVED, null)
-                            return@withContext SyncReport(
+                            return SyncReport(
                                 sent = sent,
                                 failed = failed,
                                 waiting = dao.pendingCount(),
@@ -72,7 +81,7 @@ class SyncEngine(
                 is ApiResult.Failure -> {
                     if (result.code == 401) {
                         dao.setStatus(entry.clientUuid, SyncStatus.SAVED, null)
-                        return@withContext SyncReport(
+                        return SyncReport(
                             sent = sent,
                             failed = failed,
                             waiting = dao.pendingCount(),
@@ -98,7 +107,10 @@ class SyncEngine(
                         val request = PhotoRequest(
                             client_uuid = photo.clientUuid,
                             entry_uuid = entry.clientUuid,
-                            data = "data:image/jpeg;base64," + Base64.encodeToString(photo.bytes, Base64.NO_WRAP),
+                            data = PhotoPayload.dataUri(
+                                photo.mimeType ?: "image/jpeg",
+                                photo.bytes,
+                            ),
                             consent_id = consentId,
                         )
                         when (val photoResult = api.postPhoto(request)) {
@@ -126,7 +138,7 @@ class SyncEngine(
             }
         }
 
-        SyncReport(
+        return SyncReport(
             sent = sent,
             failed = failed,
             waiting = dao.pendingCount(),

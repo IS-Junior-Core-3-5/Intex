@@ -14,16 +14,16 @@ two-device conflict test or a full accessibility audit (see *Not built yet*).
 
 | Area | Behaviour |
 | --- | --- |
-| Sign in | Staff email + password through `POST /api/field/login`. Same roles, session and audit log as the staff site. |
+| Sign in | Staff email + password, then the 6-digit code the office sends. Same roles, session and audit log as the staff site. |
 | Offline open | The signed-in user is cached, so the app opens with no signal. |
-| Projects | Cached in Room after the first online refresh, so the picker works offline. |
+| Projects | Cached in Room after the first online refresh, then refreshed at most every 12 hours, so the picker works offline without re-downloading. |
 | Entries | Project visit, people served, business numbers, story — same four types and payloads as the web app. |
 | Editing | Tap an entry on the home list to change any field or add photos. Sending an edit returns it to staff review. |
 | GPS | One high-accuracy fix at the start of each entry. Failure is non-blocking. |
-| Photos | System camera or gallery, downscaled to 1280 px / JPEG 70 on the phone. |
+| Photos | System camera or gallery, downscaled to 1280 px / WebP 65 on the phone. JPEG is the fallback on devices that cannot encode WebP. |
 | Consent | Person name, minor flag and guardian name; a story cannot be saved without a consent name. |
 | Local storage | Room over SQLCipher. Entry bytes and photo bytes are encrypted at rest. |
-| Sync | WorkManager every 15 min plus manual **Send now**. Client UUIDs make retries idempotent. |
+| Sync | WorkManager every 15 min plus manual **Send now**. Only one sync runs at a time. Client UUIDs make retries idempotent. |
 | Status | `saved` → `sending` → `sent`, with `error` for a rejected item. |
 | Design | "Cover" tokens from `public/css/site.css`: ink/paper, one blue accent, square corners. |
 
@@ -60,6 +60,7 @@ export ANDROID_HOME=$HOME/android-build/sdk
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest   # needs a running emulator/phone
 ```
 
 APK: `android/app/build/outputs/apk/debug/app-debug.apk`
@@ -91,7 +92,8 @@ Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
 
 | Route | Purpose |
 | --- | --- |
-| `POST /api/field/login` | `{ email, password }` → `{ user }`, sets the same session cookie. Rate limited to 10 attempts / 15 min. |
+| `POST /api/field/login` | `{ email, password }` → `202 { mfa_required, sent_to }`, sends a 6-digit code. Rate limited to 10 attempts / 15 min. |
+| `POST /api/field/verify` | `{ code }` → `{ user }`, sets the same session cookie. The code is tied to the login cookie. |
 | `GET /api/field/me` | `200 { user }` or `401 { error: "signed_out" }`. |
 | `POST /api/field/logout` | Destroys the server session. |
 
@@ -127,10 +129,11 @@ android/
       home/                  Outbox, status chip, four entry tiles
       entry/                 4-step wizard: where → numbers → photos/consent → note
     util/
-      ImageUtils.kt          EXIF rotation + 1280 px JPEG resize
+      ImageUtils.kt          EXIF rotation + 1280 px WebP encode (JPEG fallback)
       LocationProvider.kt    Fused location, one fix per entry
       NetworkMonitor.kt      Live online/offline flag
   app/src/test/              Wire-contract tests for the JSON payload
+  app/src/androidTest/       Device tests: WebP encoding, DB migration, real sync payloads
 ```
 
 ### Sync rules enforced in code
@@ -141,6 +144,20 @@ android/
 - Photo bytes are cleared only after the server confirms that photo.
 - If a photo fails, the entry stays queued and the next sync retries just the photos.
 - A `401` stops the run and asks the user to sign in again; nothing is discarded.
+- Foreground refresh, **Send now** and the periodic job share one mutex, so a weak link
+  cannot upload the same photo twice.
+- An empty project cache always fetches; otherwise the list is reused for 12 hours.
+
+### Data use on a weak connection
+
+- Entry JSON is roughly 0.6 KB per record. Photos dominate, so they are downscaled and
+  encoded as WebP 65: a typical 1280 px photo is about 140 KB instead of about 210 KB as
+  JPEG 70, before the 33 % base64 overhead required by `POST /api/field/photos`.
+- The existing `data:image/...;base64` contract is unchanged, so the current production
+  server accepts the smaller WebP uploads without a deploy.
+- Timeouts are 20 s connect / 60 s read / 60 s write / 120 s call, so a healthy upload on a
+  slow link is not cut off, while a dead connection still fails before the sync job ends.
+- Sync exits before making any request when the outbox is empty.
 
 ### Storage and security
 
