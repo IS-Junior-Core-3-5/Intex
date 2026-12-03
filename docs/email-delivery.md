@@ -3,9 +3,10 @@
 ## Production status
 
 **Partial as of December 3, 2026.** The course deployment delivers email through Amazon SES.
-Completion requires a confirmed SRCA-owned sender, aligned SPF and DKIM, DMARC, and delivered
-samples from the application. The SRCA sending domain and who can edit its DNS are pending.
-The `srca.org` address in earlier setup examples has no confirmed connection to SRCA.
+SRCA has no sending domain or DNS operator. INTEX will prepare registration and operate DNS
+during setup. SRCA needs to designate an account custodian for ownership, recovery, and renewal.
+Completion requires an SRCA-owned sender, aligned SPF and DKIM, DMARC, and delivered
+samples from the application.
 
 | Check | Evidence |
 |---|---|
@@ -14,7 +15,7 @@ The `srca.org` address in earlier setup examples has no confirmed connection to 
 | DKIM | Gmail reported `dkim=pass` for `d=solomonrise.3-05.is404.net`, which matches the visible From domain. The selector observed in the headers resolves to Amazon SES in authoritative DNS. |
 | SPF and envelope sender | Gmail reported `spf=pass` with `smtp.mailfrom` and Return-Path at `amazonses.com`. SPF therefore passes for Amazon's domain and is unaligned with the course From domain. Both TXT and MX queries for `bounce.solomonrise.3-05.is404.net` returned NXDOMAIN. |
 | DMARC | Gmail's sampled authentication headers contain no DMARC result. Authoritative TXT lookups returned NXDOMAIN for `_dmarc.solomonrise.3-05.is404.net`, `_dmarc.3-05.is404.net`, and `_dmarc.is404.net`. |
-| Course DNS | Cloudflare is authoritative for `is404.net`. The website CNAME points to the `us-east-1` Beanstalk endpoint. SRCA's DNS provider and access are pending domain confirmation. |
+| Course DNS | Cloudflare is authoritative for `is404.net`. The website CNAME points to the `us-east-1` Beanstalk endpoint. The proposed SRCA mail zone is separate and would be hosted in Route 53. |
 | SES account and permissions | AWS CLI profile `intex` in `us-east-1` reports an expired session. Current production access, sending status, identity and custom MAIL FROM settings, and the Beanstalk role policy are pending a fresh AWS read. Existing messages prove past delivery to the sampled inbox, which can also occur in the SES sandbox. |
 | Gmail placement | Among 12 pre-existing messages from the course sender inspected on December 3, 11 carried the Inbox label and one verification message carried the Spam label. The inbox samples included staff account notifications. These labels reflect the mailbox at inspection time. |
 
@@ -42,11 +43,49 @@ The Get Involved acknowledgment and owner notification, General Contact staff no
 staff sign-in code, and password reset link all used the configured From address in the
 captured SES requests. The Gmail evidence above comes from previously delivered course mail.
 
+## Register and hand off the domain
+
+Register the chosen domain with SRCA as registrant in an SRCA-controlled AWS account. Route 53
+creates a public hosted zone and delegates DNS to it during registration. The SRCA custodian
+owns payment, renewals, MFA, and recovery. Use an existing SRCA-controlled email outside the new
+domain for account recovery and registrant validation. The custodian can delegate DNS work to
+INTEX during setup. [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
+
+| Domain candidate | December 3 screening |
+|---|---|
+| `solomonriseandcare-sb.org` | Recommended. The .org registry returned no record and public DNS returned NXDOMAIN. |
+| `srca-solomonislands.org` | Shorter alternative. The .org registry returned no record and public DNS returned NXDOMAIN. |
+
+Confirm the approved name and price using Route 53's availability check before placing the
+order. Standard .org registration and renewal are $16/year. One Standard public hosted zone
+adds $0.50/month, for about $22/year before DNS queries and taxes. Domain registration is
+nonrefundable. The registrar may require the custodian to verify the registrant email.
+[Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
+
+1. Once approved, confirm availability with `aws route53domains check-domain-availability`
+   using `--domain-name` and `--region us-east-1`, or in the Route 53 console. Register the
+   approved name and record the hosted zone ID, nameservers, renewal owner, and renewal date in
+   the SRCA account inventory. Keep registrant contact details in the registrar.
+2. Give the named INTEX operator temporary access to the SRCA hosted zone, scoped to the
+   approved mail record names and types. Use the course account for the existing Beanstalk and
+   SES sender during the transition. Create its SES domain identity there, then publish the
+   supplied records in the SRCA zone. [Route 53 permissions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-conditions-route53.html)
+3. At handoff, have the SRCA custodian confirm access to the registration, hosted zone, renewal
+   settings, and monitoring contact. Record who responds to SES sending issues while the app
+   uses the course account. Remove temporary operator permissions when that work ends.
+4. Before retiring the course environment, verify the same From domain in SRCA's SES account.
+   Publish its DKIM selectors alongside the course selectors and use a separate bounce name
+   for the new identity so either sending account can be checked during the transition.
+   Verify SRCA's SES production access, switch the runtime, and repeat the delivery checks
+   before removing the course SES identity and its DNS records.
+   [SES DKIM across accounts](https://docs.aws.amazon.com/ses/latest/dg/troubleshoot-dkim.html)
+
 ## Configure the SRCA sender
 
-1. Confirm the exact From domain with SRCA and identify the administrator who can edit its
-   authoritative DNS. Record its existing MX, SPF, DKIM and DMARC settings, including inherited
-   DMARC policy. Use an unused bounce subdomain and preserve existing mail services.
+1. Confirm that the approved SRCA domain is registered, that its hosted zone is authoritative,
+   and that INTEX can publish the mail records. Record any existing MX, SPF, DKIM and DMARC
+   settings, including inherited DMARC policy. Use an unused bounce subdomain and preserve any
+   existing mail services.
 2. Open Amazon SES in the sending account and Region. Create or inspect a **Domain** identity for
    the exact From domain and enable 2048-bit Easy DKIM. Publish the three DNS-only CNAMEs exactly
    as SES provides them, including their destination suffixes. Set Custom MAIL FROM to
