@@ -3,7 +3,7 @@
   ? [copy.formIntroduction, 'We’ll follow up by email.'].filter(Boolean).join(' ')
   : copy.formIntroduction; %>
 <%- include('../partials/photo-page-head', { pageHeading: {
-  heading: active ? paths[active].title : 'Get involved',
+  heading: active ? paths[active].title : title,
   introduction: active ? paths[active].lead : copy.introduction,
   photo: 'kids',
   alt: 'Students in green uniforms with adults outside a school',
@@ -11,18 +11,24 @@
 
 <div class="wrap involvement-content">
   <% if (!active) { %>
+    <% const involvementLinks = [
+      ['donors', '/get-involved/donors', 'Ask About Giving'],
+      ['universities', '/university-projects', 'Explore University Projects'],
+      ['businesses', '/get-involved/businesses', 'Partner as a Business'],
+    ]; %>
     <ul class="involvement-paths">
-      <% Object.entries(paths).forEach(([key, path]) => { %>
+      <% involvementLinks.forEach(([key, url, label]) => { %>
         <li>
-          <a class="involvement-path" href="/get-involved/<%= key %>">
-            <h2><%= path.title %> <span aria-hidden="true">→</span></h2>
-            <p><%= path.lead %></p>
+          <a class="involvement-path" href="<%= url %>">
+            <h2 data-page-edit-fixed><%= label %></h2>
+            <p><%= paths[key].lead %></p>
           </a>
         </li>
       <% }) %>
     </ul>
   <% } %>
 
+  <p><a href="/contact" data-page-edit-skip>Contact Us</a> with general questions.</p>
   <div class="inquiry-layout">
     <%- include('../partials/inquiry-form', { values, errors, pillars, TYPES, RANGES, SUPPORT, introduction: formIntroduction }) %>
     <% if (active) { %>
@@ -30,8 +36,8 @@
         <% if (active === 'donors') { %>
           <h2>Your support in action</h2>
           <ul>
-            <li><a href="/impact">See our results</a></li>
-            <li><a href="/impact#money">Where the money goes</a></li>
+            <li><a href="/impact#results">See our results</a></li>
+            <li><a href="/impact#money" data-page-edit-fixed>Financial Reports &amp; Governance</a></li>
           </ul>
         <% } else if (active === 'universities') { %>
           <h2>University projects</h2>

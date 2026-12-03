@@ -9,6 +9,9 @@
       <a class="btn btn-small btn-primary" href="/get-involved/universities#inquiry-form">Send a team inquiry</a>
     </article>
   <% }) %>
+  <% if (!problems.length) { %>
+    <a class="btn btn-small btn-primary" href="/get-involved/universities#inquiry-form" data-page-edit-skip>Send a team inquiry</a>
+  <% } %>
   <p class="muted" style="margin-top:24px" data-inline-edit="university-projects.applicationGuidance"><%= copy.applicationGuidance %></p>
 </div>
 <%- include('../partials/site-footer') %>

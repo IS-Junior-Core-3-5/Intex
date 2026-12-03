@@ -1,11 +1,11 @@
-<% const { heading, introduction, headingEdit, introductionEdit, photo, alt, backToWork, imageKey, cropY } = pageHeading; %>
+<% const { heading, introduction, headingEdit, introductionEdit, photo, alt, backToWork, imageKey, cropY, fixedHeading } = pageHeading; %>
 <% const publishedPhotoEdit = pageEditValues?.['element-1']; const publishedPhotoSrc = typeof publishedPhotoEdit?.src === 'string' ? publishedPhotoEdit.src : ''; %>
 <section class="page-head page-head-with-photo" data-banner-edit>
   <img class="page-head-photo" data-published-image="true"<% if (imageKey) { %> data-image-key="<%= imageKey %>"<% } %><% if (publishedPhotoEdit?.x != null || cropY != null) { %> data-crop-x="<%= publishedPhotoEdit?.x ?? 50 %>" data-crop-y="<%= publishedPhotoEdit?.y ?? cropY ?? 50 %>" style="object-position: <%= publishedPhotoEdit?.x ?? 50 %>% <%= publishedPhotoEdit?.y ?? cropY ?? 50 %>%"<% } %> src="<%= publishedPhotoSrc %>" width="1400" height="1050" alt="<%= alt %>">
   <div class="wrap page-head-layout">
     <div>
       <% if (backToWork) { %><p class="kicker"><a href="/our-work">Our work</a></p><% } %>
-      <h1<% if (headingEdit) { %> data-inline-edit="<%= headingEdit %>"<% } %>><%= heading %></h1>
+      <h1<% if (headingEdit) { %> data-inline-edit="<%= headingEdit %>"<% } %><% if (fixedHeading) { %> data-page-edit-fixed<% } %>><%= heading %></h1>
       <% if (introduction) { %><p<% if (introductionEdit) { %> data-inline-edit="<%= introductionEdit %>"<% } %>><%= introduction %></p><% } %>
     </div>
   </div>

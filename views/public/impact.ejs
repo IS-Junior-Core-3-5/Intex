@@ -1,8 +1,8 @@
 <%- include('../partials/site-header') %>
 <%# Impact: one page with the key indicators, the project map and where the money goes (formerly /impact-map and /accountability). %>
-<%- include('../partials/photo-page-head', { pageHeading: { heading: 'Impact', introduction: mapCopy.introduction, introductionEdit: 'impact-map.introduction', photo: 'water', alt: 'Four people standing beside a water tank' } }) %>
+<%- include('../partials/photo-page-head', { pageHeading: { heading: title, fixedHeading: true, introduction: mapCopy.introduction, introductionEdit: 'impact-map.introduction', photo: 'water', alt: 'Four people standing beside a water tank' } }) %>
 
-<section class="wrap section" aria-labelledby="indicators-title">
+<section id="results" class="wrap section" aria-labelledby="indicators-title">
   <div class="results-heading">
     <h2 id="indicators-title">Results at a glance</h2>
     <p><%= r.as_of ? 'From approved field reports as of ' + fmtDate(r.as_of) + '.' : 'Results will appear as field reports are approved.' %></p>
@@ -16,14 +16,15 @@
     </ul>
   <% } %>
   <nav class="results-links" aria-label="On this page">
-    <a class="home-text-link" href="#map">Project map</a>
-    <a class="home-text-link" href="#money">Where the money goes</a>
+    <a class="home-text-link" href="#results" data-page-edit-skip>Results</a>
+    <a class="home-text-link" href="#map" data-page-edit-fixed>Project Map</a>
+    <a class="home-text-link" href="#money" data-page-edit-fixed>Financial Reports &amp; Governance</a>
     <a class="home-text-link" href="#how-we-count">How we count results</a>
   </nav>
 </section>
 
 <section id="map" class="wrap section" aria-labelledby="map-title">
-  <h2 id="map-title">Where we work</h2>
+  <h2 id="map-title" data-page-edit-fixed>Project Map</h2>
   <nav id="impact-map-filters" class="path-tabs" aria-label="Filter by pillar">
     <a href="/impact#map" <%- !filter ? 'aria-current="page"' : '' %>>All projects</a>
     <% Object.entries(pillarPages).forEach(([slug, pillar]) => { if (!pillar.name) return; %>
@@ -93,7 +94,7 @@
 
 <section id="money" class="wrap section two-col" aria-labelledby="money-title">
   <div>
-    <h2 id="money-title">Where the money goes</h2>
+    <h2 id="money-title" data-page-edit-fixed>Financial Reports &amp; Governance</h2>
     <p data-inline-edit="accountability.spending"><%= moneyCopy.spending %></p>
     <% if (breakdown.length && moneyCopy.sampleSpendingNote) { %><p class="muted small"><%= moneyCopy.sampleSpendingNote %></p><% } %>
     <% breakdown.forEach(([label, pct]) => { %>
