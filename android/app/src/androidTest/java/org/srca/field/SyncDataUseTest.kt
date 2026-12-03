@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.sqlcipher.database.SupportFactory
 import okhttp3.OkHttpClient
@@ -110,20 +111,26 @@ class SyncDataUseTest {
 
     @Test
     fun projectListIsDownloadedOncePerCacheWindowUnlessForced() {
-        val projects = json("""[{"id":1,"name":"Water","pillar":"Health","province":"Guadalcanal"}]""")
-        server.enqueue(projects)
-        server.enqueue(projects)
+        server.enqueue(json("""[{"id":1,"name":"Water","pillar":"Health","province":"Guadalcanal"}]"""))
+        server.enqueue(
+            json(
+                """[{"id":2,"name":"School","pillar":"Education","province":"Malaita"},
+                    {"id":3,"name":"Clinic","pillar":"Health","province":"Malaita"}]""",
+            ),
+        )
 
-        runBlocking {
+        val cached = runBlocking {
             repository.refreshProjects()
             repository.refreshProjects()
             assertEquals(1, server.requestCount)
 
             repository.refreshProjects(force = true)
+            repository.projects().first().map { it.id }
         }
 
         assertEquals(2, server.requestCount)
-        assertEquals(1, runBlocking { repository.cachedProjectCount() })
+        // A refresh replaces the list, so a retired project does not linger in the picker.
+        assertEquals(setOf(2, 3), cached.toSet())
     }
 
     private fun draft() = EntryDraft(

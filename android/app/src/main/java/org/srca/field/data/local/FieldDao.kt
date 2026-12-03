@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -16,6 +17,16 @@ interface FieldDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProjects(projects: List<ProjectEntity>)
+
+    @Query("DELETE FROM projects")
+    suspend fun clearProjects()
+
+    // Replace in one transaction so a crash cannot leave the picker empty.
+    @Transaction
+    suspend fun replaceProjects(projects: List<ProjectEntity>) {
+        clearProjects()
+        upsertProjects(projects)
+    }
 
     @Query("SELECT COUNT(*) FROM projects")
     suspend fun projectCount(): Int
