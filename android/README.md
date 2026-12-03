@@ -81,10 +81,10 @@ copied into `app/src/main/assets/licenses/`). To refresh them, decompress each W
 with `fontTools` (`pip install fonttools brotli`) and keep the `archivo_regular`,
 `archivo_semibold` and `archivo_extrabold` names.
 
-The launcher icon is the SR&C mark in white on `#01407F`, built as an adaptive icon
-(`res/mipmap-anydpi-v26/`) from `public/img/scra-logo-white.svg`. The PNG layers under
-`res/mipmap-*dpi/` are pre-rendered; if the brand mark changes, rebuild them at 108dp
-foreground and 48dp legacy sizes, keeping the mark inside the adaptive safe zone.
+The launcher icon is the site favicon — the blue-and-gold SR&C mark on paper white — built
+as an adaptive icon (`res/mipmap-anydpi-v26/`) from `public/img/scra-logo.svg`. The PNG
+layers under `res/mipmap-*dpi/` are pre-rendered; if the brand mark changes, rebuild them at
+108dp foreground and 48dp legacy sizes, keeping the mark inside the adaptive safe zone.
 
 Demo staff account: `field@srca.org` / `ChangeMe!2026` (editor, can record).
 
