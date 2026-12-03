@@ -56,6 +56,8 @@ WHERE user_id IN (SELECT user_id FROM staff_users WHERE role = 'viewer');
 DELETE FROM staff_users WHERE role = 'viewer';
 
 ALTER TABLE staff_users DROP CONSTRAINT IF EXISTS staff_users_role_check;
-ALTER TABLE staff_users ADD CONSTRAINT staff_users_role_check CHECK (role IN ('admin', 'editor'));
+-- Every migration re-runs on each db:migrate, so this check must also allow the later 'field'
+-- role (migration 005); otherwise a re-run would fail once field staff accounts exist.
+ALTER TABLE staff_users ADD CONSTRAINT staff_users_role_check CHECK (role IN ('admin', 'editor', 'field'));
 
 COMMIT;
