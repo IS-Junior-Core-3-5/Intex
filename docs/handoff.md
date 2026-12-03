@@ -87,11 +87,11 @@ access, identity settings and role permissions still need AWS verification.
 
 Get Involved sends a visitor acknowledgment and conditionally notifies its assigned
 staff owner. General Contact emails the configured staff inbox. Confirm whether General
-Contact also needs a visitor acknowledgment. SRCA has no sending domain or DNS operator today.
-The proposed setup puts registration and the Route 53 zone in SRCA's account, with INTEX
-publishing the mail records during setup. An SRCA custodian handles verification, account
-recovery, and renewals. Sign-off requires verified SES settings and approved test deliveries
-through the relevant application paths. [Email setup and evidence](email-delivery.md)
+Contact also needs a visitor acknowledgment. The selected sending domain is
+`solomonriseandcare-sb.org`, with registration pending. The INTEX custodian will run
+registration and DNS in their AWS account during setup and transfer both to SRCA at handoff.
+Sign-off requires verified SES settings and approved test deliveries through the relevant
+application paths. [Email setup and evidence](email-delivery.md)
 
 ## Ownership and accounts
 
@@ -100,7 +100,7 @@ SRCA must own every account and domain before sign-off. The current deployment u
 | Account / asset | Current state | Action before sign-off |
 |---|---|---|
 | AWS account | Deployed in account `305740358700` (course account, per `.github/workflows/verify.yml`) | Create or transfer to an SRCA-owned AWS account; move Beanstalk, RDS, Secrets Manager, SES; update IAM/OIDC role ARNs and billing |
-| Domain and DNS | Website and sender use the course subdomain under the Cloudflare-hosted `is404.net` zone | Approve a domain and SRCA account custodian, register the domain in SRCA's account, and delegate temporary Route 53 access to INTEX. [Domain registration and handoff](email-delivery.md#register-and-hand-off-the-domain) |
+| Domain and DNS | Website and sender use the course subdomain under the Cloudflare-hosted `is404.net` zone | Register `solomonriseandcare-sb.org` in the interim custodian's AWS account and transfer registration and DNS to SRCA at handoff. [Domain registration and handoff](email-delivery.md#register-and-hand-off-the-domain) |
 | GitHub | `IS-Junior-Core-3-5/Intex` (course org) | Transfer the repository to an SRCA-owned org or account; enable 2FA for owners |
 | Amazon SES | Messages delivered from the course sender. The saved environment config uses the SES API. | Confirm production access and the instance role's send permission. Verify the SRCA domain in SES and configure the custom MAIL FROM before cutover. |
 | Anthropic (optional AI) | Optional | Create under SRCA if AI triage is enabled; remove the key to disable AI |

@@ -3,10 +3,10 @@
 ## Production status
 
 **Partial as of December 3, 2026.** The course deployment delivers email through Amazon SES.
-SRCA has no sending domain or DNS operator. INTEX will prepare registration and operate DNS
-during setup. SRCA needs to designate an account custodian for ownership, recovery, and renewal.
-Completion requires an SRCA-owned sender, aligned SPF and DKIM, DMARC, and delivered
-samples from the application.
+The selected SRCA sending domain is `solomonriseandcare-sb.org`. Registration is pending.
+The INTEX custodian will use their AWS account for the initial setup and hand off the
+registration and DNS to SRCA later. Completion requires the verified SRCA sender, aligned
+SPF and DKIM, DMARC, and delivered samples from the application.
 
 | Check | Evidence |
 |---|---|
@@ -45,34 +45,28 @@ captured SES requests. The Gmail evidence above comes from previously delivered 
 
 ## Register and hand off the domain
 
-Register the chosen domain with SRCA as registrant in an SRCA-controlled AWS account. Route 53
-creates a public hosted zone and delegates DNS to it during registration. The SRCA custodian
-owns payment, renewals, MFA, and recovery. Use an existing SRCA-controlled email outside the new
-domain for account recovery and registrant validation. The custodian can delegate DNS work to
-INTEX during setup. [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
-
-| Domain candidate | December 3 screening |
-|---|---|
-| `solomonriseandcare-sb.org` | Recommended. The .org registry returned no record and public DNS returned NXDOMAIN. |
-| `srca-solomonislands.org` | Shorter alternative. The .org registry returned no record and public DNS returned NXDOMAIN. |
-
-Confirm the approved name and price using Route 53's availability check before placing the
-order. Standard .org registration and renewal are $16/year. One Standard public hosted zone
-adds $0.50/month, for about $22/year before DNS queries and taxes. Domain registration is
-nonrefundable. The registrar may require the custodian to verify the registrant email.
+The .org registry returned no record for `solomonriseandcare-sb.org` and public DNS returned
+NXDOMAIN on December 3. Route 53 availability and the final registration price are pending an
+authenticated check. Standard .org registration and renewal are $16/year. One Standard public
+hosted zone adds $0.50/month, for about $22/year before DNS queries and taxes. Domain
+registration is nonrefundable.
 [Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
-1. Once approved, confirm availability with `aws route53domains check-domain-availability`
-   using `--domain-name` and `--region us-east-1`, or in the Route 53 console. Register the
-   approved name and record the hosted zone ID, nameservers, renewal owner, and renewal date in
-   the SRCA account inventory. Keep registrant contact details in the registrar.
-2. Give the named INTEX operator temporary access to the SRCA hosted zone, scoped to the
-   approved mail record names and types. Use the course account for the existing Beanstalk and
-   SES sender during the transition. Create its SES domain identity there, then publish the
-   supplied records in the SRCA zone. [Route 53 permissions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-conditions-route53.html)
-3. At handoff, have the SRCA custodian confirm access to the registration, hosted zone, renewal
-   settings, and monitoring contact. Record who responds to SES sending issues while the app
-   uses the course account. Remove temporary operator permissions when that work ends.
+1. Confirm the custodian's intended AWS account, availability, and price before placing the
+   order for `solomonriseandcare-sb.org`. Use SRCA's confirmed registrant details with its
+   authorization. Use existing mailboxes outside the new domain for account recovery and
+   registrant validation. Complete any registrar email verification. Record the hosted zone ID,
+   nameservers, renewal owner, and renewal date in the account inventory.
+   [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
+2. Create the new sender identity in the AWS account running the current Beanstalk app and SES.
+   Publish the supplied records in the hosted zone in the custodian's AWS account. If a separate
+   INTEX operator needs DNS access, scope it to the approved record names and types.
+   [Route 53 permissions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-conditions-route53.html)
+3. At handoff, transfer the registration to SRCA's AWS account and migrate the hosted zone.
+   Copy the zone records, update registrar delegation to the new nameservers, and verify DNS
+   and delivery before retiring the old zone. Have the SRCA custodian confirm recovery, renewal,
+   DNS editing, and monitoring access. Remove temporary operator permissions after acceptance.
+   [Route 53 account transfer](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-transfer-between-aws-accounts.html) · [Hosted zone migration](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zones-migrating.html)
 4. Before retiring the course environment, verify the same From domain in SRCA's SES account.
    Publish its DKIM selectors alongside the course selectors and use a separate bounce name
    for the new identity so either sending account can be checked during the transition.
@@ -89,7 +83,7 @@ nonrefundable. The registrar may require the custodian to verify the registrant 
 2. Open Amazon SES in the sending account and Region. Create or inspect a **Domain** identity for
    the exact From domain and enable 2048-bit Easy DKIM. Publish the three DNS-only CNAMEs exactly
    as SES provides them, including their destination suffixes. Set Custom MAIL FROM to
-   `bounce.<sending-domain>` and publish its MX and SPF records below.
+   `bounce.solomonriseandcare-sb.org` and publish its MX and SPF records below.
 3. Reuse the effective DMARC policy if it already supports the planned SPF alignment. If strict
    SPF alignment is in effect, coordinate the policy change or sender subdomain with the domain
    administrator. For a new policy, start with `p=none` and relaxed SPF and DKIM alignment.
@@ -109,18 +103,17 @@ nonrefundable. The registrar may require the custodian to verify the registrant 
 
 ### DNS changes to prepare
 
-Substitute the confirmed sending domain and use the MX destination for the sending Region.
-The examples below use `us-east-1`. Publish exactly one MX and one SPF TXT record on the
-bounce name. Keep the apex mail service's SPF and MX records. Relaxed SPF alignment allows
-`bounce.<sending-domain>` and the From domain to align when they share the same organizational
-domain. [AWS custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html) · [AWS DMARC alignment](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)
+The prepared records use the existing app's SES Region, `us-east-1`. Publish one MX and one
+SPF TXT record at the bounce name once the zone is ready. Preserve any existing apex mail
+records. Relaxed SPF alignment allows the bounce name and the From domain to align because
+they share the same organizational domain. [AWS custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html) · [AWS DMARC alignment](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)
 
 | Name | Type | Value |
 |---|---|---|
-| Three selector names under `_domainkey.<sending-domain>` | CNAME | Three exact Easy DKIM destinations from the SES identity |
-| `bounce.<sending-domain>` | MX | `10 feedback-smtp.us-east-1.amazonses.com.` |
-| `bounce.<sending-domain>` | TXT | `v=spf1 include:amazonses.com ~all` |
-| `_dmarc.<sending-domain>`, if a new record is needed | TXT | `v=DMARC1; p=none; adkim=r; aspf=r` |
+| Three selector names under `_domainkey.solomonriseandcare-sb.org` | CNAME | Three exact Easy DKIM destinations from the SES identity |
+| `bounce.solomonriseandcare-sb.org` | MX | `10 feedback-smtp.us-east-1.amazonses.com.` |
+| `bounce.solomonriseandcare-sb.org` | TXT | `v=spf1 include:amazonses.com ~all` |
+| `_dmarc.solomonriseandcare-sb.org`, if a new record is needed | TXT | `v=DMARC1; p=none; adkim=r; aspf=r` |
 
 Record the SES setting for MX failure. **Use default MAIL FROM** preserves delivery during an
 MX failure but can fall back to Amazon's unaligned envelope sender. **Reject message** prevents
@@ -132,7 +125,7 @@ an unaligned fallback at the cost of mail delivery until the MX is usable again.
 |---|---|
 | `EMAIL_PROVIDER` | `ses` |
 | `AWS_REGION` | SES identity Region, currently planned as `us-east-1` |
-| `MAIL_FROM` | Display name `Solomon Rise & Care` and address `no-reply@<sending-domain>` on the verified identity |
+| `MAIL_FROM` | Set `Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>` after the identity and DNS checks pass |
 | `MAIL_REPLY_TO` | Optional monitored reply mailbox. Defaults to the published contact email. General Contact notifications override it with the visitor's address. |
 | `PUBLIC_SITE_URL` | Public website origin for email links and logos. The mail domain can be configured independently of the website. |
 
