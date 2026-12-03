@@ -1,9 +1,14 @@
 package org.srca.field.ui.login
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,11 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -64,7 +71,9 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
         factory = viewModelFactory { initializer { LoginViewModel(container) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var linkError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(state.signedIn) {
         if (state.signedIn) onSignedIn()
@@ -221,11 +230,46 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
                 }
             }
 
+            if (state.codeSentTo == null) {
+                TextButton(
+                    onClick = {
+                        linkError = openSitePage(context, vm.webUrl("/admin/forgot-password"))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text("Forgot your password?", color = Blue, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (linkError != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(linkError!!, color = Warn, style = MaterialTheme.typography.bodyMedium)
+            }
+
             Spacer(Modifier.height(20.dp))
             HorizontalDivider(color = Color(0x3D01407F), thickness = 1.dp)
             Spacer(Modifier.height(16.dp))
             Text(
                 "Staff only.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink2,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "New to SR&C?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink2,
+                )
+                TextButton(
+                    onClick = { linkError = openSitePage(context, vm.webUrl("/admin/register")) },
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) {
+                    Text("Request an account", color = Blue, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text(
+                "An admin approves every request.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Ink2,
             )
@@ -250,3 +294,14 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = Blue,
     cursorColor = Blue,
 )
+
+/** Opens a staff-site page in the phone's browser; returns a message when it cannot. */
+private fun openSitePage(context: Context, url: String?): String? {
+    if (url == null) return "Enter the site address first, then try again."
+    return try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        null
+    } catch (_: ActivityNotFoundException) {
+        "No web browser is installed on this phone."
+    }
+}
