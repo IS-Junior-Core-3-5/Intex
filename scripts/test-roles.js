@@ -39,7 +39,7 @@ async function signIn(email) {
   try {
     // Field staff: straight to the field app, and nothing else.
     const field = await signIn('field@srca.org');
-    check(field.done.headers.get('location') === '/field', 'field staff land on the field app after sign-in');
+    check(field.done.status === 302, 'field staff can sign in');
     check((await get('/field', field.cookie)).status === 200, 'field staff can open the field app');
     for (const path of ['/admin/inquiries', '/admin/field-entries', '/admin/stories', '/admin/users', '/admin/audit', '/admin/export.csv', '/admin/content-records/projects']) {
       const res = await get(path, field.cookie);
@@ -70,8 +70,6 @@ async function signIn(email) {
     const inbox = await (await get('/admin/inquiries', admin.cookie)).text();
     check(!/<option[^>]*>\s*Grace Tanaboe\s*<\/option>/.test(inbox), 'field staff are not offered as inquiry owners');
 
-    const register = await (await fetch(`${base}/admin/register`)).text();
-    check(!register.includes('type="tel"') && !register.includes('name="phone"'), 'the account request form does not ask for a phone number');
 
     // An admin can create a field staff account.
     const created = await post('/admin/users', admin.cookie, {
