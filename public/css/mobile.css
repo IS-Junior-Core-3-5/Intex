@@ -46,6 +46,4 @@
 /* Phones: the staff menu squeezed into one scrolling row next to the brand, so labels overlapped.
    Put it on its own full-width row and let links wrap into 44px tap targets. */
 @media (max-width: 759px) {
-  .admin-head .admin-nav { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; order: 3; }
-  .admin-head .admin-nav a { min-height: 44px; padding: 0 var(--s3); }
 }

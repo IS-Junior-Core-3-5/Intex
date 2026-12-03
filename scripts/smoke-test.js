@@ -128,7 +128,7 @@ setTimeout(async () => {
   const fieldPage = await fetch(`${base}/field`, { headers: { cookie: adminLogin.cookie } });
   const fieldHtml = await fieldPage.text();
   check(fieldPage.status === 200 && fieldHtml.includes('site-admin-toolbar') &&
-    fieldHtml.includes('admin-shell') && fieldHtml.includes('data-projects=') &&
+    fieldHtml.includes('site-head public-head') && fieldHtml.includes('data-projects=') &&
     fieldHtml.includes('/js/field.js'),
     'admin field app renders inside the regular site shell');
 
@@ -148,9 +148,10 @@ setTimeout(async () => {
     && !editorHome.includes('href="/admin/stories"'), 'editors can open donor updates and edit mode from the site toolbar');
   const editorInbox = await fetch(`${base}/admin/inquiries`, { headers: { cookie: editorLogin.cookie } });
   const editorInboxHtml = await editorInbox.text();
-  check(editorInbox.status === 200 && editorInboxHtml.includes('admin-head')
+  check(editorInbox.status === 200 && editorInboxHtml.includes('site-head public-head')
+    && editorInboxHtml.includes('site-admin-toolbar') && editorInboxHtml.includes('href="/admin/pages"')
     && !/<a href="\/admin"[^>]*>Overview<\/a>/.test(editorInboxHtml),
-    'the editor admin navigation also omits Overview');
+    'the editor workspace uses the shared header and retains its staff navigation');
 
   const staffRequestPage = await fetch(`${base}/admin/register`);
   const staffRequestHtml = await staffRequestPage.text();
