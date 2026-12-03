@@ -19,7 +19,7 @@ const { audit } = require('../src/helpers');
 const { sendEmail } = require('../src/services');
 
 const router = express.Router();
-const ROLES = ['admin', 'editor'];
+const { ROLES } = auth;
 const RESET_MINUTES = 30;
 const secret = process.env.SESSION_SECRET || 'dev-only-secret-change-me';
 

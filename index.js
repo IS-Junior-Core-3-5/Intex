@@ -16,11 +16,13 @@ if (isProd && (sessionSecret?.trim().length ?? 0) < 32) {
 const db = require('./src/db');
 const { knex } = db;
 const { csrf, fmtDate, fmtNum } = require('./src/helpers');
+const { ROLES, roleLabel } = require('./src/auth');
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.locals.contact = {};
 app.locals.pillarPages = {};
+app.locals.roleLabel = roleLabel; // views show "Board" and "Field staff", never the stored value
 // Beanstalk has two proxies in front of Node: the ALB and nginx on the instance. Trusting only 1 hop
 // makes req.ip the ALB's address, so every visitor shares one rate-limit bucket.
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || (isProd ? 2 : 1)));
@@ -95,7 +97,7 @@ app.use(async (req, res, next) => {
   if (!req.session.user) return next();
   const fresh = await knex('staff_users').where({ user_id: req.session.user.user_id, is_active: true, approval_status: 'approved' }).first('role');
   if (!fresh) delete req.session.user;
-  else if (['admin', 'editor'].includes(fresh.role)) req.session.user.role = fresh.role;
+  else if (ROLES.includes(fresh.role)) req.session.user.role = fresh.role;
   else delete req.session.user;
   next();
 });

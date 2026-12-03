@@ -105,24 +105,48 @@ const codeMessages = {
   locked: 'Too many wrong codes. Send a new code.',
 };
 
-// Middleware: must be signed in.
+// Staff roles. The stored value stays 'editor' for Board so existing accounts keep working;
+// people only ever see the labels.
+//   admin  - everything, including users, CSV export and the audit log
+//   editor - "Board": CRM, field entry review, publishing, donor updates
+//   field  - "Field staff": the field app only (/field and /api/field), nothing else
+const ROLES = ['admin', 'editor', 'field'];
+const OFFICE_ROLES = ['admin', 'editor'];
+const ROLE_LABELS = { admin: 'Admin', editor: 'Board', field: 'Field staff' };
+const roleLabel = role => ROLE_LABELS[role] || role;
+
+// Middleware: must be signed in with an office role (admin or board). Field staff are sent to
+// the field app, which is the only part of the site they can use.
 function requireStaff(req, res, next) {
-  if (req.session.user) return next();
+  const user = req.session.user;
+  if (user && OFFICE_ROLES.includes(user.role)) return next();
+  if (user && user.role === 'field') {
+    if (req.originalUrl.startsWith('/api/')) return res.status(403).json({ error: 'not_allowed' });
+    return res.redirect('/field');
+  }
   req.session.returnTo = req.originalUrl;
   return res.redirect('/admin/login');
 }
 
-// Middleware factory: allow only some roles. Editor < admin.
-const rank = { editor: 1, admin: 2 };
+// Middleware: any signed-in role, field staff included. Used only by the field app.
+function requireFieldAccess(req, res, next) {
+  if (req.session.user && ROLES.includes(req.session.user.role)) return next();
+  req.session.returnTo = req.originalUrl;
+  return res.redirect('/admin/login');
+}
+
+// Middleware factory: allow only some roles. Field staff < board < admin.
+const rank = { field: 0, editor: 1, admin: 2 };
 function requireRole(minRole) {
   return (req, res, next) => {
     const user = req.session.user;
     if (user && rank[user.role] >= rank[minRole]) return next();
-    res.status(403).render('error', { title: 'Not allowed', message: `This needs the ${minRole} role. Ask an admin if you need access.` });
+    res.status(403).render('error', { title: 'Not allowed', message: `This needs the ${roleLabel(minRole)} role. Ask an admin if you need access.` });
   };
 }
 
 module.exports = {
   findUserByEmail, checkPassword, hashPassword, accountState, sendCode, verifyCode, codeMessages,
-  requireStaff, requireRole, normEmail, normPhone, validEmail, MIN_PASSWORD,
+  requireStaff, requireFieldAccess, requireRole, normEmail, normPhone, validEmail, MIN_PASSWORD,
+  ROLES, OFFICE_ROLES, ROLE_LABELS, roleLabel,
 };

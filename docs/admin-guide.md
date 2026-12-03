@@ -9,8 +9,9 @@ How to run the SR&C website day to day. No coding needed.
 
 | Role | Can do |
 |---|---|
-| **Editor** | Answer inquiries, add notes, review field entries, manage consent, edit and publish site text, edit projects and business profiles |
-| **Admin** | Everything an editor can do, plus export the CRM to CSV, approve new staff accounts, change roles, turn accounts off, and view the audit log |
+| **Field staff** | The field app only: record visits, people served, business metrics, photos and consent, and sync them. Every other staff page sends them back to the field app |
+| **Board** | Answer inquiries, add notes, review field entries, manage consent, edit and publish site text, edit projects and business profiles, draft donor updates |
+| **Admin** | Everything Board can do, plus export the CRM to CSV, approve new staff accounts, change roles, turn accounts off, and view the audit log |
 
 ## Signing in
 

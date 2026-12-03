@@ -83,8 +83,8 @@ The app adds missing site content sections to an existing database at startup wh
 | Email | Role | Can do |
 |---|---|---|
 | admin@srca.org | admin | Everything, CSV export, users, audit log |
-| editor@srca.org | editor | Reply, update records, approve field entries, publish |
-| field@srca.org | editor | Same as editor; use this one for the field app |
+| editor@srca.org | Board (stored as `editor`) | Reply, update records, approve field entries, publish |
+| field@srca.org | Field staff (`field`) | The field app only; every other staff page sends them back to `/field` |
 
 ## Folder map (where to change things)
 
@@ -165,12 +165,12 @@ Do these in order the first time:
 3. Create the first staff login (a fresh database has none):
    `ADMIN_PASSWORD='at least 12 characters' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=... npm run db:create-admin -- you@srca.org "Your Name"`
    The password is read from `ADMIN_PASSWORD`, never printed, and stored only as a bcrypt hash. Running it again for the same email resets that account's password.
-   An optional third argument sets the role (`admin` or `editor`; default `admin`). To recreate the three test accounts on RDS:
+   An optional third argument sets the role (`admin`, `editor` for Board, or `field` for Field staff; default `admin`). To recreate the three test accounts on RDS:
    ```bash
    export ADMIN_PASSWORD='ChangeMe!2026' RDS_HOSTNAME=... RDS_USERNAME=... RDS_PASSWORD=...
    npm run db:create-admin -- admin@srca.org  "Mere Tafe"     admin
    npm run db:create-admin -- editor@srca.org "John Kiriau"   editor
-   npm run db:create-admin -- field@srca.org  "Grace Tanaboe" editor
+   npm run db:create-admin -- field@srca.org  "Grace Tanaboe" field
    ```
 4. Configure and test code delivery before deploying two-step sign-in. For SES, set `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1`, and `MAIL_FROM` to a verified sender. The Beanstalk instance role needs `ses:SendEmail` for that sender's identity. In the SES sandbox, staff recipients also need verification. The app still supports `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` for SMTP. Test at least one real administrator and an editor before making the change live.
    The From field can show the project name, for example `Solomon Rise & Care <verified-sender@example.org>`. The approved demo sender domain is `solomonrise.3-05.is404.net`. SES verified the domain and DKIM. The custom MAIL FROM domain `bounce.solomonrise.3-05.is404.net` still needs its SPF and MX records, and the sender domain needs its DMARC TXT record. For temporary Gmail delivery, use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and an app password in an environment secret. Request SES production access and test real sign-in codes, confirmations, and notifications in controlled inboxes.
@@ -199,7 +199,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured, and staff get a reply draft to review |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
 | Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
-| Staff login and roles (admin/editor) | Done | |
+| Staff login and roles: Admin, Board, Field staff | Done | Field staff can use only the field app. Board is stored as `editor`. Migration 005 adds the `field` role on RDS (`npm run db:migrate` with the master user). Staff accounts no longer store phone numbers |
 | MFA for staff | Tested locally | Codes go by email only. Real SES sandbox code worked; SES production access is pending |
 | Staff accounts | Done | Anyone can request an account at `/admin/register`; they confirm their email with a code, then an admin approves it and picks the role on Users. Admins can also create accounts, edit details, turn them off and change roles |
 | Lite CRM: notes, extra contacts, owner, statuses, filters, CSV export (admins), 5-business-day flag | Done | Filters remembered in a cookie |

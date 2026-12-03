@@ -18,7 +18,7 @@ const bcrypt = require('bcryptjs');
 
 const MIN_LENGTH = 12;
 const BCRYPT_ROUNDS = 12; // higher = slower to crack; 12 takes about a quarter second
-const ROLES = ['admin', 'editor']; // must match the role check in db/schema.sql
+const ROLES = ['admin', 'editor', 'field']; // must match the role check in db/schema.sql (editor = Board)
 
 // Checks the inputs and returns a list of problems (empty list = all good).
 function validate({ email, fullName, password, role = 'admin' }) {
