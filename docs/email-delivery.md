@@ -8,14 +8,15 @@ the app logs each message to the server console and carries on.
 
 ## What the system sends
 
-All sending goes through `src/services.js` (`nodemailer` over Amazon SES SMTP).
+All sending goes through `src/services.js` using the Amazon SES API or SMTP through Nodemailer.
+Messages include a branded HTML version and a plain-text version. The email footer uses the
+website's published Contact and footer details.
 
 | Message | Trigger | To | Code |
 |---|---|---|---|
 | Sign-in / sign-up code | Password accepted, or account requested | Staff member | `src/auth.js` |
 | New inquiry notification | Public inquiry form submitted | Assigned owner (if any) | `routes/public.js` |
 | Inquiry auto-reply | Public inquiry form submitted | The person who wrote in | `routes/public.js` |
-| General Contact auto-reply | General Contact form submitted | The person who wrote in | `routes/public.js` |
 | General Contact notification | General Contact form submitted | The contact address in the editable site content (default `solomonriseandcare@gmail.com`) | `routes/public.js` |
 | Staff reply | Editor replies from the CRM | The contact | `routes/admin.js` |
 | New account request | Sign-up submitted | Every active admin | `routes/admin.js` |
@@ -39,8 +40,15 @@ AWS Secrets Manager, not in the repository.
 | `SMTP_USER` | SES SMTP username | From the SES **SMTP settings → Create SMTP credentials** screen |
 | `SMTP_PASS` | SES SMTP password | Shown once; store in Secrets Manager |
 | `MAIL_FROM` | `Solomon Rise & Care <hello@srca.org>` | Must be on a verified SES identity/domain |
+| `MAIL_REPLY_TO` | `solomonriseandcare@gmail.com` | Optional monitored mailbox. Defaults to the published contact email, and appears in the footer. |
+| `PUBLIC_SITE_URL` | `https://solomonrise.3-05.is404.net` | Public origin used for the logo and email links. Defaults to the live site. |
 
-If `SMTP_HOST` is unset, `sendEmail()` prints
+Use `MAIL_FROM` to set the visible sender. Use a monitored sender address if your provider has
+verified it. With a separate sending address, most email clients use Reply-To when recipients
+click Reply. The internal General Contact notification uses the visitor's email for Reply-To
+so staff can respond directly.
+
+If the SES API and SMTP are both unconfigured, `sendEmail()` prints
 `[email not sent: SMTP not configured] to=… subject="…"` and returns `false`. Forms still succeed;
 the confirmation page explains that the CRM saved the message but the email notification failed.
 

@@ -140,10 +140,10 @@ router.post('/verify', codeLimiter, async (req, res, next) => {
     await audit(req, 'signup_verified', 'staff_user', user.user_id, 'Confirmed email; waiting for admin approval');
     // Tell every active admin there is a request to review (no password or code in the email).
     const admins = await knex('staff_users').where({ role: 'admin', is_active: true, approval_status: 'approved' }).pluck('email');
-    const link = `${req.protocol}://${req.get('host')}/admin/users`;
     await Promise.all(admins.map(to => sendEmail({
       to, subject: 'New SR&C staff account request',
-      text: `${user.full_name} (${user.email}) asked for a staff account.\n\nApprove or reject it here: ${link}`,
+      text: `${user.full_name} (${user.email}) asked for a staff account.`,
+      action: { path: '/admin/users', label: 'Review account request' },
     })));
     return res.render('admin/request-sent', { title: 'Request sent', name: user.full_name });
   }
@@ -602,7 +602,7 @@ router.post('/inquiries/:id/reply', requireRole('editor'), async (req, res) => {
     if (!row) return 'missing';
     if (req.body.initial_reply === 'yes' && row.first_response_at) return 'already answered';
     const contact = await trx('contacts').where('contact_id', row.contact_id).first('email');
-    if (!await sendEmail({ to: contact.email, subject: 'Reply from Solomon Rise & Care', text: body })) return 'failed';
+    if (!await sendEmail({ to: contact.email, subject: 'Reply from Solomon Rise & Care', text: body }, trx)) return 'failed';
     if (!row.first_response_at) await trx('inquiries').where('inquiry_id', id).update({ first_response_at: trx.fn.now() });
     await trx('contacts').where({ contact_id: row.contact_id, status: 'New' }).update({ status: 'Contacted' });
     if (!row.first_response_at && row.ai_draft_reply && body !== row.ai_draft_reply.trim()) {
@@ -866,7 +866,8 @@ router.post('/users/:id/approve', requireRole('admin'), async (req, res) => {
     await audit(req, 'approve_user', 'staff_user', id, `Approved as ${role}`);
     await sendEmail({
       to: user.email, subject: 'Your SR&C staff account is approved',
-      text: `Hi ${user.full_name},\n\nAn admin approved your SR&C staff account (${role}). Sign in here: ${req.protocol}://${req.get('host')}/admin/login`,
+      text: `Hi ${user.full_name},\n\nAn admin approved your SR&C staff account (${role}).`,
+      action: { path: '/admin/login', label: 'Sign in to your account' },
     });
     req.session.flash = `Approved ${user.full_name} as ${role}.`;
   }

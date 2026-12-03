@@ -373,11 +373,18 @@ router.post('/get-involved', formLimiter, async (req, res) => {
   });
 
   // The fixed acknowledgment never depends on a model's guess. Suspected spam remains visible for staff review.
-  void sendEmail({ to: email, subject: 'We received your message', text: 'Thank you for contacting Solomon Rise & Care. A member of our team will reply within 5 business days.\n\nSolomon Rise & Care Association' });
+  void sendEmail({
+    to: email, subject: 'We received your message',
+    text: 'Thank you for contacting Solomon Rise & Care. A member of our team will reply within 5 business days.',
+  });
   if (!triage.isSpam) {
     const owner = assignedOwner ? await knex('staff_users').where({ user_id: assignedOwner, is_active: true, approval_status: 'approved' })
       .whereIn('role', ['admin', 'editor']).first('email') : null;
-    if (owner) void sendEmail({ to: owner.email, subject: `New ${v.inquiry_type} inquiry`, text: `A new inquiry was assigned to you. Open the admin inbox: /admin/inquiries/${inquiryId}` });
+    if (owner) void sendEmail({
+      to: owner.email, subject: `New ${v.inquiry_type} inquiry`,
+      text: 'A new inquiry was assigned to you.',
+      action: { path: `/admin/inquiries/${inquiryId}`, label: 'Open the inquiry' },
+    });
   }
   res.redirect('/thanks?kind=inquiry');
 });

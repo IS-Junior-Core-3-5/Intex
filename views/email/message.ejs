@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= subject %></title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f8;color:#12344a;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:#f1f5f8;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;max-width:600px;background:#ffffff;border-top:5px solid #f8b70b;">
+          <tr>
+            <td bgcolor="#01407f" style="padding:22px 28px;">
+              <img src="<%= logoUrl %>" width="340" alt="Solomon Rise and Care" style="display:block;width:340px;max-width:100%;height:auto;color:#ffffff;font-size:18px;font-weight:bold;border:0;">
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:16px;line-height:1.6;overflow-wrap:anywhere;word-break:break-word;">
+              <h1 style="margin:0 0 14px;color:#01407f;font-size:26px;line-height:1.25;"><%= subject %></h1>
+              <% for (const lines of paragraphs) { %>
+                <p style="margin:0 0 14px;"><% lines.forEach((line, index) => { %><% if (index) { %><br><% } %><%= line %><% }); %></p>
+              <% } %>
+              <% if (verification) { %>
+                <p style="margin:0 0 14px;padding:12px 18px;background:#eaf5fb;color:#01407f;font-family:Courier New,monospace;font-size:32px;font-weight:bold;letter-spacing:0.12em;"><%= verification.code %></p>
+                <p style="margin:0;"><%= codeNote %></p>
+              <% } %>
+              <% if (action) { %>
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr><td bgcolor="#01407f" style="border-radius:4px;">
+                    <a href="<%= action.url %>" style="display:inline-block;padding:11px 16px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;"><%= action.label %></a>
+                  </td></tr>
+                </table>
+              <% } %>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:21px 28px 24px;background:#eaf5fb;border-top:1px solid #dbe5ee;font-size:14px;line-height:1.55;overflow-wrap:anywhere;">
+              <% if (replyHint) { %><p style="margin:0 0 12px;"><%= replyHint %></p><% } %>
+              <strong><%= organization %></strong>
+              <% for (const detail of details) { %><br><%= detail %><% } %>
+              <% if (supportEmail) { %><br><a href="<%= emailHref %>" style="color:#01407f;"><%= supportEmail %></a><% } %>
+              <% if (phoneHref) { %><br><a href="tel:<%= phoneHref %>" style="color:#01407f;"><%= phone %></a><% } %>
+              <br><a href="<%= contactUrl %>" style="color:#01407f;">Contact us online</a>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
