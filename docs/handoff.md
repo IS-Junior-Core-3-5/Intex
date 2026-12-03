@@ -29,11 +29,11 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 |---|---|---|
 | **Build vs. buy** for CRM, site management and email | Ready | [build-vs-buy.md](build-vs-buy.md) compares build, configure and buy, recommends build/build/configure, and gives cost, maintainability and fit reasons |
 | **Running costs** within SRCA's budget | Partial | [running-costs.md](running-costs.md) lists every paid service. Total is inside the documented $59–$70/month one-instance target. Confirm SRCA's written ceiling and transfer billing ownership |
-| **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built; see [Security controls](#security-controls) and [threat-model.md](threat-model.md). MFA needs SES production access so codes reach every staff email |
+| **Security**: HTTPS, role-based access, staff MFA, audit log, threat model | Partial | Controls are built. Verify SES production access and complete staff MFA delivery checks. See [Security controls](#security-controls) and [threat-model.md](threat-model.md). |
 | **Backups**: daily automated, one restore tested before launch | Ready | Verified in AWS on 3 Dec: automated backups enabled (7 days) with daily snapshots. A point-in-time restore to a new private instance finished in about 10.5 minutes; the drill copy was then deleted. Row counts were not compared (no in-VPC shell). See [backups.md](backups.md#restore-drill-record) |
 | **Privacy**: published policy, consent on every form, only needed data | Ready | Policy published at `/privacy` (updated 3 Dec 2026: date, AI tools, storage location, retention, security). Both public forms now require a consent checkbox and store nothing without it; photo and story consent is recorded per person. SRCA still needs to confirm the retention schedule. See [privacy.md](privacy.md) |
 | **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
-| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Open | The app sends through Amazon SES SMTP, but SES production access and DNS records are not set. See [email-delivery.md](email-delivery.md) and [runbook.md](runbook.md#7-set-up-email-so-it-doesnt-land-in-spam) |
+| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Partial | The course sender delivers through SES. Gmail shows aligned DKIM and SPF for Amazon's return path. The SRCA-owned sender, custom MAIL FROM, DMARC, SES production access and controlled delivery evidence are pending. See [email-delivery.md](email-delivery.md). |
 | **Handoff documents**: admin guide, technical README, runbook | Ready | [admin-guide.md](admin-guide.md), [../README.md](../README.md), [runbook.md](runbook.md), [developer-guide.md](developer-guide.md), [data-dictionary.md](data-dictionary.md), [api-reference.md](api-reference.md). This page and [docs/README.md](README.md) index them |
 | **Staff acceptance test** without developer help | Open | Run [staff-acceptance-test.md](staff-acceptance-test.md): publish an update, approve a field entry, export the CRM. Record sign-off below |
 
@@ -77,7 +77,19 @@ Target: **WCAG 2.2 AA**. The implementation already includes alt text, semantic 
 
 ## Email summary
 
-The app sends sign-in codes, inquiry auto-replies, owner notifications, account-approval messages and staff replies through Amazon SES SMTP (`nodemailer`). Without SMTP settings it logs instead of sending, and the app keeps working. Production needs SES domain verification, production access, SPF/DKIM/DMARC records and SES credentials in Secrets Manager. See [email-delivery.md](email-delivery.md).
+The deployment snapshot records SES API sending through the Beanstalk instance role in
+`us-east-1`. Existing Gmail messages show the course sender
+`no-reply@solomonrise.3-05.is404.net`, aligned DKIM, and SPF passing for `amazonses.com`.
+Authoritative DNS shows no custom MAIL FROM records at the checked bounce name and no DMARC
+record for the course sender or its parents. Gmail showed staff notices in Inbox and a
+verification message in Spam. The AWS CLI session expired, so the current SES production
+access, identity settings and role permissions still need AWS verification.
+
+Get Involved sends a visitor acknowledgment and conditionally notifies its assigned
+staff owner. General Contact emails the configured staff inbox. Confirm whether General
+Contact also needs a visitor acknowledgment. Sign-off requires SRCA's domain and DNS
+administrator, verified SES settings, and approved test deliveries through the relevant
+application paths. [Email setup and evidence](email-delivery.md)
 
 ## Ownership and accounts
 
@@ -86,9 +98,9 @@ SRCA must own every account and domain before sign-off. The current deployment u
 | Account / asset | Current state | Action before sign-off |
 |---|---|---|
 | AWS account | Deployed in account `305740358700` (course account, per `.github/workflows/verify.yml`) | Create or transfer to an SRCA-owned AWS account; move Beanstalk, RDS, Secrets Manager, SES; update IAM/OIDC role ARNs and billing |
-| Domain and DNS | Live on the course subdomain `3-05.is404.net` | Register/transfer an SRCA domain, add an ACM certificate, Route 53 records, and update `MAIL_FROM` |
+| Domain and DNS | Website and sender use the course subdomain under the Cloudflare-hosted `is404.net` zone | Confirm SRCA's sending domain and authoritative DNS administrator. The public website domain can move separately. |
 | GitHub | `IS-Junior-Core-3-5/Intex` (course org) | Transfer the repository to an SRCA-owned org or account; enable 2FA for owners |
-| Amazon SES | Not configured | Verify the SRCA sending domain, request production access, store SMTP credentials in Secrets Manager |
+| Amazon SES | Messages delivered from the course sender. The saved environment config uses the SES API. | Confirm production access and the instance role's send permission. Verify the SRCA domain in SES and configure the custom MAIL FROM before cutover. |
 | Anthropic (optional AI) | Optional | Create under SRCA if AI triage is enabled; remove the key to disable AI |
 | Google Fonts / OpenStreetMap / Open-Meteo | Not used at runtime / free, no account | No action; fonts are self-hosted, map tiles and weather are free services |
 
@@ -98,7 +110,7 @@ Detailed cost and ownership notes: [running-costs.md](running-costs.md).
 
 | # | Item | Owner | Evidence required |
 |---|---|---|---|
-| 1 | Configure SES and DNS: SPF, DKIM, DMARC, production access, SMTP secrets | Dev team + SRCA | `dig` output, test email headers with `spf=pass`, `dkim=pass`, `dmarc=pass` |
+| 1 | Verify SRCA sender ownership, SES production access and role permissions, then configure DKIM, custom MAIL FROM SPF/MX and DMARC | Dev team + SRCA | Verified DNS and SES settings, approved recipient headers with `spf=pass`, `dkim=pass` and `dmarc=pass`, and Inbox or Spam placement for each tested path |
 | 2 | Enable MFA end to end for every staff account | SRCA | Each staff member signs in with password + code |
 | 3 | ~~Run one RDS restore drill and record the result~~ Done 3 Dec 2026 (about 10.5 min). Remaining: compare row counts from an in-VPC shell at the next drill | Dev team | Record in [backups.md](backups.md#restore-drill-record) |
 | 4 | ~~Add a consent checkbox to the Contact form and update the privacy policy~~ Done 3 Dec 2026. Remaining: SRCA confirms the retention schedule in the policy | SRCA | Written confirmation |
