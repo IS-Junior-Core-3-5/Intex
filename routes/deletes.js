@@ -138,4 +138,48 @@ router.post('/consents/:id/delete', admin, async (req, res, next) => {
   res.redirect('/admin/stories');
 });
 
+// ---------- staff accounts ----------
+// The person's name stays on everything they did (audit log, notes, approvals); only the account goes.
+// Admins can't delete themselves or the last active admin. Turning an account off is the reversible option.
+const staffLinks = [
+  ['staff_users', 'approved_by'], ['contacts', 'owner_user_id'], ['inquiries', 'ai_owner_user_id'],
+  ['contact_notes', 'user_id'], ['ai_overrides', 'user_id'], ['consents', 'recorded_by'],
+  ['field_entries', 'recorded_by'], ['field_entries', 'reviewed_by'],
+  ['page_versions', 'created_by'], ['page_versions', 'published_by'],
+];
+
+router.post('/users/:id/delete', admin, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+  if (!confirmed(req)) return notConfirmed(req, res, `/admin/users#edit-${id}`);
+  const user = await knex('staff_users').where({ user_id: id }).first('user_id', 'role', 'is_active');
+  if (!user) return next();
+  if (id === req.session.user.user_id) {
+    req.session.flash = "You can't delete your own account. Ask another admin.";
+    return res.redirect('/admin/users');
+  }
+  if (user.role === 'admin' && user.is_active) {
+    const [{ n }] = await knex('staff_users').where({ role: 'admin', is_active: true, approval_status: 'approved' }).count({ n: '*' });
+    if (Number(n) <= 1) {
+      req.session.flash = "This is the only active admin, so it can't be deleted.";
+      return res.redirect('/admin/users');
+    }
+  }
+  try {
+    await knex.transaction(async trx => {
+      for (const [table, column] of staffLinks) await trx(table).where(column, id).update({ [column]: null });
+      await trx('sessions').whereRaw("(sess::jsonb -> 'user' ->> 'user_id') = ?", [String(id)]).del(); // signed out everywhere
+      await trx('staff_users').where({ user_id: id }).del(); // sign-in codes cascade; audit rows keep actor_name
+    });
+  } catch (err) {
+    if (err.code !== '23503') throw err;
+    // The audit log still links to the account: migration 006 hasn't been run on this database yet.
+    req.session.flash = 'This account could not be deleted until the database update (migration 006) is run. Turn it off instead for now.';
+    return res.redirect('/admin/users');
+  }
+  await audit(req, 'delete', 'staff_user', id, 'Staff account deleted');
+  req.session.flash = 'Staff account deleted. Their name stays on the audit log and records they worked on.';
+  res.redirect('/admin/users');
+});
+
 module.exports = router;
