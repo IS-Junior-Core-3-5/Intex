@@ -5,16 +5,29 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayOutputStream
 
+/** Bytes plus the MIME type the server should store. */
+data class EncodedPhoto(val bytes: ByteArray, val mimeType: String)
+
 /**
- * Shrinks a camera photo on the phone before it enters the outbox. Same rule as the web
- * field app: longest side 1280 px, JPEG quality 70, so a sync on a slow 3G link stays small.
+ * Shrinks a camera photo on the phone before it enters the outbox. Longest side 1280 px,
+ * WebP quality 65, which is roughly a third smaller than the JPEG 70 the web app uses.
+ * The server accepts `image/webp`; JPEG remains the fallback if a device cannot encode WebP.
  */
 object ImageUtils {
 
-    fun resizedJpeg(context: Context, uri: Uri, maxSide: Int = 1280, quality: Int = 70): ByteArray? {
+    private const val WEBP_MIME = "image/webp"
+    private const val JPEG_MIME = "image/jpeg"
+
+    fun encodeForUpload(
+        context: Context,
+        uri: Uri,
+        maxSide: Int = 1280,
+        quality: Int = 65,
+    ): EncodedPhoto? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -48,12 +61,31 @@ object ImageUtils {
             rotated
         }
 
-        return ByteArrayOutputStream().use { out ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        return try {
+            val webp = compress(scaled, webpFormat(), quality)
+            when {
+                webp != null -> EncodedPhoto(webp, WEBP_MIME)
+                else -> compress(scaled, Bitmap.CompressFormat.JPEG, 70)
+                    ?.let { EncodedPhoto(it, JPEG_MIME) }
+            }
+        } finally {
             scaled.recycle()
-            out.toByteArray()
         }
     }
+
+    private fun webpFormat(): Bitmap.CompressFormat =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
+        } else {
+            @Suppress("DEPRECATION")
+            Bitmap.CompressFormat.WEBP
+        }
+
+    private fun compress(bitmap: Bitmap, format: Bitmap.CompressFormat, quality: Int): ByteArray? =
+        ByteArrayOutputStream().use { out ->
+            if (!bitmap.compress(format, quality, out)) return null
+            out.toByteArray().takeIf { it.isNotEmpty() }
+        }
 
     private fun rotate(bitmap: Bitmap, orientation: Int): Bitmap {
         val matrix = Matrix()

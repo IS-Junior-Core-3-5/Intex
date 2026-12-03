@@ -18,6 +18,8 @@ android {
         // The emulator reaches the developer's laptop at 10.0.2.2. Release builds talk to the
         // deployed site, and the server address can be changed on the sign-in screen.
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://solomonrise.3-05.is404.net\"")
+        // The default legacy runner does not discover the JUnit4/AndroidJUnit4 tests.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -89,4 +91,5 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

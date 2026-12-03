@@ -65,6 +65,8 @@ data class PhotoEntity(
     @PrimaryKey val clientUuid: String,
     val entryUuid: String,
     val bytes: ByteArray,
+    // Null on photos queued before WebP support; SyncEngine uploads those as JPEG.
+    val mimeType: String? = null,
     val caption: String?,
     val sent: Boolean,
     val createdAt: Long,

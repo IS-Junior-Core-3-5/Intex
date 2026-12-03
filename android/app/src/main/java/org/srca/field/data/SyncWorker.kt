@@ -22,6 +22,8 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as FieldApp).container
+        // While signed out every attempt would only earn a 401. Sign-in queues a fresh job.
+        if (container.sessionStore.user() == null) return Result.success()
         return try {
             container.syncEngine.sync()
             Result.success()
@@ -54,7 +56,9 @@ class SyncWorker(
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
+            // KEEP, not REPLACE: cancelling a run mid-photo would throw away an upload that is
+            // already using the limited connection. The engine also serialises concurrent runs.
+            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
         }
 
         private fun connected() = Constraints.Builder()
