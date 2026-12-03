@@ -141,7 +141,11 @@ router.get('/our-work/:slug', async (req, res, next) => {
 
 async function impactMapProjects(filter) {
   const projectsQuery = projectsWithResults(q => (filter ? q.where('pl.slug', filter) : q));
-  const photosQuery = publicFieldPhotos().where('p.is_active', true).distinctOn('p.project_id')
+  // Auki's report contains a solid-green placeholder under photo 1.
+  const aukiPlaceholderHash = 'a855b4327ebecb7c41b549ef62197165';
+  const photosQuery = publicFieldPhotos().where('p.is_active', true)
+    .whereNot(q => q.where('ph.photo_id', 1).whereRaw('md5(ph.image_data) = ?', [aukiPlaceholderHash]))
+    .distinctOn('p.project_id')
     .orderBy('p.project_id').orderBy('ph.created_at', 'desc').orderBy('ph.photo_id', 'desc');
   if (filter) photosQuery.where('pl.slug', filter);
   const [rows, photos] = await Promise.all([projectsQuery, photosQuery]);
