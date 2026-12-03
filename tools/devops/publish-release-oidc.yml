@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Register GitHub-tested INTEX releases for manual Beanstalk deployment
+Description: Register and deploy GitHub-tested INTEX releases to the production Beanstalk environment
 Resources:
   ReleasePublisher:
     Type: AWS::IAM::Role
@@ -16,6 +16,9 @@ Resources:
               StringEquals:
                 'token.actions.githubusercontent.com:aud': sts.amazonaws.com
                 'token.actions.githubusercontent.com:sub': repo:IS-Junior-Core-3-5@324248632/Intex@1478495718:ref:refs/heads/main
+      # Deploying (update-environment) needs Beanstalk's own permissions on the resources it manages.
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess-AWSElasticBeanstalk
       Policies:
         - PolicyName: RegisterOnlyIntExReleases
           PolicyDocument:

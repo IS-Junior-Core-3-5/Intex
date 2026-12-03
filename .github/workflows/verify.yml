@@ -58,11 +58,15 @@ jobs:
           echo "sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
   publish-release:
-    name: Register tested main bundle in Beanstalk
+    name: Register and deploy tested main bundle to Beanstalk
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.INTEX_RELEASE_PUBLISH_ROLE_ARN != ''
     needs: node
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
+    # Only one production deploy at a time; a newer push waits instead of racing.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -97,6 +101,9 @@ jobs:
           allowed-account-ids: '305740358700'
           aws-region: us-east-1
           role-session-name: intex-bundle-${{ github.run_id }}
-      - name: Register the version for manual deployment
+      - name: Register the version in Beanstalk
         if: steps.package.outputs.ready == 'true'
         run: bash tools/devops/publish-release.sh "$GITHUB_SHA" "$RUNNER_TEMP/intex-release/git-$GITHUB_SHA.zip"
+      - name: Deploy to production and check the live site (rolls back if unhealthy)
+        if: steps.package.outputs.ready == 'true'
+        run: bash tools/devops/deploy-release.sh "$GITHUB_SHA"
