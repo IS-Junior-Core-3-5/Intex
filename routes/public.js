@@ -1,21 +1,41 @@
 // Public site for donors, funders and partners. Every number shown comes from approved field data.
 const express = require('express');
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { knex } = require('../src/db');
 const { aiTriage, ownerRole, TYPES, RANGES } = require('../src/ai');
 const { sendEmail } = require('../src/services');
 const { publishedPages, lines } = require('../src/site-content');
 const { impactIllustration } = require('../src/impact-photos');
+const { renderPublishedImages } = require('../src/inline-page-images');
 
 const router = express.Router();
 const pillarSlugs = ['education', 'basic-needs', 'jobs'];
 const pageContent = (...slugs) => publishedPages(knex, ...slugs);
+const inlinePageSlug = page => `inline-${crypto.createHash('sha256').update(page).digest('hex').slice(0, 32)}`;
 
 router.use(async (req, res, next) => {
   if (/^\/(admin|field|api|photos)(\/|$)/.test(req.path)) return next();
   const [contact, ...pillars] = await pageContent('contact', ...pillarSlugs.map(slug => `pillar-${slug}`));
   res.locals.contact = contact;
   res.locals.pillarPages = Object.fromEntries(pillarSlugs.map((slug, i) => [slug, pillars[i]]));
+  const path = req.path;
+  if (/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(path)) {
+    const published = await knex('page_versions').where({ page_slug: inlinePageSlug(path), status: 'published' }).first('body');
+    try { res.locals.pageEditValues = published?.body ? JSON.parse(published.body) : {}; }
+    catch { res.locals.pageEditValues = {}; }
+  } else res.locals.pageEditValues = {};
+  const render = res.render.bind(res);
+  res.render = (view, options, callback) => {
+    if (typeof view !== 'string' || !view.startsWith('public/')) return render(view, options, callback);
+    const locals = { ...res.locals, ...(options || {}) };
+    return render(view, options, (error, html) => {
+      if (error) return callback ? callback(error) : next(error);
+      const output = renderPublishedImages(html, locals.pageEditValues);
+      if (callback) return callback(null, output);
+      res.send(output);
+    });
+  };
   next();
 });
 

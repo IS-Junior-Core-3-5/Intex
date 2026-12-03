@@ -20,6 +20,32 @@ document.addEventListener('DOMContentLoaded', () => {
     sessionStorage.removeItem('srca-edit-session');
   }));
   const editToggle = document.getElementById('edit-mode-toggle');
+  // Public visitors do not get the staff toolbar, but they still need the
+  // published inline page values (especially image source and crop settings).
+  // The editor path below adds session drafts on top of these published values.
+  if (!editToggle && !/^\/(admin|field)(\/|$)/.test(location.pathname)) {
+    const pageRoot = document.querySelector('main');
+    const genericTargets = pageRoot ? [...pageRoot.querySelectorAll('.page-head,h1,h2,h3,h4,p,li,button,a,figcaption,span,img')]
+      .filter(el => !el.closest('.site-head') && (el.classList.contains('page-head') || el.tagName === 'IMG' || (el.children.length === 0 && el.textContent.trim()))) : [];
+    genericTargets.forEach((el, index) => { el.dataset.pageEditKey = `element-${index}`; });
+    if (genericTargets.length) fetch(`/admin/inline-edit/page-values?path=${encodeURIComponent(location.pathname)}&preview=0`, { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : {}).then(values => genericTargets.forEach(el => {
+        const value = values[el.dataset.pageEditKey];
+        if (typeof value === 'string' && !el.dataset.inlineEdit && el.tagName !== 'IMG' && el.children.length === 0) el.textContent = value;
+        const image = el.tagName === 'IMG' ? el : el.querySelector('.page-head-photo');
+        if (!image || !value?.src) return;
+        image.removeAttribute('srcset');
+        image.src = value.src;
+        const zoom = Number(value.zoom) || 1;
+        const x = Number.isFinite(Number(value.x)) ? Number(value.x) : 50;
+        const y = Number.isFinite(Number(value.y)) ? Number(value.y) : 50;
+        image.style.setProperty('--image-zoom', zoom);
+        image.style.setProperty('--crop-shift-x', `${(50 - x) * (zoom - 1)}%`);
+        image.style.setProperty('--crop-shift-y', `${(50 - y) * (zoom - 1)}%`);
+        image.style.setProperty('object-position', `${x}% ${y}%`, 'important');
+        image.style.transform = 'translate(var(--crop-shift-x,0%),var(--crop-shift-y,0%)) scale(var(--image-zoom,1))';
+      })).catch(() => {});
+  }
   if (editToggle) {
     const status = document.getElementById('edit-mode-status');
     const publicPath = !/^\/(admin|field)(\/|$)/.test(location.pathname);
@@ -37,6 +63,21 @@ document.addEventListener('DOMContentLoaded', () => {
       editToggle.textContent = enabled ? 'Exit edit mode' : 'Edit mode';
       status.textContent = '';
     };
+    const pendingDraftSaves = new Set();
+    const cropSaveFlushers = [];
+    let draftSaveFailed = false;
+    const saveDraftRequest = (url, options) => {
+      const request = fetch(url, options);
+      pendingDraftSaves.add(request);
+      request.then(response => {
+        if (!response.ok) draftSaveFailed = true;
+        pendingDraftSaves.delete(request);
+      }, () => {
+        draftSaveFailed = true;
+        pendingDraftSaves.delete(request);
+      });
+      return request;
+    };
     setMode();
     const savePageChanges = document.getElementById('save-page-changes');
     if (savePageChanges) {
@@ -44,8 +85,16 @@ document.addEventListener('DOMContentLoaded', () => {
       savePageChanges.addEventListener('click', async () => {
         savePageChanges.disabled = true;
         try {
+          draftSaveFailed = false;
+          for (const flush of cropSaveFlushers) flush();
+          await Promise.resolve();
+          while (pendingDraftSaves.size) await Promise.all([...pendingDraftSaves]);
+          if (draftSaveFailed) { status.textContent = 'A change could not be saved as a draft. Fix the save error before publishing.'; return; }
           const response = await fetch('/admin/inline-edit/publish-page', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ path: location.pathname, sessionId: editSessionId }) });
-          status.textContent = response.ok ? 'Changes saved and published.' : 'There are no page edits ready to publish.';
+          if (!response.ok) { status.textContent = 'There are no page edits ready to publish.'; return; }
+          status.textContent = 'Changes saved and published.';
+          sessionStorage.setItem('srca-edit-session', newEditSessionId());
+          location.reload();
         } catch { status.textContent = 'Could not save changes.'; }
         finally { savePageChanges.disabled = false; }
       });
@@ -93,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Image edits are loaded from the published page values below. Keep the
       // template image hidden until that request completes so visitors never
       // see an outdated photo while the replacement is being applied.
-      if (el.tagName === 'IMG') el.classList.add('page-image-pending');
+      if (el.tagName === 'IMG' && !el.dataset.publishedImage) el.classList.add('page-image-pending');
     });
     if (genericTargets.length) fetch(`/admin/inline-edit/page-values?path=${encodeURIComponent(pagePath)}&preview=${enabled ? '1' : '0'}&sessionId=${encodeURIComponent(editSessionId || '')}`)
       .then(response => response.ok ? response.json() : {}).then(values => genericTargets.forEach(el => {
@@ -174,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       status.textContent = 'Saving uploaded banner as a draft…';
       try {
-        const response = await fetch('/admin/inline-edit', {
+        const response = await saveDraftRequest('/admin/inline-edit', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
           body: JSON.stringify({ section: 'home-details', field: 'heroImageData', value: data, sessionId: editSessionId }),
         });
@@ -193,20 +242,27 @@ document.addEventListener('DOMContentLoaded', () => {
       const input = document.getElementById(id);
       if (!input || !cover) return;
       let saveTimer;
+      const saveCrop = async () => {
+        saveTimer = null;
+        status.textContent = 'Saving banner crop draft…';
+        try {
+          const response = await saveDraftRequest('/admin/inline-edit', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+            body: JSON.stringify({ section: 'home-details', field, value: input.value, sessionId: editSessionId }),
+          });
+          if (!response.ok) throw new Error('Save failed');
+          status.textContent = `Banner crop saved as draft (version ${(await response.json()).version}).`;
+        } catch { status.textContent = 'Could not save banner crop.'; }
+      };
+      cropSaveFlushers.push(() => {
+        if (!saveTimer) return;
+        clearTimeout(saveTimer);
+        void saveCrop();
+      });
       input.addEventListener('input', () => {
         cover.style.setProperty(cssVar, format(input.value));
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(async () => {
-          status.textContent = 'Saving banner crop draft…';
-          try {
-            const response = await fetch('/admin/inline-edit', {
-              method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
-              body: JSON.stringify({ section: 'home-details', field, value: input.value, sessionId: editSessionId }),
-            });
-            if (!response.ok) throw new Error('Save failed');
-            status.textContent = `Banner crop saved as draft (version ${(await response.json()).version}).`;
-          } catch { status.textContent = 'Could not save banner crop.'; }
-        }, 500);
+        saveTimer = setTimeout(saveCrop, 500);
       });
     });
     editToggle.addEventListener('click', () => {
@@ -267,7 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const save = actionEvent.target.closest('[data-img-save]'); save.disabled = true;
             try {
               const payload = { path: panel.dataset.path, key: panel.dataset.key, value: { src: panel._imageData, zoom: Number(panel.querySelector('[data-img-zoom]').value), x: Number(panel.querySelector('[data-img-x]').value), y: Number(panel.querySelector('[data-img-y]').value) }, sessionId: editSessionId };
-              const response = await fetch('/admin/inline-edit/page-draft', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify(payload) });
+              const response = await saveDraftRequest('/admin/inline-edit/page-draft', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify(payload) });
               panel.querySelector('[data-photo-status]').textContent = response.ok ? 'Photo draft saved.' : `Save failed (HTTP ${response.status}).`;
               if (response.ok) panel.hidden = true;
             } catch { panel.querySelector('[data-photo-status]').textContent = 'Photo save request failed.'; }
@@ -322,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
         target.contentEditable = 'false';
         target.classList.remove('inline-edit-active');
         if (target.textContent === target.dataset.pageEditOriginal) return;
-        const response = await fetch('/admin/inline-edit/page-draft', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ path: pagePath, key: target.dataset.pageEditKey, value: target.textContent.trim(), sessionId: editSessionId }) });
+        const response = await saveDraftRequest('/admin/inline-edit/page-draft', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ path: pagePath, key: target.dataset.pageEditKey, value: target.textContent.trim(), sessionId: editSessionId }) });
         if (response.ok) { const result = await response.json(); status.textContent = `Draft saved (version ${result.version}).`; target.dataset.pageEditOriginal = target.textContent; }
         else status.textContent = `Could not save this page edit (HTTP ${response.status}).`;
       };
@@ -348,7 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const value = target.textContent.trim();
         if (value === original) return;
         const [section, field] = target.dataset.inlineEdit.split('.');
-        const response = await fetch('/admin/inline-edit', { method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content}, body:JSON.stringify({section,field,value,sessionId:editSessionId}) });
+        const response = await saveDraftRequest('/admin/inline-edit', { method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content}, body:JSON.stringify({section,field,value,sessionId:editSessionId}) });
         status.textContent = response.ok ? 'Draft saved.' : `Could not save text draft (HTTP ${response.status}).`;
       };
       target.addEventListener('blur', save, { once: true });

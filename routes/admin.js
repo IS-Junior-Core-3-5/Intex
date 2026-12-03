@@ -225,10 +225,6 @@ router.post('/register', signupLimiter, async (req, res) => {
 
 router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
 
-// Everything below needs a signed-in staff member.
-router.use(requireStaff);
-router.use(require('./content-records'));
-
 const inlinePageSlug = path => `inline-${crypto.createHash('sha256').update(path).digest('hex').slice(0, 32)}`;
 const validInlineEditSession = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
 const inlineEditSessionSuffix = id => ` [edit-session:${id}]`;
@@ -242,8 +238,15 @@ router.get('/inline-edit/page-values', async (req, res) => {
   }
   const current = await query.orderBy('version_id', 'desc').first('body');
   let values = {}; try { values = current?.body ? JSON.parse(current.body) : {}; } catch { /* empty page edits */ }
-  res.json(values);
+  res.set('Cache-Control', 'no-store').json(values);
 });
+
+// Published page overrides are public content. Draft previews remain staff-only
+// because the handler includes drafts only for an authenticated editor session.
+// Everything after this point needs a signed-in staff member.
+router.use(requireStaff);
+router.use(require('./content-records'));
+
 router.get('/inline-edit/section-values', requireRole('editor'), async (req, res) => {
   const slug = String(req.query.section || '');
   const schema = sections[slug];

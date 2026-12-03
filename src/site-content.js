@@ -1,6 +1,10 @@
 const pillarContent = require('../db/pillar-content');
 
 // New installations get this starter copy. Published database versions are authoritative.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
 const sections = {
   'home-intro': { label: 'Home: mission text', title: 'Home introduction',
     body: 'We help families access education, safe housing, clean water, and humanitarian assistance. Our work is guided by faith and a commitment to helping families build lasting self-reliance.' },
@@ -108,14 +112,58 @@ async function seedSiteContent(knex) {
   if (!author) return;
   const published = await knex('page_versions').where({ status: 'published' }).pluck('page_slug');
   const missing = Object.entries(sections).filter(([slug]) => !published.includes(slug));
-  if (!missing.length) return;
+  if (missing.length) {
+    await knex('page_versions').insert(missing.map(([slug, section]) => ({
+      page_slug: slug, title: section.title || section.label,
+      body: section.fields ? JSON.stringify(section.fields) : section.body,
+      status: 'published', created_by: author.user_id, published_by: author.user_id,
+      published_at: knex.fn.now(),
+    }))).onConflict(knex.raw("(page_slug) WHERE status = 'published'")).ignore();
+  }
 
-  await knex('page_versions').insert(missing.map(([slug, section]) => ({
-    page_slug: slug, title: section.title || section.label,
-    body: section.fields ? JSON.stringify(section.fields) : section.body,
-    status: 'published', created_by: author.user_id, published_by: author.user_id,
-    published_at: knex.fn.now(),
-  }))).onConflict(knex.raw("(page_slug) WHERE status = 'published'")).ignore();
+  const photoData = name => {
+    const file = path.join(__dirname, '..', 'public', 'img', 'photos', `${name}.jpg`);
+    return `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}`;
+  };
+  const savePublishedBody = async (slug, title, body, current) => knex.transaction(async trx => {
+    if (current) await trx('page_versions').where({ version_id: current.version_id }).update({ status: 'archived' });
+    await trx('page_versions').insert({
+      page_slug: slug, title, body: JSON.stringify(body), status: 'published',
+      created_by: author.user_id, published_by: author.user_id, published_at: trx.fn.now(),
+    });
+  });
+
+  // Keep the initial home banner in the same database field used by uploaded banners.
+  const home = await knex('page_versions').where({ page_slug: 'home-details', status: 'published' })
+    .orderBy('version_id', 'desc').first('version_id', 'body');
+  if (home) {
+    let body = {};
+    try { body = JSON.parse(home.body); } catch { /* repair with seeded fields below */ }
+    if (!body.heroImageData && !body.heroPhotoId) {
+      const defaults = sections['home-details'].fields;
+      body = { ...defaults, ...body, heroImageData: photoData('hero') };
+      await savePublishedBody('home-details', 'Home: additional copy', body, home);
+    }
+  }
+
+  // Page headers use the same published inline image value as the edit workflow.
+  // Seed the initial photos once, so rendered HTML never needs a static src fallback.
+  const headerPhotos = {
+    '/about': 'team', '/businesses': 'cafe', '/contact': 'team', '/impact': 'water',
+    '/our-work': 'work', '/our-work/education': 'kids', '/our-work/basic-needs': 'water',
+    '/our-work/jobs': 'build', '/university-projects': 'work', '/get-involved': 'kids',
+    '/get-involved/donors': 'kids', '/get-involved/universities': 'kids', '/get-involved/businesses': 'kids',
+  };
+  for (const [page, image] of Object.entries(headerPhotos)) {
+    const slug = `inline-${crypto.createHash('sha256').update(page).digest('hex').slice(0, 32)}`;
+    const current = await knex('page_versions').where({ page_slug: slug, status: 'published' })
+      .orderBy('version_id', 'desc').first('version_id', 'title', 'body');
+    let body = {};
+    try { body = current?.body ? JSON.parse(current.body) : {}; } catch { /* repair with seeded image */ }
+    if (body['element-1']?.src) continue;
+    body['element-1'] = { src: photoData(image), zoom: 1, x: 50, y: page === '/about' ? 30 : 50 };
+    await savePublishedBody(slug, `Inline edits: ${page}`, body, current);
+  }
 }
 
 function sectionFields(section, body) {

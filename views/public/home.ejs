@@ -11,6 +11,7 @@
     ? 50 : Math.min(100, Math.max(0, Number(value)));
   const heroX = cropPosition(copy.heroPositionX);
   const heroY = cropPosition(copy.heroPositionY);
+  const inlineHeroEdit = pageEditValues?.[intro.body ? 'element-5' : 'element-4'];
 %>
 <section class="home-hero" data-banner-edit aria-labelledby="hero-title" style="--hero-zoom:<%= heroZoom %>;--hero-x:<%= heroX %>%;--hero-y:<%= heroY %>%">
   <div class="wrap home-hero-inner">
@@ -25,14 +26,12 @@
     </div>
   </div>
   <div class="home-hero-photo-frame">
-    <% if (copy.heroImageData) { %>
+    <% if (typeof inlineHeroEdit?.src === 'string') { %>
+      <img class="home-hero-photo" data-published-image="true" src="<%= inlineHeroEdit.src %>" alt="Homepage banner photo" fetchpriority="high">
+    <% } else if (copy.heroImageData) { %>
       <img class="home-hero-photo" src="<%= copy.heroImageData %>" alt="Homepage banner photo" fetchpriority="high">
     <% } else if (photo) { %>
       <img class="home-hero-photo" src="/photos/<%= photo.photo_id %>" alt="<%= photo.caption || ('Photo from ' + photo.project) %>" fetchpriority="high">
-    <% } else { %>
-      <img class="home-hero-photo" src="/img/photos/hero.jpg?v=coastal-wharf-1" srcset="/img/photos/hero-md.jpg?v=coastal-wharf-1 640w, /img/photos/hero.jpg?v=coastal-wharf-1 1400w"
-        sizes="100vw" width="1400" height="1050"
-        alt="Coastal village homes and a wooden wharf beside the water in the Solomon Islands" fetchpriority="high">
     <% } %>
   </div>
 </section>
