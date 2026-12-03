@@ -390,12 +390,17 @@ router.post('/get-involved', formLimiter, async (req, res) => {
 });
 
 router.post('/contact', formLimiter, async (req, res) => {
-  const values = { name: String(req.body.name || '').trim(), email: String(req.body.email || '').trim().toLowerCase(), message: String(req.body.message || '').trim() };
+  const values = {
+    name: String(req.body.name || '').trim(), email: String(req.body.email || '').trim().toLowerCase(),
+    message: String(req.body.message || '').trim(), consent: req.body.consent === 'yes' ? 'yes' : '',
+  };
   if (req.body.form_extra_trap) return res.redirect('/thanks');
   const errors = {};
   if (!values.name || values.name.length > 120) errors.name = 'Enter your name (up to 120 characters).';
   if (values.email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Enter an email address like name@example.com.';
   if (values.message.length < 10 || values.message.length > 5000) errors.message = 'Write a message between 10 and 5,000 characters.';
+  // Consent on every form (client brief): nothing is stored unless the visitor agrees.
+  if (values.consent !== 'yes') errors.consent = 'Check this box so we are allowed to store your message and reply.';
   if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors });
 
   const reply = await aiTriage({ inquiry_type: 'other', message: values.message, giving_range: null, pillars: [] });
