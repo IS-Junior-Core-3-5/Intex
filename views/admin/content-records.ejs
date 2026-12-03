@@ -31,7 +31,7 @@
           <% if (type !== 'checkbox') { %><label for="record-<%= key %>"><%= label %></label><% } %>
           <% if (type === 'checkbox') { %>
             <label class="check"><input id="record-<%= key %>" type="checkbox" name="<%= key %>" value="yes" <%= value === true || value === 'yes' ? 'checked' : '' %>><%= label %></label>
-          <% } else if (key === 'project_id' && id) { %>
+          <% } else if (key === 'project_id' && id && kind === 'businesses') { %>
             <input id="record-<%= key %>" value="<%= rows.find(row => row[collection.id] === id)?.name %>" readonly>
           <% } else if (choices[type]) { %>
             <select id="record-<%= key %>" name="<%= key %>" required>
@@ -51,6 +51,18 @@
       <p class="small">Changes go live wherever this record appears on the public site when you save.</p>
       <button class="btn btn-primary" type="submit">Save record</button>
     </form>
+    <% if (id && user.role === 'admin') { %>
+      <%# Admins only. The server refuses if other records still depend on this one (routes/deletes.js). %>
+      <details class="danger-zone">
+        <summary>Delete this record</summary>
+        <form method="post" action="/admin/content-records/<%= kind %>/<%= id %>/delete" data-confirm="Delete <%= record[collection.name] %> permanently? This can't be undone.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <% if (kind === 'projects') { %><p class="small">Deleting a project also deletes its business profile. A project with field entries or stories can't be deleted; hide it from the impact map instead.</p><% } %>
+          <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
+          <p><button class="btn btn-small btn-danger" type="submit">Delete this record</button></p>
+        </form>
+      </details>
+    <% } %>
   </section>
 </div>
 <%- include('../partials/admin-footer') %>

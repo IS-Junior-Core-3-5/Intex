@@ -109,11 +109,11 @@
         </form>
         <% } %>
         <% if (!selected.notes.length) { %><p class="muted">No notes yet.</p><% } %>
-        <ul class="list-rows"><% selected.notes.forEach(n => { %><li><span style="white-space:pre-wrap"><%= n.body %><br><span class="muted small"><%= n.full_name %>, <%= fmtDate(n.created_at) %></span></span></li><% }) %></ul>
+        <ul class="list-rows"><% selected.notes.forEach(n => { %><li><span style="white-space:pre-wrap"><%= n.body %><br><span class="muted small"><%= n.full_name %>, <%= fmtDate(n.created_at) %></span><% if (user.role === 'admin') { %><details class="inline-delete"><summary>Delete<span class="sr"> this note</span></summary><form method="post" action="/admin/notes/<%= n.note_id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>"><label class="check small"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label> <button class="btn btn-small btn-danger" type="submit">Delete note</button></form></details><% } %></span></li><% }) %></ul>
       </div>
       <div>
         <h3>Other people at this organization</h3>
-        <ul class="list-rows"><% selected.people.forEach(p => { %><li><span><%= p.full_name %><br><span class="muted small"><%= [p.org_role, p.email, p.phone].filter(Boolean).join(', ') %></span></span></li><% }) %></ul>
+        <ul class="list-rows"><% selected.people.forEach(p => { %><li><span><%= p.full_name %><br><span class="muted small"><%= [p.org_role, p.email, p.phone].filter(Boolean).join(', ') %></span><% if (user.role === 'admin') { %><details class="inline-delete"><summary>Delete<span class="sr"> <%= p.full_name %></span></summary><form method="post" action="/admin/people/<%= p.person_id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>"><label class="check small"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label> <button class="btn btn-small btn-danger" type="submit">Remove <%= p.full_name %></button></form></details><% } %></span></li><% }) %></ul>
         <% if (canEdit) { %>
         <details style="margin-top:12px"><summary>Add a person</summary>
           <form method="post" action="/admin/contacts/<%= selected.contact_id %>/people" style="margin-top:12px">
@@ -122,6 +122,22 @@
             <div class="field"><label for="p-email">Email</label><input type="email" id="p-email" name="email"></div>
             <div class="field"><label for="p-role">Role</label><input type="text" id="p-role" name="org_role"></div>
             <button class="btn btn-small" type="submit">Add person</button>
+          </form>
+        </details>
+        <% } %>
+        <% if (canEdit) { %>
+        <details style="margin-top:12px"><summary>Edit contact details</summary>
+          <form method="post" action="/admin/contacts/<%= selected.contact_id %>/edit" style="margin-top:12px">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>">
+            <div class="field"><label for="c-name">Name</label><input type="text" id="c-name" name="full_name" required maxlength="120" value="<%= selected.full_name %>"></div>
+            <div class="field"><label for="c-email">Email</label><input type="email" id="c-email" name="email" required value="<%= selected.email %>"></div>
+            <div class="field"><label for="c-phone">Phone</label><input type="text" id="c-phone" name="phone" maxlength="40" value="<%= selected.phone || '' %>"></div>
+            <div class="field"><label for="c-org">Organization</label><input type="text" id="c-org" name="organization" maxlength="160" value="<%= selected.organization || '' %>"></div>
+            <div class="field"><label for="c-role">Role</label><input type="text" id="c-role" name="org_role" maxlength="120" value="<%= selected.org_role || '' %>"></div>
+            <div class="field"><label for="c-country">Country</label><input type="text" id="c-country" name="country" required maxlength="60" value="<%= selected.country || '' %>"></div>
+            <div class="field"><label for="c-region">State or region</label><input type="text" id="c-region" name="state_region" maxlength="60" value="<%= selected.state_region || '' %>"></div>
+            <label class="check"><input type="checkbox" name="list_as_partner" value="yes" <%= selected.list_as_partner ? 'checked' : '' %>> Show on the About page as a partner (when the status is Partner/Donor)</label>
+            <p><button class="btn btn-small" type="submit">Save contact</button></p>
           </form>
         </details>
         <% } %>
@@ -135,6 +151,24 @@
         <% } %>
       </div>
     </div>
+    <% if (user.role === 'admin') { %>
+    <%# Admins only (routes/deletes.js). Deleting the contact is how SRCA honors a request to delete someone's information. %>
+    <details class="danger-zone">
+      <summary>Delete</summary>
+      <form method="post" action="/admin/inquiries/<%= selected.inquiry_id %>/delete" data-confirm="Delete this message permanently?">
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>">
+        <p class="small">Delete only this message. The contact, notes and their other messages stay.</p>
+        <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
+        <p><button class="btn btn-small btn-danger" type="submit">Delete this message</button></p>
+      </form>
+      <form method="post" action="/admin/contacts/<%= selected.contact_id %>/delete" data-confirm="Delete <%= selected.full_name %> and everything about them permanently?">
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/inquiries/<%= selected.inquiry_id %><%= filterQuery %>">
+        <p class="small">Delete <%= selected.full_name %> completely: every message, note and extra person. Use this when someone asks SRCA to delete their information.</p>
+        <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete it permanently</label>
+        <p><button class="btn btn-small btn-danger" type="submit">Delete contact and all their data</button></p>
+      </form>
+    </details>
+    <% } %>
   <% } %>
   </section>
 </div>
