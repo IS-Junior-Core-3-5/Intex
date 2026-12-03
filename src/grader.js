@@ -64,7 +64,7 @@ router.post('/login', (req, res, next) => {
   try {
     const user = await auth.findUserByEmail(graderEmail());
     if (!user || !(await auth.checkPassword(user, String(req.body.password || '')))) return next('route');
-    if (auth.accountState(user) !== 'ok' || !['admin', 'editor'].includes(user.role)) return next('route');
+    if (auth.accountState(user) !== 'ok' || !auth.ROLES.includes(user.role)) return next('route');
     const returnTo = req.session.returnTo;
     // Fresh session id on sign-in, so an old one can't be reused (session fixation).
     req.session.regenerate(async err => {
@@ -72,7 +72,7 @@ router.post('/login', (req, res, next) => {
       try {
         req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
         await audit(req, 'login', 'staff_user', user.user_id, 'Signed in (grader account, password only)');
-        res.redirect(returnTo === '/field' ? '/field' : '/');
+        res.redirect(returnTo === '/field' || user.role === 'field' ? '/field' : '/');
       } catch (e) { next(e); }
     });
   } catch (e) { next(e); }
