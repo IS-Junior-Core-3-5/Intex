@@ -332,10 +332,12 @@ img { max-width: 100%; height: auto; }
 .path-tabs a[aria-current="page"] { background: var(--blue); color: var(--white); }
 
 /* Map */
-.map-wrap { display: grid; gap: var(--s5); grid-template-columns: 1fr; }
-@media (min-width: 900px) { .map-wrap { grid-template-columns: 1.5fr 1fr; } }
+.map-wrap {
+  --impact-map-height: clamp(240px, 53svh, 460px);
+  display: grid; align-items: start; gap: var(--s3); grid-template-columns: minmax(0, 1fr);
+}
 .map { background: var(--blue-lt); border: 2px solid var(--ink); }
-.impact-map { height: clamp(340px, 55vh, 580px); z-index: 0; }
+.impact-map { height: var(--impact-map-height); z-index: 0; }
 .impact-map-figure { margin: 0; }
 .impact-map-figure .legend { margin: 0 0 var(--s3); gap: var(--s1) var(--s4); }
 .impact-map-figure .impact-map { border: 1px solid var(--public-rule); }
@@ -345,9 +347,6 @@ img { max-width: 100%; height: auto; }
 #impact-map-filters a:hover { text-decoration: underline; }
 #impact-project-list { border-top-width: 1px; }
 #impact-project-list .num { max-width: 11ch; white-space: normal; }
-@media (min-width: 900px) {
-  #impact-projects-scroll { max-height: clamp(240px, calc(55vh - 48px), 532px); overflow-y: auto; overscroll-behavior: contain; }
-}
 .public-main .impact-project-row { display: block; padding: 0; }
 .impact-project-button {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3);
@@ -360,15 +359,30 @@ img { max-width: 100%; height: auto; }
 .impact-project-button[aria-pressed="true"] { background: var(--blue-lt); box-shadow: inset 4px 0 var(--blue); }
 .impact-project-arrow { color: var(--blue); white-space: pre; }
 .impact-project-province { display: block; }
-#impact-project-detail { margin-top: var(--s3); padding: var(--s4); border: 1px solid var(--public-rule); border-top: 3px solid var(--blue); }
+#impact-project-detail { margin-bottom: var(--s4); padding: var(--s3); border: 1px solid var(--public-rule); border-top: 3px solid var(--blue); }
 .impact-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
-.impact-detail-heading h3 { margin: var(--s2) 0; }
-.impact-detail-heading .btn { min-height: 44px; flex: none; }
-#impact-project-facts > p { margin-bottom: var(--s2); }
-#impact-project-facts > p:last-child { margin-bottom: 0; }
+.impact-detail-heading h3 { margin: var(--s2) 0; font-size: clamp(18px, 4.8vw, 22px); }
+.impact-detail-heading .btn { min-height: 44px; padding-inline: var(--s3); flex: none; }
+#impact-project-facts { display: grid; gap: var(--s2); }
+#impact-project-facts p { margin: 0; }
+.impact-detail-overview { display: grid; align-items: start; gap: var(--s2) var(--s3); }
+.impact-detail-overview:has(.impact-project-photo) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.impact-detail-overview .impact-project-photo { max-width: none; }
+.impact-detail-overview figcaption { padding: var(--s1) 0 0; font-size: 13px; line-height: 1.35; }
+.impact-detail-metadata { display: grid; gap: var(--s1); }
 #impact-project-facts > a { display: inline-flex; align-items: center; min-height: 44px; }
 .impact-detail-metric { font-weight: 800; }
 #impact-map-status { margin: var(--s2) 0 0; }
+@media (min-width: 720px), (min-width: 600px) and (orientation: landscape) {
+  .map-wrap {
+    --impact-map-height: clamp(240px, 61svh, 580px);
+    gap: var(--s5); grid-template-columns: minmax(0, 1.85fr) minmax(220px, 1fr);
+  }
+  #impact-projects-scroll { max-height: calc(var(--impact-map-height) - 48px); overflow-y: auto; overscroll-behavior: contain; }
+  #impact-project-detail { padding: var(--s4); }
+  .impact-detail-overview:has(.impact-project-photo) { grid-template-columns: minmax(0, 1fr); }
+  .impact-detail-overview .impact-project-photo img { aspect-ratio: 16 / 10; }
+}
 .impact-spending { margin-bottom: var(--s3); }
 .impact-spending > div:first-child { display: flex; justify-content: space-between; gap: var(--s3); }
 .impact-spending .progress { border-radius: var(--control-radius); }

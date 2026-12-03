@@ -41,6 +41,10 @@
         <div id="impact-map" class="map impact-map" role="region" aria-label="Interactive map of projects in the Solomon Islands"
           data-source="/api/impact-map" hidden></div>
       </figure>
+      <p id="impact-map-status" class="small muted" role="status" hidden></p>
+      <noscript><p class="small muted">Enable JavaScript to use the interactive map. You can browse all projects in the list.</p></noscript>
+    </div>
+    <div class="impact-map-sidebar">
       <article id="impact-project-detail" aria-labelledby="impact-project-title" hidden>
         <div class="impact-detail-heading">
           <h3 id="impact-project-title" tabindex="-1"></h3>
@@ -48,42 +52,40 @@
         </div>
         <div id="impact-project-facts"></div>
       </article>
-      <p id="impact-map-status" class="small muted" role="status" hidden></p>
-      <noscript><p class="small muted">Enable JavaScript to use the interactive map. You can browse all projects in the list.</p></noscript>
-    </div>
-    <div id="impact-map-results">
-      <h3 id="impact-project-count" aria-live="polite">Projects (<%= projects.length %>)</h3>
-      <p id="impact-project-empty" <%= projects.length ? 'hidden' : '' %>>No projects are listed for this filter.</p>
-      <div id="impact-projects-scroll" role="region" aria-labelledby="impact-project-count" tabindex="0">
-        <ul id="impact-project-list" class="list-rows">
-          <% projects.forEach(p => {
-            const value = p.pillar === 'jobs' ? p.employees : p.people_served;
-            const label = p.pillar === 'jobs' ? 'people employed' : p.pillar === 'education' ? 'students' : 'people served';
-            const image = p.photo ? {
-              url: '/photos/' + p.photo.photo_id,
-              alt: p.photo.caption || ('Photo from ' + p.name),
-              caption: p.photo.caption,
-            } : p.illustrativePhoto;
-          %>
-            <li id="project-<%= p.project_id %>">
-              <div>
-                <i class="dot d-<%= p.pillar %>"></i><b><%= p.name %></b><br>
-                <span class="muted small"><%= p.province %>. <%= p.last_report ? 'Last approved report ' + fmtDate(p.last_report) : 'No approved report yet' %></span>
-                <% if (p.summary) { %><p class="small"><%= p.summary %></p><% } %>
-                <% if (image) { %>
-                  <figure class="pillar-photo impact-project-photo">
-                    <img <% if (p.photo) { %>data-image-key="impact-project-<%= p.project_id %>-<%= p.photo.photo_id %>" <% } %>src="<%= image.url %>" alt="<%= image.alt %>" loading="lazy" decoding="async">
-                    <% if (image.caption) { %>
-                      <figcaption><%= image.caption %><% if (image.credit) { %> · <a href="<%= image.credit.source %>"><%= image.credit.author %></a> · <a href="<%= image.credit.licenseUrl %>"><%= image.credit.license %></a> (resized and cropped)<% } %></figcaption>
-                    <% } %>
-                  </figure>
-                <% } %>
-                <% if (p.business_project_id != null) { %><a href="/businesses#business-<%= p.business_project_id %>">View business profile</a><% } %>
-              </div>
-              <% if (value != null) { %><span class="num"><%= fmtNum(value) %><br><span class="muted small"><%= label %></span></span><% } %>
-            </li>
-          <% }) %>
-        </ul>
+      <div id="impact-map-results">
+        <h3 id="impact-project-count" aria-live="polite">Projects (<%= projects.length %>)</h3>
+        <p id="impact-project-empty" <%= projects.length ? 'hidden' : '' %>>No projects are listed for this filter.</p>
+        <div id="impact-projects-scroll" role="region" aria-labelledby="impact-project-count" tabindex="0">
+          <ul id="impact-project-list" class="list-rows">
+            <% projects.forEach(p => {
+              const value = p.pillar === 'jobs' ? p.employees : p.people_served;
+              const label = p.pillar === 'jobs' ? 'people employed' : p.pillar === 'education' ? 'students' : 'people served';
+              const image = p.photo ? {
+                url: '/photos/' + p.photo.photo_id,
+                alt: p.photo.caption || ('Photo from ' + p.name),
+                caption: p.photo.caption,
+              } : p.illustrativePhoto;
+            %>
+              <li id="project-<%= p.project_id %>">
+                <div>
+                  <i class="dot d-<%= p.pillar %>"></i><b><%= p.name %></b><br>
+                  <span class="muted small"><%= p.province %>. <%= p.last_report ? 'Last approved report ' + fmtDate(p.last_report) : 'No approved report yet' %></span>
+                  <% if (p.summary) { %><p class="small"><%= p.summary %></p><% } %>
+                  <% if (image) { %>
+                    <figure class="pillar-photo impact-project-photo">
+                      <img <% if (p.photo) { %>data-image-key="impact-project-<%= p.project_id %>-<%= p.photo.photo_id %>" <% } %>src="<%= image.url %>" alt="<%= image.alt %>" loading="lazy" decoding="async">
+                      <% if (image.caption) { %>
+                        <figcaption><%= image.caption %><% if (image.credit) { %> · <a href="<%= image.credit.source %>"><%= image.credit.author %></a> · <a href="<%= image.credit.licenseUrl %>"><%= image.credit.license %></a> (resized and cropped)<% } %></figcaption>
+                      <% } %>
+                    </figure>
+                  <% } %>
+                  <% if (p.business_project_id != null) { %><a href="/businesses#business-<%= p.business_project_id %>">View business profile</a><% } %>
+                </div>
+                <% if (value != null) { %><span class="num"><%= fmtNum(value) %><br><span class="muted small"><%= label %></span></span><% } %>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
