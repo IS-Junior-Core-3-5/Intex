@@ -269,7 +269,7 @@ CREATE UNIQUE INDEX one_published_version ON page_versions(page_slug) WHERE stat
 -- Who changed or exported what, and when.
 CREATE TABLE audit_log (
   audit_id    SERIAL PRIMARY KEY,
-  user_id     INT REFERENCES staff_users(user_id),
+  user_id     INT REFERENCES staff_users(user_id) ON DELETE SET NULL, -- actor_name keeps the name after an account is deleted
   actor_name  VARCHAR(120),
   action      VARCHAR(40) NOT NULL,
   entity      VARCHAR(40) NOT NULL,
