@@ -187,7 +187,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Low bandwidth (under 1 MB, readable on slow 3G) | Done | No framework, gzip, two font weights |
 | WCAG 2.2 AA | Partial | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | |
-| Daily backups + tested restore | Partial | RDS automated backups, deletion protection and encryption are configured in `tools/devops/production/database.yml`; the restore drill has not been run yet: `docs/backups.md` |
+| Daily backups + tested restore | Done | Automated backups verified in AWS (7 days, daily snapshots). Point-in-time restore drill run 3 Dec 2026: restored to a private instance in about 10.5 minutes, then deleted. Row counts not compared yet: `docs/backups.md` |
 | SPF/DKIM/DMARC | Not yet | SES and DNS records still to set up: `docs/email-delivery.md` |
 | Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/`; full logo files not made |
 | Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
@@ -249,6 +249,8 @@ Keep Pijin rewriting and recorded Pijin help as future work while the team lacks
 - All database code uses Knex: `const { knex } = require('../src/db')`, then `knex('table').where(...)`. Use `knex.raw('... ?', [value])` only for SQL Knex can't express, and always pass values as bindings (never build SQL strings from user input).
 - The same Knex code runs locally (PGlite) and on AWS RDS (`pg` driver); only the environment variables change.
 - Two-step sign-in is back: every staff sign-in needs the password and a one-time code sent by email. "Staff sign in" is in the bar at the top of every public page.
+- Staff who forget their password use **Forgot your password?** on the sign-in page (`/admin/forgot-password`): a one-time link by email, valid 30 minutes. `npm test` includes `scripts/test-password-reset.js`.
+- Sign-in codes can't reach `@byu.edu` addresses; the sign-in and request-account pages tell staff to use a personal email.
 - New staff request an account at `/admin/register`. Requests can't sign in until an admin approves them on **Users and roles** (admins get an email for each request).
 
 ## Handoff
@@ -270,8 +272,8 @@ Start with **[docs/handoff.md](docs/handoff.md)** — what is ready, what is sti
 | [docs/accessibility.md](docs/accessibility.md) | Developer, tester | WCAG 2.2 AA evidence and audit plan |
 | [docs/staff-acceptance-test.md](docs/staff-acceptance-test.md) | SRCA staff, INTEX lead | The three no-help tasks before sign-off |
 
-**Before sign-off:** configure SES and DNS, enable MFA for every staff account, run one RDS
-restore drill, close the Contact-form consent gap, complete the accessibility audit, and pass the
+**Before sign-off:** configure SES and DNS, enable MFA for every staff account, compare row
+counts at the next RDS restore drill (the first drill ran 3 Dec 2026), close the Contact-form consent gap, complete the accessibility audit, and pass the
 staff acceptance test. Owners and evidence are listed in
 [docs/handoff.md](docs/handoff.md#open-items-before-sign-off).
 
