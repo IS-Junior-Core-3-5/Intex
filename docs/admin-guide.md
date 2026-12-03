@@ -17,6 +17,9 @@ How to run the SR&C website day to day. No coding needed.
 1. Enter your email and password.
 2. Enter the 6-digit code sent to your email (or phone, if you chose text). Codes last 10 minutes.
 3. Wrong code too many times? Click **Send a new code**.
+4. **Forgot your password?** Click **Forgot your password?** on the sign-in page and enter your email. Open the link we email you within 30 minutes (it works once), choose a new password, then sign in with it and the email code.
+
+**Use a personal email, not @byu.edu.** BYU's email system blocks our sign-in codes.
 
 **New staff:** go to **Staff sign in → Request an account**, confirm your email or phone with a code, then wait for an admin to approve you.
 
