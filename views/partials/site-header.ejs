@@ -2,19 +2,15 @@
 <body class="<%= path === '/field' ? 'field-body' : 'pg' + (path === '/' ? '-home' : path.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '')) %>">
 <a class="skip" href="#main">Skip to content</a>
 <%
-  const publicSite = !path.startsWith('/admin') && path !== '/field';
   const isAdmin = user?.role === 'admin';
-  const staffHref = isAdmin ? '/#site-admin-toolbar' : '/admin/login';
-  const staffLabel = isAdmin ? 'Admin menu' : 'Staff sign in';
+  const adminPage = path.startsWith('/admin');
   const navPath = path === '/' ? path : path.replace(/\/$/, '');
   const current = url => navPath === url ? 'aria-current="page"' : '';
   const activeWork = navPath.startsWith('/our-work/') || navPath === '/businesses';
   const activeInvolvement = navPath.startsWith('/get-involved/') || navPath === '/university-projects';
-  const workPages = publicSite
-    ? [['education', 'Education'], ['basic-needs', 'Water & Shelter'], ['jobs', 'Job Creation']]
-    : Object.entries(pillarPages).filter(([, page]) => page.name).map(([slug, page]) => [slug, page.name]);
+  const workPages = [['education', 'Education'], ['basic-needs', 'Water & Shelter'], ['jobs', 'Job Creation']];
 %>
-<header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && ['admin', 'editor'].includes(user.role) ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
+<header class="site-head public-head">
   <div class="wrap bar">
     <a class="brand" href="/">
       <img class="brand-logo" src="/img/srca-logo-lockup.svg" alt="Solomon Rise and Care">
@@ -23,9 +19,6 @@
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
         <li><a href="/" <%- current('/') %>>Home</a></li>
-        <% if (!publicSite) { %>
-          <li><a href="/about" <%- current('/about') %>>About</a></li>
-        <% } %>
         <li class="nav-dropdown">
           <div class="nav-dropdown-label">
             <a href="/our-work" <%- current('/our-work') %><% if (activeWork) { %> class="nav-section-active"<% } %>>Our Work</a>
@@ -37,27 +30,24 @@
             <% }) %>
           </ul>
         </li>
-        <% if (!publicSite) { %><li><a href="/businesses" <%- current('/businesses') %>>Businesses</a></li><% } %>
-        <li><a href="/impact" <%- current('/impact') %>><%= publicSite ? 'Impact & Accountability' : 'Impact' %></a></li>
-        <% if (publicSite) { %>
-          <li><a href="/about" <%- current('/about') %>>About</a></li>
-          <li class="nav-involve"><a class="btn btn-small btn-ochre<%= activeInvolvement ? ' nav-section-active' : '' %>" href="/get-involved" <%- current('/get-involved') %>>Get Involved</a></li>
-        <% } %>
+        <li><a href="/impact" <%- current('/impact') %>>Impact &amp; Accountability</a></li>
+        <li><a href="/about" <%- current('/about') %>>About</a></li>
         <li><a href="/contact" <%- current('/contact') %>>Contact</a></li>
-        <% if (isAdmin || (!user && !publicSite)) { %><li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
+        <% if (!user) { %>
+          <li class="nav-staff"><a class="btn btn-small btn-outline-light" href="/admin/login" <%- current('/admin/login') %>>Staff Sign In</a></li>
+        <% } else if (isAdmin) { %>
+          <li class="nav-staff"><a class="btn btn-small btn-outline-light" href="/#site-admin-toolbar">Admin menu</a></li>
+        <% } %>
+        <li class="nav-involve"><a class="btn btn-small btn-ochre<%= activeInvolvement ? ' nav-section-active' : '' %>" href="/get-involved" <%- current('/get-involved') %>>Get Involved</a></li>
       </ul>
     </nav>
-    <% if (isAdmin || !publicSite) { %>
-      <div class="head-actions">
-        <% if (isAdmin || !user) { %><a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
-        <% if (!publicSite) { %><a class="btn btn-small btn-ochre" href="/get-involved" <%- current('/get-involved') %>>Get involved</a><% } %>
-      </div>
-    <% } %>
   </div>
   <% if (user && ['admin', 'editor'].includes(user.role)) { %>
   <div class="site-admin-toolbar" id="site-admin-toolbar">
-    <% if (user.role === 'admin') { %><%- include('admin-menu', { publicSite: true }) %><% } else { %><nav class="admin-nav" aria-label="Staff"><a href="/admin/donor-updates">Donor updates</a></nav><% } %>
+    <% if (isAdmin || adminPage) { %><%- include('admin-menu') %><% } else { %><nav class="admin-nav" aria-label="Staff"><a href="/admin/donor-updates">Donor updates</a></nav><% } %>
+    <% if (isAdmin || !adminPage) { %>
     <button class="btn btn-small" id="edit-mode-toggle" type="button" aria-pressed="false">Edit mode</button><button class="btn btn-small" id="save-page-changes" type="button" hidden>Publish changes</button><span id="edit-mode-status" class="small" role="status" aria-live="polite"></span>
+    <% } %>
     <div class="me">
       <span><%= user.full_name %>, <%= user.role %></span>
       <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" type="submit">Sign out</button></form>
