@@ -14,6 +14,35 @@ Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
 - Trello: https://trello.com/b/Mx27rQ4D/intex
 - FigJam: https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD
 
+## Project deliverables
+
+Every document the INTEX brief and the four classes ask for, in one place.
+
+| Requirement | Where it is |
+|---|---|
+| **Finished website** | <https://solomonrise.3-05.is404.net/> |
+| **IS 401** Scrum, FigJam board, Trello backlog and burndown | [FigJam](https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD), [Trello](https://trello.com/b/Mx27rQ4D/intex) |
+| **IS 402** 3NF normalization (one step per tab, surrogate keys) | [`docs/database/intex_database.xlsx`](docs/database/intex_database.xlsx) |
+| **IS 402** ERD (fields, types, relationships, cardinality, optionality) | [`docs/database/erd.md`](docs/database/erd.md), [`intex_erd.png`](intex_erd.png) |
+| **IS 402** SQL script that creates and populates the database | [`db/schema.sql`](db/schema.sql), [`db/seed.sql`](db/seed.sql), [`db/roles.sql`](db/roles.sql), [`db/migrations/`](db/migrations/) |
+| **IS 403** landing page, login, metric for signed-in users, cookies, external API, commented code | This repository; see [Requirements status](#requirements-status) |
+| **IS 404** infrastructure handoff (URL, saved configuration, CloudShell output, RDS screenshot, merged PR, security / reliability / scalability, diagram, traffic flow, health checks, roles and grants, cost estimate) | [`docs/is404/`](docs/is404/README.md) |
+| **IS 404** extra credit: VPC as code | [`tools/devops/production/vpc.yml`](tools/devops/production/vpc.yml) |
+| **Client handoff**: readiness, open items, ownership, sign-off | [`docs/handoff.md`](docs/handoff.md) |
+| Admin guide, technical README, runbook | [`docs/admin-guide.md`](docs/admin-guide.md), this README, [`docs/runbook.md`](docs/runbook.md) |
+| Build vs. buy, running costs | [`docs/build-vs-buy.md`](docs/build-vs-buy.md), [`docs/running-costs.md`](docs/running-costs.md) |
+| Security and threat model | [`docs/threat-model.md`](docs/threat-model.md), [`docs/handoff.md#security-controls`](docs/handoff.md#security-controls) |
+| Backups and tested restore | [`docs/backups.md`](docs/backups.md) |
+| Privacy policy (published) and privacy notes | <https://solomonrise.3-05.is404.net/privacy>, [`docs/privacy.md`](docs/privacy.md) |
+| Accessibility (WCAG 2.2 AA) | [`docs/accessibility.md`](docs/accessibility.md) |
+| Email delivery (SES, SPF/DKIM/DMARC) | [`docs/email-delivery.md`](docs/email-delivery.md) |
+| AI features: service, data sent, monthly cost, outage behavior, accuracy test on 30+ inquiries | [AI features](#ai-features) below |
+| AI disclosure statement | [`docs/ai-disclosure.md`](docs/ai-disclosure.md) |
+| Staff acceptance test | [`docs/staff-acceptance-test.md`](docs/staff-acceptance-test.md) |
+| Architecture and data-flow diagrams | [`docs/architecture/`](docs/architecture/README.md) |
+| Developer guide, data dictionary, API reference | [`docs/developer-guide.md`](docs/developer-guide.md), [`docs/data-dictionary.md`](docs/data-dictionary.md), [`docs/api-reference.md`](docs/api-reference.md) |
+| All documentation by audience | [`docs/README.md`](docs/README.md) |
+
 ---
 
 ## What this is
@@ -99,6 +128,9 @@ docs/email-delivery.md SES, SPF/DKIM/DMARC and delivery testing
 docs/privacy.md       Data inventory, consent, retention and privacy gaps
 docs/accessibility.md WCAG 2.2 AA evidence, gaps and the audit plan
 docs/staff-acceptance-test.md  The three tasks staff complete before sign-off
+docs/is404/           IS 404 infrastructure handoff (PDF + text), Beanstalk saved configuration, AWS evidence
+docs/ai-disclosure.md How the team used AI tools while building the project
+tools/devops/production/vpc.yml  VPC as CloudFormation (IS 404 extra credit)
 docs/database/erd.md  ERD generated from schema.sql (24 tables), verified to match production RDS
 intex_erd.png         Original ERD from Nov 30 (23 tables; superseded by docs/database/erd.md)
 ```
@@ -192,10 +224,11 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Logo/brand deliverables | Partial | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/`; full logo files not made |
 | Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
 | Developer guide, data dictionary, API reference | Done | `docs/developer-guide.md`, `docs/data-dictionary.md`, `docs/api-reference.md` |
-| Running costs, privacy, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/privacy.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; privacy has one form gap; audit and acceptance test are still open |
+| Privacy: published policy, consent on every form, only needed data | Done | `/privacy` updated 3 Dec 2026 (date, AI tools, storage, retention, security); Contact and inquiry forms both require a consent checkbox: `docs/privacy.md` |
+| Running costs, accessibility, acceptance test | Partial | `docs/running-costs.md`, `docs/accessibility.md`, `docs/staff-acceptance-test.md`. Costs are estimated; audit and acceptance test are still open |
 | IS 403: landing page, login, metric for logged-in users, cookies, external API, comments | Done | Overview page metrics; Open-Meteo weather API |
 | IS 402: 3NF schema, SQL create + populate script | Done | ERD: `docs/database/erd.md` (24 tables, generated from `db/schema.sql` and verified identical to production RDS on Dec 2). Normalization steps: `docs/database/intex_database.xlsx` |
-| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`; checked 1 Dec 2026). Staff test accounts still need creating on RDS (see "Checking a deployment", step 3) |
+| IS 404: Beanstalk, RDS, Secrets Manager, HTTPS, custom DNS, handoff | Done | Live at https://solomonrise.3-05.is404.net (HTTPS + HTTP redirect, `/health` reports `rds`). Handoff, saved configuration and VPC CloudFormation (extra credit): `docs/is404/`, `tools/devops/production/vpc.yml` |
 
 ## AI features
 
@@ -273,8 +306,8 @@ Start with **[docs/handoff.md](docs/handoff.md)** — what is ready, what is sti
 | [docs/staff-acceptance-test.md](docs/staff-acceptance-test.md) | SRCA staff, INTEX lead | The three no-help tasks before sign-off |
 
 **Before sign-off:** configure SES and DNS, enable MFA for every staff account, compare row
-counts at the next RDS restore drill (the first drill ran 3 Dec 2026), close the Contact-form consent gap, complete the accessibility audit, and pass the
-staff acceptance test. Owners and evidence are listed in
+counts at the next RDS restore drill (the first drill ran 3 Dec 2026), confirm the retention schedule in the
+privacy policy, complete the accessibility audit, and pass the staff acceptance test. Owners and evidence are listed in
 [docs/handoff.md](docs/handoff.md#open-items-before-sign-off).
 
 ### Branding Handoff
