@@ -4,7 +4,7 @@
 INSERT INTO staff_users (email, full_name, role, password_hash) VALUES
  ('admin@srca.org',  'Mere Tafe',      'admin',  '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS'),
  ('editor@srca.org', 'John Kiriau',    'editor', '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS'),
- ('field@srca.org',  'Grace Tanaboe',  'editor', '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS');
+ ('field@srca.org',  'Grace Tanaboe',  'field',  '$2a$10$A9/gbCnx0aHD8MLJSylSheLeBdhh74LOQ0Ik0o5Dpl.PTjhY/x2iS');
 
 INSERT INTO pillars (slug, name, goal) VALUES
  ('education',   'Education',              'Keep children in school by paying school fees and supplies, so they finish school instead of leaving to work.'),

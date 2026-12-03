@@ -20,7 +20,7 @@ CREATE TABLE staff_users (
   user_id        SERIAL PRIMARY KEY,
   email          VARCHAR(255) NOT NULL UNIQUE,
   full_name      VARCHAR(120) NOT NULL,
-  role           VARCHAR(10)  NOT NULL CHECK (role IN ('admin','editor')),
+  role           VARCHAR(10)  NOT NULL CHECK (role IN ('admin','editor','field')), -- editor is shown as "Board"
   password_hash  VARCHAR(100) NOT NULL,
   is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
