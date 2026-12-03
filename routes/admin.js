@@ -370,7 +370,7 @@ const safeBack = req => {
 
 // ---------- overview (the "meaningful metric" for logged-in users) ----------
 router.get('/', async (req, res) => {
-  if (req.session.user.role === 'admin') return res.redirect('/');
+  // Admins and Board both see this page (it is the IS 403 metric for signed-in staff).
   const open = await knex('inquiries as i')
     .join('contacts as c', 'c.contact_id', 'i.contact_id')
     .where('i.is_spam', false)
