@@ -18,8 +18,8 @@ const TYPES = [...INQUIRY_TYPES, 'general'];
 const ROLES = ['admin', 'editor'];
 
 // ---------- login ----------
-// Two-step sign-in: email + password, then a 6-digit code sent to the person's email or phone.
-// New staff can request an account; they confirm their email/phone with a code, and an admin
+// Two-step sign-in: email + password, then a 6-digit code sent to the person's email.
+// New staff can request an account; they confirm their email with a code, and an admin
 // must approve the request (and pick the role) before they can sign in.
 function loginNotice(req) {
   const returnTo = req.session?.returnTo;
@@ -71,7 +71,7 @@ async function startCode(req, user, purpose, extra = {}) {
   req.session.pendingCode = { userId: user.user_id, purpose, sentTo: result.to, devCode: result.devCode, at: Date.now(), ...extra };
   return true;
 }
-const sendFailedMessage = 'We could not send your code right now. Try again in a few minutes, or ask an admin to switch your code to email.';
+const sendFailedMessage = 'We could not send your code right now. Try again in a few minutes. If it keeps happening, ask an admin to check the email address on your account.';
 
 router.get('/login', (req, res) => renderLogin(res, 200, { returnNotice: loginNotice(req) }));
 
@@ -137,7 +137,7 @@ router.post('/verify', codeLimiter, async (req, res, next) => {
   if (pending.purpose === 'signup') {
     delete req.session.pendingCode;
     const user = await knex('staff_users').where({ user_id: pending.userId }).first();
-    await audit(req, 'signup_verified', 'staff_user', user.user_id, 'Confirmed contact details; waiting for admin approval');
+    await audit(req, 'signup_verified', 'staff_user', user.user_id, 'Confirmed email; waiting for admin approval');
     // Tell every active admin there is a request to review (no password or code in the email).
     const admins = await knex('staff_users').where({ role: 'admin', is_active: true, approval_status: 'approved' }).pluck('email');
     const link = `${req.protocol}://${req.get('host')}/admin/users`;
@@ -161,7 +161,7 @@ router.post('/verify', codeLimiter, async (req, res, next) => {
     if (err) return next(err);
     try {
       req.session.user = { user_id: user.user_id, full_name: user.full_name, email: user.email, role: user.role };
-      await audit(req, 'login', 'staff_user', user.user_id, `Signed in (password + ${user.mfa_method === 'sms' ? 'text' : 'email'} code)`);
+      await audit(req, 'login', 'staff_user', user.user_id, 'Signed in (password + email code)');
       // Signing in from the field app (its home-screen shortcut) always returns to the field app, for every role.
       const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
       const destination = safeReturn === '/field' ? '/field' : '/';
@@ -196,7 +196,6 @@ router.post('/register', signupLimiter, async (req, res) => {
     full_name: String(req.body.full_name || '').trim().slice(0, 120),
     email: String(req.body.email || '').trim(),
     phone: String(req.body.phone || '').trim(),
-    mfa_method: req.body.mfa_method === 'sms' ? 'sms' : 'email',
   };
   const password = String(req.body.password || '');
   const phone = auth.normPhone(values.phone);
@@ -204,7 +203,6 @@ router.post('/register', signupLimiter, async (req, res) => {
   if (!values.full_name) errors.full_name = 'Enter your full name.';
   if (!auth.validEmail(values.email)) errors.email = 'Enter a valid email address, like name@srca.org.';
   if (values.phone && !phone) errors.phone = 'Enter the phone number with its country code, like +677 7412345.';
-  if (values.mfa_method === 'sms' && !values.phone) errors.phone = 'Enter a mobile number to get codes by text.';
   if (password.length < auth.MIN_PASSWORD) errors.password = `Use at least ${auth.MIN_PASSWORD} characters.`;
   else if (password !== String(req.body.password_confirm || '')) errors.password_confirm = "The passwords don't match.";
   if (Object.keys(errors).length) return renderRegister(res, 400, { error: 'Check the highlighted fields and try again.', errors, values });
@@ -216,9 +214,9 @@ router.post('/register', signupLimiter, async (req, res) => {
   const [user] = await knex('staff_users').insert({
     email: auth.normEmail(values.email), full_name: values.full_name, role: 'editor',
     password_hash: await auth.hashPassword(password), is_active: false, approval_status: 'pending',
-    phone, mfa_method: values.mfa_method,
+    phone, mfa_method: 'email',
   }).returning('*');
-  await audit(req, 'signup_requested', 'staff_user', user.user_id, `Account requested (code by ${values.mfa_method})`);
+  await audit(req, 'signup_requested', 'staff_user', user.user_id, 'Account requested');
   if (!(await startCode(req, user, 'signup'))) {
     return renderRegister(res, 503, { error: 'Your request was saved, but we could not send a code. Sign in later to get a new code.', values });
   }
@@ -801,7 +799,7 @@ router.post('/consents/:id/withdraw', requireRole('editor'), async (req, res) =>
 // ---------- users and audit log (admins) ----------
 router.get('/users', requireRole('admin'), async (req, res) => {
   const all = await knex('staff_users')
-    .select('user_id', 'full_name', 'email', 'phone', 'role', 'is_active', 'mfa_method', 'approval_status', 'contact_verified_at', 'created_at')
+    .select('user_id', 'full_name', 'email', 'phone', 'role', 'is_active', 'approval_status', 'contact_verified_at', 'created_at')
     .orderBy('full_name');
   res.render('admin/users', {
     title: 'Users and roles',
@@ -817,14 +815,13 @@ router.get('/users', requireRole('admin'), async (req, res) => {
 });
 
 // Admin creates an account directly. It is approved at once; the person signs in with the
-// temporary password and a code sent to the email/phone given here.
+// temporary password and a code sent to the email given here.
 router.post('/users', requireRole('admin'), async (req, res) => {
   const requestedRole = String(req.body.role || 'editor');
   const values = {
     full_name: String(req.body.full_name || '').trim().slice(0, 120),
     email: String(req.body.email || '').trim(),
     phone: String(req.body.phone || '').trim(),
-    mfa_method: req.body.mfa_method === 'sms' ? 'sms' : 'email',
     role: ROLES.includes(requestedRole) ? requestedRole : 'editor',
   };
   const password = String(req.body.password || '');
@@ -835,7 +832,6 @@ router.post('/users', requireRole('admin'), async (req, res) => {
   if (!auth.validEmail(values.email)) errors.email = 'Enter a valid email address.';
   else if (await auth.findUserByEmail(values.email)) errors.email = 'That email already has an account.';
   if (values.phone && !phone) errors.phone = 'Enter the phone number with its country code, like +677 7412345.';
-  if (values.mfa_method === 'sms' && !values.phone) errors.phone = 'Enter a mobile number to send codes by text.';
   if (password.length < auth.MIN_PASSWORD) errors.password = `Use at least ${auth.MIN_PASSWORD} characters.`;
   if (Object.keys(errors).length) {
     req.session.userFormErrors = errors;
@@ -845,7 +841,7 @@ router.post('/users', requireRole('admin'), async (req, res) => {
   const [user] = await knex('staff_users').insert({
     email: auth.normEmail(values.email), full_name: values.full_name, role: values.role,
     password_hash: await auth.hashPassword(password), is_active: true, approval_status: 'approved',
-    phone, mfa_method: values.mfa_method, approved_by: req.session.user.user_id, approved_at: knex.fn.now(),
+    phone, mfa_method: 'email', approved_by: req.session.user.user_id, approved_at: knex.fn.now(),
   }).returning('user_id');
   await audit(req, 'create_user', 'staff_user', user.user_id, `Created by admin as ${values.role}`);
   req.session.flash = `Created ${values.full_name}'s account. Give them the temporary password in person or by phone, not by email.`;

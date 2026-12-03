@@ -41,7 +41,7 @@ rather than mixing data.
 | `editor@srca.org` | editor | `ChangeMe!2026` |
 | `field@srca.org` | editor | `ChangeMe!2026` |
 
-Sign-in is password **then** a 6-digit code. Locally, with no SMTP/Twilio settings, the code is
+Sign-in is password **then** a 6-digit code. Locally, with no email settings, the code is
 printed in the server log and shown on the code page. That test-mode display never appears in
 production.
 
@@ -71,7 +71,7 @@ Useful commands:
 | Database | PostgreSQL 15+ on RDS; PGlite locally |
 | Sessions | `express-session`; `connect-session-knex` on RDS, memory locally |
 | Auth | `bcryptjs` passwords, HMAC-hashed one-time codes |
-| Email / SMS | `nodemailer` via Amazon SES SMTP; Twilio REST for optional SMS |
+| Email | Amazon SES (API or SMTP via `nodemailer`) |
 | Map | Leaflet 1.9.4 (vendored) with OpenStreetMap tiles |
 | Styling / client JS | Plain CSS and vanilla JavaScript; no build step |
 | Native app | Kotlin + Compose in `android/` |
@@ -89,7 +89,7 @@ src/db.js                Knex + PGlite/RDS selection, startup migrations
 src/rds-config.js        RDS connection and TLS settings
 src/auth.js              Passwords, one-time codes, roles, account states
 src/helpers.js           Audit log, CSRF, business-day math, formatting
-src/services.js          SES email, Twilio SMS, Open-Meteo weather
+src/services.js          SES email, Open-Meteo weather
 src/ai.js                Claude triage + rule-based fallback
 src/site-content.js      Editable page sections and starter copy
 public/js/site.js        Menu, inline editing, photo crop, form error focus
@@ -160,7 +160,7 @@ The public router loads `contact` and pillar page content for every request exce
 | Field review | `/admin/field-entries`, `/:id/review`, `/:id/metrics` |
 | Consent | `/admin/stories`, `/admin/consents/:id/withdraw` |
 | Content records | `/admin/content-records/:kind` (projects, businesses, university-problems) |
-| Users | `/admin/users` plus approve/reject/role/active (admin only) |
+| Users | `/admin/users` plus approve/reject/role/active (admin only); `/admin/users/:id/edit` lives in `routes/staff-users.js` |
 | Audit | `/admin/audit` (admin only) |
 
 `router.use(requireStaff)` sits after the sign-in routes, so everything below it needs a session.
@@ -222,8 +222,8 @@ Schema rules:
 - `page_versions` has a partial unique index (`one_published_version`) so each page has at most one
   published version.
 - `audit_log` is append-only for the app role (`db/roles.sql` revokes UPDATE/DELETE).
-- 24 tables are defined in `schema.sql`; the ERD image predates `verification_codes`, so it shows
-  23. See [data-dictionary.md](data-dictionary.md) for the current list.
+- 24 tables are defined in `schema.sql`; the current ERD is [database/erd.md](database/erd.md).
+  See [data-dictionary.md](data-dictionary.md) for the current list.
 
 Changing the schema safely:
 
@@ -337,7 +337,7 @@ and a migration. Removing a role needs a data migration like `002-remove-viewer-
 |---|---|
 | App exits at startup | `SESSION_SECRET` length (≥32 in production), `RDS_*` values, DB reachable |
 | `Database migration skipped (...)` | Run `npm run db:migrate` with the master user; then restart |
-| Sign-in code never arrives | `SMTP_*` / `TWILIO_*` settings; SES sandbox; check `[email not sent...]` logs |
+| Sign-in code never arrives | Email (SES/SMTP) settings; SES sandbox; check `[email not sent...]` logs |
 | Local data disappeared | Expected with the in-memory DB; set `LOCAL_DB_DIR` |
 | Local DB refuses to start | `LOCAL_DB_DIR` must be empty or an SRCA database |
 | 502 on Beanstalk | Node crashed; read `web.stdout.log` / nginx error log; check env settings |
@@ -347,7 +347,7 @@ and a migration. Removing a role needs a data migration like `002-remove-viewer-
 | Rate-limit everyone shares one bucket | `TRUST_PROXY_HOPS` must match the proxies in front of Node |
 
 Logs: Beanstalk → **Logs → Request last 100 lines** or **Download full logs**. The app logs email
-and SMS failures without personal content.
+failures without personal content.
 
 ## 12. Gotchas worth knowing
 
@@ -367,8 +367,8 @@ and SMS failures without personal content.
 - **CSP allows no inline scripts.** Use `public/js/` and data attributes.
 - **Do not put beneficiary data or photos into AI prompts.** `src/ai.js` sends only type, giving
   range and message text.
-- **The ERD is one table behind.** `schema.sql` has 24 tables including `verification_codes`; the
-  PNG shows 23.
+- **Use the Mermaid ERD.** `docs/database/erd.md` matches `schema.sql` (24 tables); the old
+  `intex_erd.png` shows 23.
 
 ## 13. Where to go next
 

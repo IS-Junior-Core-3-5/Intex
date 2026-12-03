@@ -4,7 +4,7 @@ The last handoff gate: an SRCA staff member, with **no developer help**, must do
 tasks on the production site. If any task needs a developer, the handoff is not finished.
 
 **Tester:** an SRCA staff member who will use the system (not the INTEX team).
-**Account:** an **admin** account on production, with working email or SMS for the sign-in code.
+**Account:** an **admin** account on production, with working email for the sign-in code.
 **When:** after email delivery, backups and the accessibility fixes are in place.
 **Time needed:** about 20 minutes.
 
@@ -13,7 +13,7 @@ Record the result below and attach screenshots. Do not use the demo accounts or 
 ## Before you start
 
 - [ ] The tester has their own admin account (not a shared or demo account).
-- [ ] Email or SMS delivery works, so the 6-digit code arrives.
+- [ ] Email delivery works, so the 6-digit code arrives.
 - [ ] The tester has read [admin-guide.md](admin-guide.md), or has it open.
 - [ ] A developer is **not** in the room and does not touch the keyboard.
 - [ ] There is at least one **pending** field entry to review, or the tester creates one in the

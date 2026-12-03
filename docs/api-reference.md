@@ -33,7 +33,7 @@ Two steps, exactly like the staff website:
 1. `POST /api/field/login` with email and password → `202` and a one-time code is sent.
 2. `POST /api/field/verify` with the code → the session is regenerated and signed in.
 
-Locally (no SMTP/Twilio configured) the response includes `dev_code` so the code can be read from the
+Locally (no email configured) the response includes `dev_code` so the code can be read from the
 response. **This never happens in production.**
 
 #### `POST /api/field/login`
@@ -48,7 +48,7 @@ response. **This never happens in production.**
 { "mfa_required": true, "sent_to": "g***@srca.org" }
 ```
 
-With no mail/SMS provider in development, also `"dev_code": "123456"`.
+With no mail provider in development, also `"dev_code": "123456"`.
 
 | Status | `error` | Meaning |
 |---|---|---|
@@ -57,7 +57,7 @@ With no mail/SMS provider in development, also `"dev_code": "123456"`.
 | `403` | `account_pending` | Self sign-up not yet approved |
 | `403` | `unsupported_account_role` | Role is not `admin` or `editor` |
 | `429` | `too_many_attempts` | Sign-in rate limit hit |
-| `503` | `code_not_sent` | Neither email nor SMS could be sent |
+| `503` | `code_not_sent` | The email with the code could not be sent |
 
 #### `POST /api/field/verify`
 

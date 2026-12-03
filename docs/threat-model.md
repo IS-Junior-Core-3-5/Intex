@@ -16,7 +16,7 @@ A short look at what we protect, who might attack it, and what stops them. Forma
 
 | # | Threat | Example | Controls in place | Still open |
 |---|---|---|---|---|
-| 1 | **Spoofing**: stolen or guessed staff password | Phishing, password reuse | Passwords hashed with bcrypt; sign-in limited to 10 tries per 15 minutes; **two-step sign-in** (6-digit code by email or text, expires in 10 minutes, 5 tries, stored hashed); new accounts need admin approval | Turn on two-step sign-in in production (needs SES/Twilio settings) |
+| 1 | **Spoofing**: stolen or guessed staff password | Phishing, password reuse | Passwords hashed with bcrypt; sign-in limited to 10 tries per 15 minutes; **two-step sign-in** (6-digit code by email, expires in 10 minutes, 5 tries, stored hashed); new accounts need admin approval | Turn on two-step sign-in in production (needs SES settings) |
 | 2 | **Tampering**: fake or edited results on the public site | Someone submits made-up field numbers | Field entries land as *pending*; only an editor or admin can approve them; public results are calculated from approved entries only; edit conflicts keep both versions so nothing is overwritten silently | None |
 | 3 | **Tampering**: SQL injection or cross-site attacks | Malicious text in the inquiry form | All queries use Knex with bound values; CSRF tokens on every staff form; Helmet security headers and a content security policy; output escaped by EJS | None |
 | 4 | **Repudiation**: someone changes or exports data and denies it | A staff member exports all contacts | Audit log records who approved, edited, published, exported or changed roles, and when; the app's database user can add audit rows but **cannot edit or delete them** | None |
