@@ -71,11 +71,17 @@ app.use('/vendor/leaflet/1.9.4', express.static(path.dirname(require.resolve('le
 
 // Sessions live in PostgreSQL (through Knex) on AWS so every server behind the load balancer shares them.
 // The session cookie is httpOnly (JavaScript can't read it) and secure (HTTPS only) in production.
+// Staff stay signed in: field staff may go days without signal, and US staff use the site off and on.
+// `rolling` renews the 90-day lifetime on every request, so anyone who uses the site at least once
+// every 90 days never has to sign in again. Signing out, deactivating the account, or resetting the
+// password still ends the session at once (see the check below and routes/password-reset.js).
+const SESSION_DAYS = 90;
 const sessionOptions = {
   secret: sessionSecret || 'dev-only-secret-change-me',
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 8 },
+  rolling: true,
+  cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000 },
 };
 if (db.usingRds) {
   const { ConnectSessionKnexStore } = require('connect-session-knex');
@@ -84,7 +90,7 @@ if (db.usingRds) {
 app.use(session(sessionOptions));
 
 // Re-check the signed-in staff member on every request, so a role change or a deactivated
-// account takes effect at once instead of when the 8-hour session runs out.
+// account takes effect at once instead of when the session runs out.
 app.use(async (req, res, next) => {
   if (!req.session.user) return next();
   const fresh = await knex('staff_users').where({ user_id: req.session.user.user_id, is_active: true, approval_status: 'approved' }).first('role');
