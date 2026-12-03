@@ -49,10 +49,11 @@ captured SES requests. The Gmail evidence above comes from previously delivered 
 
 The .org registry returned no record for `solomonriseandcare-sb.org` and public DNS returned
 NXDOMAIN on December 3. Route 53 also returned `AVAILABLE` at the standard price of $16 in
-the authenticated course account. The interim custodian approved a one-year registration at $16
-and a Standard public hosted zone at $0.50/month, plus DNS queries and applicable taxes.
-Registration is nonrefundable. The initial CLI sign-ins selected the course account.
-The purchase is pending authentication to the separate personal AWS account approved for billing.
+AWS account ending in `8700`. AWS confirmed this is a standalone account that also hosts
+the INTEX deployment. The interim custodian approved billing this account for a one-year
+registration at $16 and a Standard public hosted zone at $0.50/month, plus DNS queries
+and applicable taxes. Registration is nonrefundable. The purchase is pending the
+registrant contact information.
 [Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
 1. Verify the custodian's AWS account with STS and check Route 53 availability before placing the
