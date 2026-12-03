@@ -164,7 +164,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Public pages: home, about, our work (per pillar), impact map, businesses, accountability, get involved (3 paths), contact | Done | |
 | Results calculated from approved field data, with as-of date | Done | `public_results` and `business_latest` views in `db/schema.sql` |
 | Inquiry form with every field, consent, type pre-filled from Get involved paths, source page captured | Done | |
-| Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured |
+| Contact Us general messages saved to CRM | Done | Use the General messages inbox filter; email notification is still sent when configured, and staff get a reply draft to review |
 | Spam protection, rate limiting, repeat submitters matched by email | Done | Honeypot, 5 per 15 min per IP, and a staff spam review queue |
 | Auto-reply to submitter, email to owner | Implemented | SES domain and production delivery pending |
 | Staff login and roles (admin/editor) | Done | |
@@ -179,7 +179,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | Native Android field app (Kotlin/Compose, encrypted Room/SQLCipher, WorkManager sync) | Partial | Vertical slice in `android/`: login, projects, 4 entry types, GPS, photos, consent, encrypted outbox, push sync. Pull sync, conflict UI, tombstones and remote wipe still to do |
 | Airplane-mode test (10 entries with photos, nothing lost or duplicated) | Done | Passed in an automated browser test |
 | Conflicts: both versions kept, staff choose | Partial | Server side works and re-sends no longer duplicate; the phone does not yet send `base_version` and `version` is never incremented |
-| Inquiry triage (type, pillar, value, spam, owner) and editable first replies | Done locally | Live Nova Micro generates draft replies. Staff review and email delivery handling are covered by local integration tests |
+| Inquiry triage (type, pillar, value, spam, owner) and editable first replies | Done locally | Rules classify inquiries; configured AI drafts reply wording. Staff review and send replies, including Contact Us drafts |
 | AI donor update from field data | Done locally | Live Nova Micro drafts the opening. Approved figures link to their source entries in the staff portal |
 | AI accuracy test on 30+ inquiries | Done | Evaluated rules and two live Nova models on the same 40 labeled fictional inquiries |
 | University board: open problems | Partial | Applications come through the form; rubric scoring and milestone payments not built |
@@ -201,7 +201,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 
 **Project-owned service.** Use Amazon Bedrock and `amazon.nova-micro-v1:0` in `us-east-1`. Set `AI_PROVIDER=bedrock` in Elastic Beanstalk to enable it. The AWS SDK uses the EC2 instance profile for credentials. The project account returned live responses, and IAM policy simulation allowed the existing Beanstalk role to invoke this model. The deployed app still needs configuration and a smoke test. An organization-owned direct Claude API key remains an optional alternative through `AI_PROVIDER=claude` and `AI_API_KEY`.
 
-**Provider inputs.** Get Involved classifies each inquiry inside the app. The draft request receives the resulting type and pillars, and standard reply copy chosen by the app. The raw message, giving range, contact details, beneficiary data and photos stay inside the app. The general Contact form remains a separate email workflow. For donor drafts, the provider receives topic categories, metric labels and an optional story theme. The app inserts the approved figures, project names and staff-screened story excerpt after generation.
+**Provider inputs.** Get Involved and General Contact inquiries are classified inside the app. A reply draft request receives the resulting type and pillars, and standard reply copy chosen by the app. The raw message, giving range, contact details, beneficiary data and photos stay inside the app. Contact Us messages are saved as general CRM inquiries, and staff must review and send any suggested reply. For donor drafts, the provider receives topic categories, metric labels and an optional story theme. The app inserts the approved figures, project names and staff-screened story excerpt after generation.
 
 **Triage and replies.** Open **Inquiries (CRM)**. Edit the suggested classifications and owner, and use **Spam review** to confirm or dismiss a flag. Staff corrections and edits to first replies are captured in `ai_overrides`. The form sends a fixed receipt acknowledgment. A drafted reply requires staff review and an explicit Send action. If SES or SMTP rejects the message, the draft remains available in the staff session and the inquiry stays unanswered. The local sandbox test used a verified test inbox. The live site needs domain verification, sender authentication, permission for its role to send, and SES production access for general recipients.
 

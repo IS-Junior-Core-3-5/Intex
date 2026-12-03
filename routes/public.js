@@ -362,6 +362,7 @@ router.post('/contact', formLimiter, async (req, res) => {
   if (values.message.length < 10 || values.message.length > 5000) errors.message = 'Write a message between 10 and 5,000 characters.';
   if (Object.keys(errors).length) return res.status(422).render('public/contact', { title: 'Contact us', values, errors });
 
+  const reply = await aiTriage({ inquiry_type: 'other', message: values.message, giving_range: null, pillars: [] });
   await knex.transaction(async trx => {
     const [contact] = await trx('contacts')
       .insert({
@@ -379,6 +380,8 @@ router.post('/contact', formLimiter, async (req, res) => {
       message: values.message,
       source_page: '/contact',
       consent_to_contact: true,
+      reply_source: reply.replySource,
+      ai_draft_reply: reply.draft,
     });
   });
 

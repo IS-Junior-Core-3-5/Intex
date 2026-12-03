@@ -142,6 +142,32 @@ async function run() {
   assert.equal((await signedOut.visit(inbox + '/update', { inquiry_type: 'business' })).location, '/admin/login');
   console.log('PASS rule triage and provider drafts use safe input and send only a fixed acknowledgment to the submitter');
 
+  const contactEmail = 'general-contact-ai@example.test';
+  const contactMessage = 'Could you tell me more about your programs?';
+  await visitor.visit('/contact');
+  mockProvider = () => providerJson({
+    draft: 'Thank you for reaching out. Please let us know what information would be helpful.',
+  });
+  const contactResponse = await visitor.visit('/contact', {
+    name: 'General Contact Fixture',
+    email: contactEmail,
+    message: contactMessage,
+    form_extra_trap: '',
+  });
+  assert.match(contactResponse.location, /^\/thanks\?kind=contact(?:&notification=failed)?$/);
+  const general = await knex('inquiries as i').join('contacts as c', 'c.contact_id', 'i.contact_id')
+    .where('c.email', contactEmail).first('i.*');
+  assert.equal(general.inquiry_type, 'general');
+  assert.equal(general.reply_source, 'claude');
+  assert.equal(general.ai_draft_reply, 'Thank you for reaching out. Please let us know what information would be helpful.');
+  assert.ok(!JSON.stringify(modelRequests.at(-1)).includes(contactMessage));
+  assert.match(modelRequests.at(-1).standardReply, /Thank you for contacting Solomon Rise & Care/);
+  const generalDetail = await editor.visit(`/admin/inquiries/${general.inquiry_id}`);
+  assert.match(generalDetail.html, /Drafted with Claude/);
+  assert.match(generalDetail.html, /Thank you for reaching out\. Please let us know what information would be helpful\./);
+  assert.ok(!mail.some(message => message.to === contactEmail && message.subject === 'Reply from Solomon Rise & Care'));
+  console.log('PASS Contact Us stores a provider-drafted reply for staff review without sending it automatically');
+
   const admin = await knex('staff_users').where('role', 'admin').first('user_id');
   assert.equal((await editor.visit(inbox + '/update', {
     inquiry_type: 'business', edit_pillars: 'yes', pillars: '3', staff_value: 'high', owner: admin.user_id, status: 'New',
