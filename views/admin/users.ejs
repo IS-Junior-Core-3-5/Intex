@@ -8,6 +8,7 @@
 %>
 <h1 class="staff-page-title">Users and roles</h1>
 <p class="staff-intro">Admins approve account requests, create accounts and set roles. Editors update records, review field entries, and publish. Every sign-in needs a password and a one-time code sent by email or text.</p>
+<p class="staff-actions"><a class="btn btn-primary" href="#new-user">Create user</a></p>
 
 <section class="staff-section" aria-labelledby="pending-h">
   <h2 id="pending-h">Account requests (<%= pending.length %>)</h2>
@@ -51,7 +52,7 @@
   <% if (rejected.length) { %><p class="muted">Rejected requests: <%= rejected.map(u => u.email).join(', ') %></p><% } %>
 </section>
 
-<section class="staff-section" id="new-user" aria-labelledby="new-user-h" style="max-width:560px">
+<section class="staff-section new-user-panel<%= Object.keys(errors).length ? ' is-open' : '' %>" id="new-user" aria-labelledby="new-user-h" style="max-width:560px">
   <h2 id="new-user-h">Create a user</h2>
   <p class="muted">The account is approved right away. Give the person the temporary password in person or by phone. Their first sign-in sends a code to the email or phone below.</p>
   <% if (Object.keys(errors).length) { %>
@@ -61,7 +62,7 @@
   <form method="post" action="/admin/users" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="<%= cls('full_name') %>"><label for="nu-full_name">Full name</label>
-      <input id="nu-full_name" name="full_name" required maxlength="120" value="<%= v('full_name') %>" <%- desc('full_name') %>><%- err('full_name') %></div>
+      <input type="text" id="nu-full_name" name="full_name" autocomplete="name" required maxlength="120" value="<%= v('full_name') %>" <%- desc('full_name') %>><%- err('full_name') %></div>
     <div class="<%= cls('email') %>"><label for="nu-email">Email</label>
       <input type="email" id="nu-email" name="email" required value="<%= v('email') %>" <%- desc('email') %>><%- err('email') %></div>
     <div class="<%= cls('phone') %>"><label for="nu-phone">Mobile phone <span class="hint">Needed for codes by text. Include the country code.</span></label>
@@ -72,7 +73,8 @@
       <select id="nu-role" name="role"><% ['editor', 'admin'].forEach(r => { %><option <%= values.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select><%- err('role') %></div>
     <div class="<%= cls('password') %>"><label for="nu-password">Temporary password <span class="hint">At least <%= minPassword %> characters.</span></label>
       <input type="password" id="nu-password" name="password" autocomplete="new-password" required minlength="<%= minPassword %>" <%- desc('password') %>><%- err('password') %></div>
-    <button class="btn btn-primary" type="submit">Create user</button>
+    <div class="row-actions"><button class="btn btn-primary" type="submit">Create user</button>
+      <a class="btn" href="#users-h">Cancel</a></div>
   </form>
 </section>
 <%- include('../partials/admin-footer') %>
