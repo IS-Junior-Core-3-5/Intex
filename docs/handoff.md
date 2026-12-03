@@ -33,7 +33,7 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 | **Backups**: daily automated, one restore tested before launch | Ready | Verified in AWS on 3 Dec: automated backups enabled (7 days) with daily snapshots. A point-in-time restore to a new private instance finished in about 10.5 minutes; the drill copy was then deleted. Row counts were not compared (no in-VPC shell). See [backups.md](backups.md#restore-drill-record) |
 | **Privacy**: published policy, consent on every form, only needed data | Ready | Policy published at `/privacy` (updated 3 Dec 2026: date, AI tools, storage location, retention, security). Both public forms now require a consent checkbox and store nothing without it; photo and story consent is recorded per person. SRCA still needs to confirm the retention schedule. See [privacy.md](privacy.md) |
 | **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
-| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Partial | The course sender delivers through SES. Gmail shows aligned DKIM and SPF for Amazon's return path. The SRCA-owned sender, custom MAIL FROM, DMARC, SES production access and controlled delivery evidence are pending. See [email-delivery.md](email-delivery.md). |
+| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Partial | The course SES account has production access and delivers mail. Gmail shows aligned DKIM and SPF for Amazon's return path. The new SES identity is staged. Domain registration, DNS publication and verification, and controlled delivery evidence are pending. See [email-delivery.md](email-delivery.md). |
 | **Handoff documents**: admin guide, technical README, runbook | Ready | [admin-guide.md](admin-guide.md), [../README.md](../README.md), [runbook.md](runbook.md), [developer-guide.md](developer-guide.md), [data-dictionary.md](data-dictionary.md), [api-reference.md](api-reference.md). This page and [docs/README.md](README.md) index them |
 | **Staff acceptance test** without developer help | Open | Run [staff-acceptance-test.md](staff-acceptance-test.md): publish an update, approve a field entry, export the CRM. Record sign-off below |
 
@@ -77,13 +77,13 @@ Target: **WCAG 2.2 AA**. The implementation already includes alt text, semantic 
 
 ## Email summary
 
-The deployment snapshot records SES API sending through the Beanstalk instance role in
+The live environment uses SES API sending through the Beanstalk instance role in
 `us-east-1`. Existing Gmail messages show the course sender
 `no-reply@solomonrise.3-05.is404.net`, aligned DKIM, and SPF passing for `amazonses.com`.
 Authoritative DNS shows no custom MAIL FROM records at the checked bounce name and no DMARC
 record for the course sender or its parents. Gmail showed staff notices in Inbox and a
-verification message in Spam. The AWS CLI session expired, so the current SES production
-access, identity settings and role permissions still need AWS verification.
+verification message in Spam. AWS confirms SES production access and sending are enabled in
+the course account. The Beanstalk role allows SES API sends from identities in that account.
 
 Get Involved sends a visitor acknowledgment and conditionally notifies its assigned
 staff owner. General Contact emails the configured staff inbox. Confirm whether General
@@ -102,7 +102,7 @@ SRCA must own every account and domain before sign-off. The current deployment u
 | AWS account | Deployed in account `305740358700` (course account, per `.github/workflows/verify.yml`) | Create or transfer to an SRCA-owned AWS account; move Beanstalk, RDS, Secrets Manager, SES; update IAM/OIDC role ARNs and billing |
 | Domain and DNS | Website and sender use the course subdomain under the Cloudflare-hosted `is404.net` zone | Register `solomonriseandcare-sb.org` in the interim custodian's AWS account and transfer registration and DNS to SRCA at handoff. [Domain registration and handoff](email-delivery.md#register-and-hand-off-the-domain) |
 | GitHub | `IS-Junior-Core-3-5/Intex` (course org) | Transfer the repository to an SRCA-owned org or account; enable 2FA for owners |
-| Amazon SES | Messages delivered from the course sender. The saved environment config uses the SES API. | Confirm production access and the instance role's send permission. Verify the SRCA domain in SES and configure the custom MAIL FROM before cutover. |
+| Amazon SES | The course AWS account has SES production access. The Beanstalk role has permission to send through the SES API. | Verify the SRCA domain in course SES and configure its custom MAIL FROM before cutover. Verify production access again when moving SES to SRCA's AWS account. |
 | Anthropic (optional AI) | Optional | Create under SRCA if AI triage is enabled; remove the key to disable AI |
 | Google Fonts / OpenStreetMap / Open-Meteo | Not used at runtime / free, no account | No action; fonts are self-hosted, map tiles and weather are free services |
 
@@ -112,7 +112,7 @@ Detailed cost and ownership notes: [running-costs.md](running-costs.md).
 
 | # | Item | Owner | Evidence required |
 |---|---|---|---|
-| 1 | Verify SRCA sender ownership, SES production access and role permissions, then configure DKIM, custom MAIL FROM SPF/MX and DMARC | Dev team + SRCA | Verified DNS and SES settings, approved recipient headers with `spf=pass`, `dkim=pass` and `dmarc=pass`, and Inbox or Spam placement for each tested path |
+| 1 | Register the SRCA sender and configure DKIM, custom MAIL FROM SPF/MX and DMARC | Dev team + SRCA | Verified DNS and SES settings, approved recipient headers with `spf=pass`, `dkim=pass` and `dmarc=pass`, and Inbox or Spam placement for each tested path |
 | 2 | Enable MFA end to end for every staff account | SRCA | Each staff member signs in with password + code |
 | 3 | ~~Run one RDS restore drill and record the result~~ Done 3 Dec 2026 (about 10.5 min). Remaining: compare row counts from an in-VPC shell at the next drill | Dev team | Record in [backups.md](backups.md#restore-drill-record) |
 | 4 | ~~Add a consent checkbox to the Contact form and update the privacy policy~~ Done 3 Dec 2026. Remaining: SRCA confirms the retention schedule in the policy | SRCA | Written confirmation |

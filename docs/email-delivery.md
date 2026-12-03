@@ -11,12 +11,14 @@ SPF and DKIM, DMARC, and delivered samples from the application.
 | Check | Evidence |
 |---|---|
 | Production deployment | GitHub Actions deployed `c2a082658f8861288971fccb305e6f71a480a5ce`. The public health check returned HTTP 200 and `{"status":"ok","database":"rds"}`. [Deployment job](https://github.com/IS-Junior-Core-3-5/Intex/actions/runs/47224922091/job/144677086830) |
-| Visible From | Existing Gmail messages show `no-reply@solomonrise.3-05.is404.net`. The December 2 [Beanstalk configuration snapshot](is404/beanstalk-saved-config.yml) records `EMAIL_PROVIDER=ses` and the same From address. A fresh Beanstalk API read requires AWS reauthentication. |
-| DKIM | Gmail reported `dkim=pass` for `d=solomonrise.3-05.is404.net`, which matches the visible From domain. The selector observed in the headers resolves to Amazon SES in authoritative DNS. |
-| SPF and envelope sender | Gmail reported `spf=pass` with `smtp.mailfrom` and Return-Path at `amazonses.com`. SPF therefore passes for Amazon's domain and is unaligned with the course From domain. Both TXT and MX queries for `bounce.solomonrise.3-05.is404.net` returned NXDOMAIN. |
+| Visible From | The live Beanstalk configuration uses `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1` and `MAIL_FROM=Solomon Rise & Care <no-reply@solomonrise.3-05.is404.net>`. Existing Gmail messages show that From address. |
+| DKIM | SES shows the course identity is verified, with Easy DKIM enabled and status `SUCCESS`. Gmail reported `dkim=pass` for `d=solomonrise.3-05.is404.net`, which matches the From domain. The selector observed in the headers resolves to Amazon SES in authoritative DNS. |
+| SPF and envelope sender | SES shows custom MAIL FROM `bounce.solomonrise.3-05.is404.net` in `PENDING` status with `USE_DEFAULT_VALUE`. Both TXT and MX queries for that name returned NXDOMAIN. Gmail reported `spf=pass` with `smtp.mailfrom` and Return-Path at `amazonses.com`. This SPF result is unaligned with the course From domain. |
 | DMARC | Gmail's sampled authentication headers contain no DMARC result. Authoritative TXT lookups returned NXDOMAIN for `_dmarc.solomonrise.3-05.is404.net`, `_dmarc.3-05.is404.net`, and `_dmarc.is404.net`. |
 | Course DNS | Cloudflare is authoritative for `is404.net`. The website CNAME points to the `us-east-1` Beanstalk endpoint. The proposed SRCA mail zone is separate and would be hosted in Route 53. |
-| SES account and permissions | AWS CLI profile `intex` in `us-east-1` reports an expired session. Current production access, sending status, identity and custom MAIL FROM settings, and the Beanstalk role policy are pending a fresh AWS read. Existing messages prove past delivery to the sampled inbox, which can also occur in the SES sandbox. |
+| SES account and permissions | In the course account's `us-east-1` Region, SES reports production access granted, sending enabled, and enforcement status `HEALTHY`. An IAM simulation allowed the live Beanstalk role `srca-intex-preview-web` to call `ses:SendEmail` on both sender identities. |
+| New SES identity | The identity `solomonriseandcare-sb.org` exists in the course AWS account in `us-east-1`. It is unverified with 2048-bit Easy DKIM and `bounce.solomonriseandcare-sb.org` both `PENDING`. The website still uses the course sender. |
+| Current service checks | The public `/health`, `/get-involved` and `/contact` endpoints returned HTTP 200. The five most recent reported SES account-level intervals recorded six delivery attempts with zero bounces, complaints, or rejects. These probes used GET requests and did not send controlled messages. |
 | Gmail placement | Among 12 pre-existing messages from the course sender inspected on December 3, 11 carried the Inbox label and one verification message carried the Spam label. The inbox samples included staff account notifications. These labels reflect the mailbox at inspection time. |
 
 ## What the system sends
@@ -46,11 +48,11 @@ captured SES requests. The Gmail evidence above comes from previously delivered 
 ## Register and hand off the domain
 
 The .org registry returned no record for `solomonriseandcare-sb.org` and public DNS returned
-NXDOMAIN on December 3. The interim custodian approved a one-year registration at $16 and a
-Standard public hosted zone at $0.50/month, plus DNS queries and applicable taxes.
-Registration is nonrefundable. Route 53 availability and the final price are pending
-authentication to the custodian's personal AWS account. The configured `intex` profile points
-to the separate course AWS account.
+NXDOMAIN on December 3. Route 53 also returned `AVAILABLE` at the standard price of $16 in
+the authenticated course account. The interim custodian approved a one-year registration at $16
+and a Standard public hosted zone at $0.50/month, plus DNS queries and applicable taxes.
+Registration is nonrefundable. The initial CLI sign-ins selected the course account.
+The purchase is pending authentication to the separate personal AWS account approved for billing.
 [Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
 1. Verify the custodian's AWS account with STS and check Route 53 availability before placing the
@@ -83,10 +85,9 @@ to the separate course AWS account.
    and that INTEX can publish the mail records. Record any existing MX, SPF, DKIM and DMARC
    settings, including inherited DMARC policy. Use an unused bounce subdomain and preserve any
    existing mail services.
-2. Open Amazon SES in the sending account and Region. Create or inspect a **Domain** identity for
-   the exact From domain and enable 2048-bit Easy DKIM. Publish the three DNS-only CNAMEs exactly
-   as SES provides them, including their destination suffixes. Set Custom MAIL FROM to
-   `bounce.solomonriseandcare-sb.org` and publish its MX and SPF records below.
+2. Open the staged SES identity in the course account in `us-east-1`. Check that its three
+   Easy DKIM values still match the table below. Publish all three CNAMEs, then publish MX and
+   SPF for the custom MAIL FROM name, `bounce.solomonriseandcare-sb.org`.
 3. Reuse the effective DMARC policy if it already supports the planned SPF alignment. If strict
    SPF alignment is in effect, coordinate the policy change or sender subdomain with the domain
    administrator. For a new policy, start with `p=none` and relaxed SPF and DKIM alignment.
@@ -113,14 +114,17 @@ they share the same organizational domain. [AWS custom MAIL FROM](https://docs.a
 
 | Name | Type | Value |
 |---|---|---|
-| Three selector names under `_domainkey.solomonriseandcare-sb.org` | CNAME | Three exact Easy DKIM destinations from the SES identity |
+| `iniubcdo7luo4krmmhsbhauf5iwc2pag._domainkey.solomonriseandcare-sb.org` | CNAME | `iniubcdo7luo4krmmhsbhauf5iwc2pag.dkim.amazonses.com.` |
+| `nryrnj34ymvq7g2c24aqzuuphhsq3haw._domainkey.solomonriseandcare-sb.org` | CNAME | `nryrnj34ymvq7g2c24aqzuuphhsq3haw.dkim.amazonses.com.` |
+| `c4an2ksbwpto2earic43i2u5cv2vzhi7._domainkey.solomonriseandcare-sb.org` | CNAME | `c4an2ksbwpto2earic43i2u5cv2vzhi7.dkim.amazonses.com.` |
 | `bounce.solomonriseandcare-sb.org` | MX | `10 feedback-smtp.us-east-1.amazonses.com.` |
 | `bounce.solomonriseandcare-sb.org` | TXT | `v=spf1 include:amazonses.com ~all` |
 | `_dmarc.solomonriseandcare-sb.org`, if a new record is needed | TXT | `v=DMARC1; p=none; adkim=r; aspf=r` |
 
-Record the SES setting for MX failure. **Use default MAIL FROM** preserves delivery during an
-MX failure but can fall back to Amazon's unaligned envelope sender. **Reject message** prevents
-an unaligned fallback at the cost of mail delivery until the MX is usable again.
+The new SES identity is staged with **Use default MAIL FROM** on MX failure. This preserves
+sending if the bounce MX later becomes unavailable. SES can then fall back to its own envelope
+sender, so SPF alignment would be lost until the custom MAIL FROM recovers. Confirm that the
+custom MAIL FROM is successful before switching the website's sender.
 
 ### Application settings
 
