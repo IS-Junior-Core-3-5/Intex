@@ -10,11 +10,12 @@
       <h2>From our team</h2>
       <% about.body.split(/\n+/).filter(Boolean).forEach(para => { %><p><%= para %></p><% }) %>
     <% } %>
+    <p><a href="/contact" data-page-edit-skip>Contact Us</a></p>
   </div>
   <aside>
     <div class="card">
       <h3>Legal status</h3>
-      <p><%= copy.legalStatus %> See <a href="/impact#money">Impact</a> for reports and governance documents.</p>
+      <p><%= copy.legalStatus %> See <a href="/impact#money" data-page-edit-fixed>Financial Reports &amp; Governance</a>.</p>
     </div>
     <div class="card">
       <h3>Current partners</h3>

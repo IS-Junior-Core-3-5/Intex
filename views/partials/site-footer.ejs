@@ -8,11 +8,22 @@
     </div>
     <div>
       <h2>Get involved</h2>
-      <ul><li><a href="/get-involved/donors">Ask about giving</a></li><li><a href="/get-involved/universities">Universities</a></li><li><a href="/get-involved/businesses">Businesses</a></li><li><a href="/university-projects">Student project board</a></li></ul>
+      <ul>
+        <li><a href="/get-involved/donors">Ask About Giving</a></li>
+        <li><a href="/university-projects">Explore University Projects</a></li>
+        <li><a href="/get-involved/businesses">Partner as a Business</a></li>
+      </ul>
     </div>
     <div>
       <h2>About</h2>
-      <ul><li><a href="/about">About SRCA</a></li><li><a href="/impact">Impact</a></li><li><a href="/impact#money">Where the money goes</a></li><li><a href="/privacy">Privacy policy</a></li></ul>
+      <ul>
+        <li><a href="/about">About SRCA</a></li>
+        <li><a href="/impact">Impact &amp; Accountability</a></li>
+        <li><a href="/impact#money">Financial Reports &amp; Governance</a></li>
+        <li><a href="/contact">Contact Us</a></li>
+        <li><a href="/privacy">Privacy policy</a></li>
+        <% if (!user) { %><li><a href="/admin/login">Staff Sign In</a></li><% } %>
+      </ul>
     </div>
   </div>
   <div class="wrap foot-base">© Solomon Rise &amp; Care Association</div>

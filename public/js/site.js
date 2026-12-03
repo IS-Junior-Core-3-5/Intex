@@ -20,14 +20,20 @@ document.addEventListener('DOMContentLoaded', () => {
     sessionStorage.removeItem('srca-edit-session');
   }));
   const editToggle = document.getElementById('edit-mode-toggle');
+  const pageRoot = document.querySelector('main');
+  // Fixed labels still occupy their original slots so published edits keep their keys.
+  const genericTargets = pageRoot ? [...pageRoot.querySelectorAll('.page-head,h1,h2,h3,h4,p,li,button,a,figcaption,span,img')]
+    .filter(el => !el.closest('.site-head') && !el.hasAttribute('data-page-edit-skip') &&
+      (el.classList.contains('page-head') || el.tagName === 'IMG' || (el.children.length === 0 && el.textContent.trim())))
+    .filter((el, index) => {
+      if (el.hasAttribute('data-page-edit-fixed')) return false;
+      el.dataset.pageEditKey = `element-${index}`;
+      return true;
+    }) : [];
   // Public visitors do not get the staff toolbar, but they still need the
   // published inline page values (especially image source and crop settings).
   // The editor path below adds session drafts on top of these published values.
   if (!editToggle && !/^\/(admin|field)(\/|$)/.test(location.pathname)) {
-    const pageRoot = document.querySelector('main');
-    const genericTargets = pageRoot ? [...pageRoot.querySelectorAll('.page-head,h1,h2,h3,h4,p,li,button,a,figcaption,span,img')]
-      .filter(el => !el.closest('.site-head') && (el.classList.contains('page-head') || el.tagName === 'IMG' || (el.children.length === 0 && el.textContent.trim()))) : [];
-    genericTargets.forEach((el, index) => { el.dataset.pageEditKey = `element-${index}`; });
     if (genericTargets.length) fetch(`/admin/inline-edit/page-values?path=${encodeURIComponent(location.pathname)}&preview=0`, { cache: 'no-store' })
       .then(response => response.ok ? response.json() : {}).then(values => genericTargets.forEach(el => {
         const value = values[el.dataset.pageEditKey];
@@ -100,9 +106,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
     const pagePath = location.pathname;
-    const pageRoot = document.querySelector('main');
-    const genericTargets = pageRoot ? [...pageRoot.querySelectorAll('.page-head,h1,h2,h3,h4,p,li,button,a,figcaption,span,img')]
-      .filter(el => !el.closest('.site-head') && (el.classList.contains('page-head') || el.tagName === 'IMG' || (el.children.length === 0 && el.textContent.trim()))) : [];
     const applyImageCrop = (img, zoom, x, y) => {
       img.style.setProperty('--image-zoom', zoom);
       img.style.setProperty('--crop-shift-x', `${(50 - x) * (zoom - 1)}%`);
@@ -136,8 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
       img.style.cssText += `;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;opacity:${style.opacity}!important;object-fit:${style.objectFit}!important;object-position:${style.objectPosition}!important;transform:translate(var(--crop-shift-x,0%),var(--crop-shift-y,0%)) scale(var(--image-zoom,1));transform-origin:center;`;
       return frame;
     };
-    genericTargets.forEach((el, index) => {
-      el.dataset.pageEditKey = `element-${index}`;
+    genericTargets.forEach(el => {
       el.dataset.pageEditOriginal = el.textContent;
       // Image edits are loaded from the published page values below. Keep the
       // template image hidden until that request completes so visitors never
@@ -423,38 +425,60 @@ document.addEventListener('DOMContentLoaded', () => {
     table.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; }));
   });
 
-  // Mobile menu toggle.
   const btn = document.querySelector('.menu-toggle');
   const nav = document.getElementById('site-nav');
-  if (btn && nav) btn.addEventListener('click', () => {
-    const open = nav.classList.toggle('open');
+  const dropdown = nav?.querySelector('.nav-dropdown');
+  const toggle = dropdown?.querySelector('.nav-dropdown-button');
+  const submenu = dropdown?.querySelector('.nav-dropdown-menu');
+  let openedByButton = false;
+
+  function setDropdown(open) {
+    dropdown.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open) openedByButton = false;
+  }
+
+  function setMenu(open) {
+    nav.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', String(open));
-  });
+    if (!open && toggle) setDropdown(false);
+  }
+
+  if (btn && nav) {
+    btn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+    nav.parentElement.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !nav.classList.contains('open')) return;
+      setMenu(false);
+      btn.focus();
+    });
+  }
 
   // Our work submenu: support touch, keyboard, and pointer users.
-  document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
-    const toggle = dropdown.querySelector('.nav-dropdown-button');
-    if (!toggle) return;
+  if (toggle) {
+    dropdown.classList.add('disclosure-ready');
     toggle.addEventListener('click', () => {
-      const open = dropdown.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', String(open));
+      openedByButton = !dropdown.classList.contains('open');
+      setDropdown(openedByButton);
+    });
+    dropdown.querySelector('.nav-dropdown-label a').addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse' && matchMedia('(min-width: 1024px)').matches) setDropdown(true);
+    });
+    dropdown.addEventListener('pointerleave', () => {
+      if (!openedByButton && !submenu.contains(document.activeElement)) setDropdown(false);
+    });
+    dropdown.addEventListener('focusout', event => {
+      if (!dropdown.contains(event.relatedTarget)) setDropdown(false);
     });
     dropdown.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
-        dropdown.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.focus();
-      }
+      if (event.key !== 'Escape' || !dropdown.classList.contains('open')) return;
+      event.stopPropagation();
+      setDropdown(false);
+      toggle.focus();
     });
-  });
-  document.addEventListener('click', event => {
-    document.querySelectorAll('.nav-dropdown.open').forEach(dropdown => {
-      if (!dropdown.contains(event.target)) {
-        dropdown.classList.remove('open');
-        dropdown.querySelector('.nav-dropdown-button')?.setAttribute('aria-expanded', 'false');
-      }
+    document.addEventListener('click', event => {
+      if (!dropdown.contains(event.target)) setDropdown(false);
     });
-  });
+  }
 
   // Inquiry form: only show fields that apply to the chosen inquiry type.
   const form = document.querySelector('[data-inquiry-form]');

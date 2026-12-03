@@ -3,41 +3,56 @@
 <a class="skip" href="#main">Skip to content</a>
 <%
   const publicSite = !path.startsWith('/admin') && path !== '/field';
-  const staffHref = user && user.role === 'admin' ? '/#site-admin-toolbar' : '/admin/login';
-  const staffLabel = user && user.role === 'admin' ? 'Admin menu' : 'Staff sign in';
+  const isAdmin = user?.role === 'admin';
+  const staffHref = isAdmin ? '/#site-admin-toolbar' : '/admin/login';
+  const staffLabel = isAdmin ? 'Admin menu' : 'Staff sign in';
+  const navPath = path === '/' ? path : path.replace(/\/$/, '');
+  const current = url => navPath === url ? 'aria-current="page"' : '';
+  const activeWork = navPath.startsWith('/our-work/') || navPath === '/businesses';
+  const activeInvolvement = navPath.startsWith('/get-involved/') || navPath === '/university-projects';
+  const workPages = publicSite
+    ? [['education', 'Education'], ['basic-needs', 'Water & Shelter'], ['jobs', 'Job Creation']]
+    : Object.entries(pillarPages).filter(([, page]) => page.name).map(([slug, page]) => [slug, page.name]);
 %>
 <header class="site-head<%= publicSite ? ' public-head' : '' %><%= user && ['admin', 'editor'].includes(user.role) ? ' has-admin-toolbar' : '' %><%= user && user.role === 'admin' && (path.startsWith('/admin') || path === '/field') ? ' admin-shell' : '' %>">
   <div class="wrap bar">
-    <a class="brand" href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>
+    <a class="brand" href="/">
       <img class="brand-logo" src="/img/srca-logo-lockup.svg" alt="Solomon Rise and Care">
     </a>
     <button class="btn btn-small btn-light menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
-        <li><a href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>Home</a></li>
-        <li><a href="/about" <%- path.startsWith('/about') ? 'aria-current="page"' : '' %>>About</a></li>
+        <li><a href="/" <%- current('/') %>>Home</a></li>
+        <% if (!publicSite) { %>
+          <li><a href="/about" <%- current('/about') %>>About</a></li>
+        <% } %>
         <li class="nav-dropdown">
           <div class="nav-dropdown-label">
-            <a href="/our-work" <%- path.startsWith('/our-work') ? 'aria-current="page"' : '' %>>Our work</a>
-            <button class="nav-dropdown-button" type="button" aria-expanded="false" aria-controls="work-submenu" aria-label="Show Our work pages"><span class="nav-dropdown-caret" aria-hidden="true"></span></button>
+            <a href="/our-work" <%- current('/our-work') %><% if (activeWork) { %> class="nav-section-active"<% } %>>Our Work</a>
+            <button class="nav-dropdown-button" type="button" aria-expanded="false" aria-controls="work-submenu" aria-label="Our Work pages"><span class="nav-dropdown-caret" aria-hidden="true"></span></button>
           </div>
           <ul class="nav-dropdown-menu" id="work-submenu">
-            <% Object.entries(pillarPages).forEach(([slug, p]) => { if (!p.name) return; const url = '/our-work/' + slug; %>
-              <li><a href="<%= url %>" <%- path === url ? 'aria-current="page"' : '' %>><%= p.name %></a></li>
+            <% workPages.forEach(([slug, name]) => { const url = '/our-work/' + slug; %>
+              <li><a href="<%= url %>" <%- current(url) %>><%= name %></a></li>
             <% }) %>
           </ul>
         </li>
-        <li><a href="/businesses" <%- path.startsWith('/businesses') ? 'aria-current="page"' : '' %>>Businesses</a></li>
-        <li><a href="/impact" <%- path.startsWith('/impact') ? 'aria-current="page"' : '' %>>Impact</a></li>
-        <li><a href="/contact" <%- path.startsWith('/contact') ? 'aria-current="page"' : '' %>>Contact</a></li>
-        <% if (publicSite) { %><li class="nav-mobile-involve"><a href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a></li><% } %>
-<% if (!user || user.role === 'admin') { %>        <li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
+        <% if (!publicSite) { %><li><a href="/businesses" <%- current('/businesses') %>>Businesses</a></li><% } %>
+        <li><a href="/impact" <%- current('/impact') %>><%= publicSite ? 'Impact & Accountability' : 'Impact' %></a></li>
+        <% if (publicSite) { %>
+          <li><a href="/about" <%- current('/about') %>>About</a></li>
+          <li class="nav-involve"><a class="btn btn-small btn-ochre<%= activeInvolvement ? ' nav-section-active' : '' %>" href="/get-involved" <%- current('/get-involved') %>>Get Involved</a></li>
+        <% } %>
+        <li><a href="/contact" <%- current('/contact') %>>Contact</a></li>
+        <% if (isAdmin || (!user && !publicSite)) { %><li class="nav-staff"><a href="<%= staffHref %>"><%= staffLabel %></a></li><% } %>
       </ul>
     </nav>
-    <div class="head-actions">
-<% if (!user || user.role === 'admin') { %>      <a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
-      <a class="btn btn-small btn-ochre" href="/get-involved" <%- path === '/get-involved' ? 'aria-current="page"' : '' %>>Get involved</a>
-    </div>
+    <% if (isAdmin || !publicSite) { %>
+      <div class="head-actions">
+        <% if (isAdmin || !user) { %><a class="btn btn-small btn-outline-light" href="<%= staffHref %>"><%= staffLabel %></a><% } %>
+        <% if (!publicSite) { %><a class="btn btn-small btn-ochre" href="/get-involved" <%- current('/get-involved') %>>Get involved</a><% } %>
+      </div>
+    <% } %>
   </div>
   <% if (user && ['admin', 'editor'].includes(user.role)) { %>
   <div class="site-admin-toolbar" id="site-admin-toolbar">

@@ -46,7 +46,7 @@ function renderPublishedImages(html, values) {
     return false;
   };
   const targets = tokens.filter(node => {
-    if (!hasMainAncestor(node) || hasSiteHeadAncestor(node)) return false;
+    if (!hasMainAncestor(node) || hasSiteHeadAncestor(node) || /\sdata-page-edit-skip(?=\s|>|=)/i.test(node.raw)) return false;
     const classes = node.raw.match(/\bclass\s*=\s*("([^"]*)"|'([^']*)')/i);
     const isPageHead = /(?:^|\s)page-head(?:\s|$)/.test(classes?.[2] ?? classes?.[3] ?? '');
     if (!isPageHead && !targetTags.has(node.tag)) return false;

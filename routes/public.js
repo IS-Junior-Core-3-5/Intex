@@ -186,7 +186,7 @@ router.get('/impact', async (req, res) => {
     const boundary = line.lastIndexOf('|');
     return [line.slice(0, boundary).trim(), Number(line.slice(boundary + 1))];
   });
-  res.render('public/impact', { title: 'Impact', projects, filter, r, mapCopy, moneyCopy, breakdown });
+  res.render('public/impact', { title: 'Impact & Accountability', projects, filter, r, mapCopy, moneyCopy, breakdown });
 });
 
 // Old addresses keep working.
@@ -251,7 +251,7 @@ async function involvedContent() {
 router.get('/get-involved', async (req, res) => {
   const type = TYPES.includes(req.query.type) ? req.query.type : '';
   res.render('public/involved', {
-    title: 'Get involved', ...await involvedContent(), active: null,
+    title: 'Get Involved', ...await involvedContent(), active: null,
     values: { inquiry_type: type, source_page: '/get-involved', pillars: [], support: [] },
     errors: {}, pillars: await pillars(), ...formMeta,
   });
@@ -319,7 +319,7 @@ router.post('/get-involved', formLimiter, async (req, res) => {
     const sourceParts = String(v.source_page || '/get-involved').split('/').filter(Boolean);
     const active = sourceParts[0] === 'get-involved' && Object.prototype.hasOwnProperty.call(paths, sourceParts[1]) ? sourceParts[1] : null;
     return res.status(422).render('public/involved', {
-      title: active ? paths[active].title : 'Get involved', copy, paths, active, values: v, errors,
+      title: active ? paths[active].title : 'Get Involved', copy, paths, active, values: v, errors,
       pillars: allPillars, ...formMeta,
     });
   }
