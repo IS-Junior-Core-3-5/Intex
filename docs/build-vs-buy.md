@@ -40,7 +40,7 @@ SR&C asked us to compare building, configuring an existing tool, and buying one 
 | Configure | **Amazon SES** (SMTP) | About $0.10 per 1,000 emails; the free tier covers low volume from AWS | AWS runs it; we only keep DNS records (SPF, DKIM, DMARC) correct | Sends from SR&C's own domain, in the same AWS account as the site |
 | Buy | SendGrid, Mailgun, Postmark | Free tiers, then $15–$20+/month | Vendor runs it | Works, but adds another account and bill outside AWS |
 
-**Recommendation: configure Amazon SES.** It's the cheapest reliable option and sits in the AWS account SR&C already owns. The app sends through standard SMTP (nodemailer), so switching to SendGrid or Postmark later only means changing `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS`. Text-message sign-in codes use **Twilio** (pay per message) for the same reason: no phone hardware to run, and it's optional (staff can use email codes).
+**Recommendation: configure Amazon SES.** It's the cheapest reliable option and sits in the AWS account SR&C already owns. The app sends through standard SMTP (nodemailer), so switching to SendGrid or Postmark later only means changing `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS`. Sign-in codes also go by email, so there is no text-message service to pay for or maintain.
 
 Setup steps, DNS records and delivery testing: [email-delivery.md](email-delivery.md). Every paid service and the monthly estimate: [running-costs.md](running-costs.md).
 

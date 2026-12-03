@@ -22,7 +22,6 @@ The estimate assumes the deployment in this repository: one Beanstalk app server
 | Amazon SES | Sign-in codes, auto-replies, notifications | Pay per 1,000 emails | <$0.01 |
 | **Baseline total** | | **One app server** | **≈ $59–$70** |
 | Second EC2 + extra load-balancer capacity | Higher availability | Two app servers | **≈ $79–$90** |
-| Twilio (optional) | SMS sign-in codes | Number + per-message fees | ≈ $1–$2 + messages |
 | Anthropic (optional) | AI inquiry triage and draft replies | Per inquiry | <$1 |
 | Domain name | SRCA's public address | Annual registration, ~$10–$20/year | ≈ $1–$2 |
 | **Total with optional services** | | **One app server, email codes** | **≈ $61–$73** |
@@ -33,7 +32,6 @@ Notes:
   Two app servers match its $79–$90/month figure.
 - SES is effectively free at SRCA's volume; the free tier covers 3,000 message charges per month
   for the first 12 months, then $0.10 per 1,000 emails.
-- Twilio's number rental and per-message price vary by country. Email codes avoid this cost entirely.
 - The domain and TLS certificate are the only costs that are not purely AWS; ACM certificates are free.
 - Excluded: staff time, developer maintenance, taxes, and unusual data-transfer spikes.
 
@@ -46,10 +44,9 @@ Before sign-off, SRCA should record the ceiling it is approving in [handoff.md](
 If the ceiling is lower, these are the levers, in order:
 
 1. Keep **one** app server (saves about $14/month).
-2. Use **email codes only** and skip Twilio (saves about $1–$2/month plus messages).
-3. Leave AI triage off (saves under $1/month; keyword rules still work).
-4. Reduce CloudWatch log retention.
-5. Do **not** add AWS WAF (saves about $5+/month, at the cost of less flood protection).
+2. Leave AI triage off (saves under $1/month; keyword rules still work).
+3. Reduce CloudWatch log retention.
+4. Do **not** add AWS WAF (saves about $5+/month, at the cost of less flood protection).
 
 If the ceiling allows more, the first upgrade should be **Multi-AZ RDS** (roughly doubles the
 database line) for faster recovery, then a second app server.
@@ -72,7 +69,6 @@ SRCA must own and pay for every account. The current deployment sits in course i
 | Domain / DNS | Course subdomain `3-05.is404.net` | Register or transfer an SRCA domain; add ACM certificate, Route 53 records; update `MAIL_FROM` |
 | GitHub | `IS-Junior-Core-3-5/Intex` | Transfer to an SRCA-owned organization; enable 2FA and branch protection |
 | Amazon SES | In the AWS account | Verify the SRCA domain and request production access |
-| Twilio | Not created | Create under SRCA only if SMS codes are required |
 | Anthropic | Not created | Create under SRCA only if AI features are enabled |
 | Billing | Course account | Add the SRCA payment method and budget alerts (for example at 50%, 80% and 100% of the agreed ceiling) |
 

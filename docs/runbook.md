@@ -23,7 +23,7 @@ Step-by-step fixes for whoever looks after the system. All AWS work is in **N. V
 |---|---|
 | **502 Bad Gateway** | Beanstalk → **Events**, then **Logs → Request last 100 lines**. Read `web.stdout.log` and the nginx error log. Usually the app failed to start: a missing setting, or a bad release. Redeploy the last good version (task 4). |
 | **503 from /health** | The app can't reach the database. Check RDS status is **Available**, the database security group still allows port 5432 from the app security group, and the Secrets Manager values are correct. |
-| Sign-in codes don't arrive | Check `SMTP_*` settings in Beanstalk environment properties. If SES is in sandbox mode, it only sends to verified addresses. For texts, check `TWILIO_*` settings and the Twilio balance. |
+| Sign-in codes don't arrive | Check `SMTP_*` settings in Beanstalk environment properties. If SES is in sandbox mode, it only sends to verified addresses. |
 | Emails go to spam | Check the SPF, DKIM and DMARC DNS records for the sending domain (task 7). |
 
 ## 3. Deploy an update
@@ -49,7 +49,7 @@ Beanstalk → **Application versions** → select the previous working version �
 
 ## 6. Add, remove or reset a staff account
 
-- **Normal way:** an admin uses **Users** in the staff site (approve, add, change role, turn off).
+- **Normal way:** an admin uses **Users** in the staff site (approve, add, edit details, change role, turn off).
 - **No admin can sign in:** from a computer with the code and database access:
   `npm run db:create-admin -- person@example.org "Full Name" admin`
 
@@ -76,9 +76,8 @@ Set `AI_PROVIDER=bedrock` in Beanstalk to enable Nova Micro for first-reply word
 |---|---|
 | AWS (EC2, load balancer, RDS, IPs, Secrets Manager) | $59–$70/month with one app server; $79–$90 with two |
 | Amazon SES email | About $0.10 per 1,000 emails |
-| Twilio texts (optional) | A phone number plus a few cents per text (international texts cost more) |
 | Anthropic AI (optional) | Under $1/month at current inquiry volume (about $0.001 per inquiry) |
 | Domain name | About $10–$20/year for SR&C's own domain |
 | OpenStreetMap map tiles, Open-Meteo weather | Free |
 
-Check **AWS Billing → Bills** monthly. SR&C should own the AWS, GitHub, Twilio, Anthropic and domain accounts.
+Check **AWS Billing → Bills** monthly. SR&C should own the AWS, GitHub, Anthropic and domain accounts.
