@@ -18,7 +18,7 @@
     <p class="notice"><b>BYU email addresses (@byu.edu) won't work.</b> BYU's email system blocks our sign-in codes. Use a personal email, like Gmail, for your staff account.</p>
   <% } %>
   <% if (user) { %>
-    <p class="notice">Signed in as <b><%= user.full_name %></b> (<%= roleLabel(user.role) %>). <% if (user.role === 'field') { %><a href="/field">Open the field app</a>.<% } else { %><a href="<%= user.role === 'admin' ? '/' : '/admin' %>">Go to staff workspace</a>.<% } %></p>
+    <p class="notice">Signed in as <b><%= user.full_name %></b> (<%= user.role %>). <a href="<%= user.role === 'admin' ? '/' : '/admin' %>">Go to staff workspace</a>.</p>
     <form method="post" action="/admin/logout">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <button class="btn btn-primary" type="submit" style="width:100%">Sign out</button>

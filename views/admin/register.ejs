@@ -30,6 +30,11 @@
       <input type="email" id="email" name="email" autocomplete="email" required value="<%= v('email') %>" <%- desc('email') %>>
       <%- err('email') %>
     </div>
+    <div class="<%= cls('phone') %>">
+      <label for="phone">Mobile phone <span class="hint">Optional. Include the country code, like +677 7412345.</span></label>
+      <input type="tel" id="phone" name="phone" autocomplete="tel" value="<%= v('phone') %>" <%- desc('phone') %>>
+      <%- err('phone') %>
+    </div>
     <div class="<%= cls('password') %>">
       <label for="password">Password <span class="hint">At least <%= minPassword %> characters. A short sentence works well.</span></label>
       <input type="password" id="password" name="password" autocomplete="new-password" required minlength="<%= minPassword %>" <%- desc('password') %>>
