@@ -3,7 +3,7 @@
 Documentation for the Solomon Rise & Care Association (SRCA) website, staff tools and field app.
 Written for the handoff from the INTEX team to SRCA.
 
-**Source revision:** `5e87637` (`main`) · **Last reviewed:** 2 December 2026
+**Source revision:** `main` · **Last reviewed:** 3 December 2026
 
 ## Start here
 
@@ -12,7 +12,8 @@ Written for the handoff from the INTEX team to SRCA.
 | [Handoff and readiness](handoff.md) | SRCA leadership, incoming maintainer | What is ready, what is still open, ownership, sign-off criteria |
 | [Admin guide](admin-guide.md) | SRCA staff | Day-to-day use: sign-in, CRM, field review, consent, page editing, users |
 | [Runbook](runbook.md) | Whoever operates the system | Health checks, deploys, rollback, database restore, email, secrets |
-| [Technical README](../README.md) | Developers | Local setup, folder map, deployment, configuration, test commands |
+| [Technical README](../README.md) | Developers | Local setup, folder map, deployment, configuration, test commands, and a table of every project deliverable |
+| [IS 404 infrastructure handoff](is404/README.md) | Customer IT, graders | AWS architecture, traffic flow, health checks, database roles, costs, evidence, VPC CloudFormation |
 
 ## For developers
 
@@ -38,6 +39,7 @@ Written for the handoff from the INTEX team to SRCA.
 | [Threat model](threat-model.md) | Assets, STRIDE-style threats, controls and remaining risks |
 | [Privacy](privacy.md) | Data inventory, consent, minimisation, cookies, third parties and rights |
 | [Accessibility](accessibility.md) | WCAG 2.2 AA implementation evidence, gaps and test plan |
+| [AI disclosure](ai-disclosure.md) | Which AI tools the team used to build the project, and what the team did itself |
 
 ## Architecture and data
 
