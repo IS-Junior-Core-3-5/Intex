@@ -3,7 +3,7 @@
   <h1 style="font-size:32px"><%= purpose === 'signup' ? 'Confirm your account' : 'Enter your code' %></h1>
   <p class="muted">We sent a 6-digit code to your <b><%= sentTo %></b>. It expires in 10 minutes.</p>
   <% if (devCode) { %>
-    <p class="notice">Test mode: email and text aren't set up on this server, so the code is <b><%= devCode %></b>. This never shows in production.</p>
+    <p class="notice">Test mode: email isn't set up on this server, so the code is <b><%= devCode %></b>. This never shows in production.</p>
   <% } %>
   <% if (error) { %>
     <div class="error-summary" role="alert" tabindex="-1"><p style="margin:0;font-weight:700"><a href="#code"><%= error %></a></p></div>
