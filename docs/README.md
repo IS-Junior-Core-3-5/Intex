@@ -5,6 +5,15 @@ Written for the handoff from the INTEX team to SRCA.
 
 **Source revision:** `main` · **Last reviewed:** 3 December 2026
 
+## For graders
+
+| Document | What it covers |
+|---|---|
+| [Where each requirement is](../README.md#for-graders-where-each-requirement-is) | INTEX brief, IS 401, 402, 403 and 404, each mapped to a file or page |
+| [AI disclosure](ai-disclosure.md) | Which AI tools the team used, and what the team did itself |
+| [IS 403 guide](is403.md) | Landing page, login, metric, cookies, external API and comments, with file locations |
+| [IS 404 handoff](is404/README.md) | AWS architecture, evidence, roles, costs |
+
 ## Start here
 
 | Document | Audience | What it covers |
