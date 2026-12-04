@@ -16,7 +16,7 @@ Bedrock for inquiry triage, reply drafts and donor updates) is described in the 
 | Jason Marks (Product Owner) | Claude (Anthropic), credited as co-author on 81 commits | Drafting and reviewing code for staff accounts, two-step sign-in, account approval and forgot password; deployment checks; documentation (handoff, runbook, threat model, backups, IS 404 handoff); the ERD image; the RDS restore drill |
 | Jack Mair | OpenAI Codex (`codex/` branches) | AI features (Bedrock triage, reply drafts, donor updates), email branding, public navigation, DevOps scripts and the evaluation fixtures (see the README's development disclosure) |
 | Brinley Gregory (Scrum Master) | GitHub Copilot, credited as co-author on 9 commits | Admin edit mode, the live image-edit preview, removing the viewer role, saving Contact Us messages to the CRM |
-| Andrew Gardner | Opencode, Jan AI | Jan helped with drafting PRDs and build prompts, Opencode assisted with development in the android app and site |
+| Andrew Gardner | Opencode, Jan AI | Jan helped with drafting PRDs and build prompts, Opencode assisted with development in the android app and site 'Note: Neither AI tool appears in the repository history as they just commit under Andrews account' |
 
 ## What the team did itself
 
