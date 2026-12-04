@@ -34,6 +34,12 @@ Gmail DMARC: pass, header.from solomonriseandcare-sb.org
 Placement: Inbox
 ```
 
+The approved General Contact test `INTEX-DLV-20261203-1705` was submitted through a normal
+form session. It returned `/thanks?kind=contact`, which indicates the CRM save succeeded and
+the mail provider accepted the staff notification. The saved test inquiry was also confirmed
+in the staff CRM. Recipient headers and Inbox or Spam placement for that staff mailbox are
+pending inspection. No General Contact visitor acknowledgment was added.
+
 Before cutover, 11 of 12 sampled course-sender messages carried Gmail's Inbox label.
 One verification message carried the Spam label. The new sender's result covers the one
 staff login sample. Gmail's placement can vary across messages and recipients.
