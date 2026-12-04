@@ -1,47 +1,93 @@
-# Intex
-Solomon Rise & Care Association (SRCA): BYU Fall 2026 INTEX project.
+# Solomon Rise & Care (SRCA) website
 
-## Team (Section 3, Group 5)
-- Jason Marks: Product Owner
-- Brinley Gregory: Scrum Master
-- Andrew Gardner: Developer
-- Jack Mair: Developer
+BYU INTEX Fall 2026 · Section 3, Group 5 · built for the Solomon Rise & Care Association, a non-profit in the Solomon Islands.
 
-## Live Site Deployed on AWS
-- https://solomonrise.3-05.is404.net/
+**[Live site](https://solomonrise.3-05.is404.net/)** ·
+**[AI disclosure](docs/ai-disclosure.md)** ·
+**[All documentation](docs/README.md)** ·
+**[Handoff to SRCA](docs/handoff.md)** ·
+[Trello](https://trello.com/b/Mx27rQ4D/intex) ·
+[FigJam](https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD)
 
-## Project links
-- Trello: https://trello.com/b/Mx27rQ4D/intex
-- FigJam: https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD
-
-## Project deliverables
-
-Every document the INTEX brief and the four classes ask for, in one place.
-
-| Requirement | Where it is |
+| Team | Role |
 |---|---|
-| **Finished website** | <https://solomonrise.3-05.is404.net/> |
-| **IS 401** Scrum, FigJam board, Trello backlog and burndown | [FigJam](https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD), [Trello](https://trello.com/b/Mx27rQ4D/intex) |
-| **IS 402** 3NF normalization (one step per tab, surrogate keys) | [`docs/database/intex_database.xlsx`](docs/database/intex_database.xlsx) |
-| **IS 402** ERD (fields, types, relationships, cardinality, optionality) | [`docs/database/erd.md`](docs/database/erd.md), [`intex_erd.png`](intex_erd.png) |
-| **IS 402** SQL script that creates and populates the database | [`db/schema.sql`](db/schema.sql), [`db/seed.sql`](db/seed.sql), [`db/roles.sql`](db/roles.sql), [`db/migrations/`](db/migrations/) |
-| **IS 403** landing page, login, metric for signed-in users, cookies, external API, commented code | This repository; see [Requirements status](#requirements-status) |
-| **IS 404** infrastructure handoff (URL, saved configuration, CloudShell output, RDS screenshot, merged PR, security / reliability / scalability, diagram, traffic flow, health checks, roles and grants, cost estimate) | [`docs/is404/`](docs/is404/README.md) |
-| **IS 404** extra credit: VPC as code | [`tools/devops/production/vpc.yml`](tools/devops/production/vpc.yml) |
-| **Client handoff**: readiness, open items, ownership, sign-off | [`docs/handoff.md`](docs/handoff.md) |
-| Admin guide, technical README, runbook | [`docs/admin-guide.md`](docs/admin-guide.md), this README, [`docs/runbook.md`](docs/runbook.md) |
-| Build vs. buy, running costs | [`docs/build-vs-buy.md`](docs/build-vs-buy.md), [`docs/running-costs.md`](docs/running-costs.md) |
-| Security and threat model | [`docs/threat-model.md`](docs/threat-model.md), [`docs/handoff.md#security-controls`](docs/handoff.md#security-controls) |
+| Jason Marks | Product Owner, developer |
+| Brinley Gregory | Scrum Master, developer |
+| Andrew Gardner | Developer |
+| Jack Mair | Developer |
+
+## Contents
+
+1. [For graders: where each requirement is](#for-graders-where-each-requirement-is)
+2. [What this is](#what-this-is)
+3. [Run it on your laptop](#run-it-on-your-laptop-2-minutes)
+4. [Folder map](#folder-map-where-to-change-things)
+5. [Deploy to AWS](#deploy-to-aws-elastic-beanstalk--rds) and [check a deployment](#checking-a-deployment)
+6. [Requirements status](#requirements-status) (done, partial, not yet)
+7. [AI features](#ai-features) (how the website itself uses AI)
+8. [Testing](#testing)
+9. [Handoff documents](#handoff)
+
+## For graders: where each requirement is
+
+**Signing in:** use the grader login you were given. It is an admin account and goes straight in, with no emailed code.
+After signing in, **Overview** (the first link in the staff menu) shows the staff metrics and the external API.
+
+### INTEX brief (client requirements)
+
+| Requirement | Where |
+|---|---|
+| Finished website | <https://solomonrise.3-05.is404.net/> |
+| **AI disclosure statement** | [`docs/ai-disclosure.md`](docs/ai-disclosure.md) |
+| AI features: service, data sent, cost, outage behavior, accuracy test (40 inquiries) | [AI features](#ai-features) below |
+| Build vs. buy | [`docs/build-vs-buy.md`](docs/build-vs-buy.md) |
+| Running costs | [`docs/running-costs.md`](docs/running-costs.md) |
+| Security and threat model | [`docs/threat-model.md`](docs/threat-model.md) |
 | Backups and tested restore | [`docs/backups.md`](docs/backups.md) |
-| Privacy policy (published) and privacy notes | <https://solomonrise.3-05.is404.net/privacy>, [`docs/privacy.md`](docs/privacy.md) |
+| Privacy policy | [Published policy](https://solomonrise.3-05.is404.net/privacy), [`docs/privacy.md`](docs/privacy.md) |
 | Accessibility (WCAG 2.2 AA) | [`docs/accessibility.md`](docs/accessibility.md) |
-| Email delivery (SES, SPF/DKIM/DMARC) | [`docs/email-delivery.md`](docs/email-delivery.md) |
-| AI features: service, data sent, monthly cost, outage behavior, accuracy test on 30+ inquiries | [AI features](#ai-features) below |
-| AI disclosure statement | [`docs/ai-disclosure.md`](docs/ai-disclosure.md) |
-| Staff acceptance test | [`docs/staff-acceptance-test.md`](docs/staff-acceptance-test.md) |
+| Email delivery (SPF, DKIM, DMARC) | [`docs/email-delivery.md`](docs/email-delivery.md) |
+| Handoff: admin guide, technical README, runbook | [`docs/admin-guide.md`](docs/admin-guide.md), this README, [`docs/runbook.md`](docs/runbook.md) |
+| Staff sign-off test | [`docs/staff-acceptance-test.md`](docs/staff-acceptance-test.md) |
+| Logo and brand files | [`branding/`](branding/) (download link at the [end of this README](#branding-handoff)) |
+
+### IS 401: Project management and design
+
+| Requirement | Where |
+|---|---|
+| FigJam board (daily sections, problem/solution matrix) | [FigJam](https://www.figma.com/board/Yx5aFXlEKdau12bfBdq7nD) |
+| Trello backlog, burndown, time tracking | [Trello](https://trello.com/b/Mx27rQ4D/intex) |
 | Architecture and data-flow diagrams | [`docs/architecture/`](docs/architecture/README.md) |
-| Developer guide, data dictionary, API reference | [`docs/developer-guide.md`](docs/developer-guide.md), [`docs/data-dictionary.md`](docs/data-dictionary.md), [`docs/api-reference.md`](docs/api-reference.md) |
-| All documentation by audience | [`docs/README.md`](docs/README.md) |
+
+### IS 402: Database
+
+| Requirement | Where |
+|---|---|
+| Normalization to 3NF, one step per tab, surrogate keys | [`docs/database/intex_database.xlsx`](docs/database/intex_database.xlsx) |
+| ERD (fields, types, relationships, cardinality, optionality) | [`docs/database/erd.md`](docs/database/erd.md), [`intex_erd.png`](intex_erd.png) |
+| SQL script that creates and populates the database | [`db/schema.sql`](db/schema.sql), [`db/seed.sql`](db/seed.sql), [`db/roles.sql`](db/roles.sql), [`db/migrations/`](db/migrations/) |
+| Every table and column explained | [`docs/data-dictionary.md`](docs/data-dictionary.md) |
+
+### IS 403: Business programming
+
+Full guide with file locations: **[`docs/is403.md`](docs/is403.md)**.
+
+| Requirement | Where |
+|---|---|
+| Professional public landing page | [`views/public/home.ejs`](views/public/home.ejs) |
+| Login that controls access to staff features | [`routes/admin.js`](routes/admin.js), [`src/auth.js`](src/auth.js) |
+| Meaningful metric for logged-in users | Overview page: [`views/admin/overview.ejs`](views/admin/overview.ejs) |
+| Cookies | Session cookie in [`index.js`](index.js); CRM filter cookie in [`routes/admin.js`](routes/admin.js) |
+| External API | Open-Meteo weather in [`src/services.js`](src/services.js) |
+| Comments that explain decisions | Every source file starts with one |
+
+### IS 404: Infrastructure
+
+| Requirement | Where |
+|---|---|
+| Infrastructure handoff (PDF and text) | [`docs/is404/`](docs/is404/README.md) |
+| Beanstalk saved configuration | [`docs/is404/beanstalk-saved-config.yml`](docs/is404/beanstalk-saved-config.yml) |
+| Extra credit: VPC as CloudFormation | [`tools/devops/production/vpc.yml`](tools/devops/production/vpc.yml) |
 
 ---
 
@@ -130,6 +176,7 @@ docs/accessibility.md WCAG 2.2 AA evidence, gaps and the audit plan
 docs/staff-acceptance-test.md  The three tasks staff complete before sign-off
 docs/is404/           IS 404 infrastructure handoff (PDF + text), Beanstalk saved configuration, AWS evidence
 docs/ai-disclosure.md How the team used AI tools while building the project
+docs/is403.md         IS 403 requirements mapped to files (also in the submitted zip)
 tools/devops/production/vpc.yml  VPC as CloudFormation (IS 404 extra credit)
 docs/database/erd.md  ERD generated from schema.sql (24 tables), verified to match production RDS
 intex_erd.png         Original ERD from Nov 30 (23 tables; superseded by docs/database/erd.md)
