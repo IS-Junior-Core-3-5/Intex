@@ -2,24 +2,41 @@
 
 ## Production status
 
-**Partial as of December 3, 2026.** The course deployment delivers email through Amazon SES.
-Route 53 registered `solomonriseandcare-sb.org` in the interim custodian's AWS account.
-The custodian will hand off registration and DNS to SRCA later. The registrant email
-is verified. Completion requires a verified SRCA sender, aligned SPF and DKIM, DMARC,
-and delivered samples from the application.
+**Sender live as of December 3, 2026.** The website sends through Amazon SES as
+`no-reply@solomonriseandcare-sb.org`. Gmail received a staff sign-in code in Inbox with SPF,
+DKIM, and DMARC passing. Controlled delivery checks for Get Involved and General Contact
+are pending recipient approval. Registration and DNS are held in the interim custodian's
+AWS account for later handoff to SRCA.
 
 | Check | Evidence |
 |---|---|
-| Production deployment | Beanstalk reports `ec0fed1e5f84751fe71676886b0083663a4864e6` running with health `Green`. This release changes only the README compared with the application revision tested below. The public health check returned HTTP 200 and `{"status":"ok","database":"rds"}`. [Deployment run](https://github.com/IS-Junior-Core-3-5/Intex/actions/runs/47228675373) |
-| Visible From | The live Beanstalk configuration uses `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1` and `MAIL_FROM=Solomon Rise & Care <no-reply@solomonrise.3-05.is404.net>`. Existing Gmail messages show that From address. |
-| DKIM | SES shows the course identity is verified, with Easy DKIM enabled and status `SUCCESS`. Gmail reported `dkim=pass` for `d=solomonrise.3-05.is404.net`, which matches the From domain. The selector observed in the headers resolves to Amazon SES in authoritative DNS. |
-| SPF and envelope sender | SES shows custom MAIL FROM `bounce.solomonrise.3-05.is404.net` in `PENDING` status with `USE_DEFAULT_VALUE`. Both TXT and MX queries for that name returned NXDOMAIN. Gmail reported `spf=pass` with `smtp.mailfrom` and Return-Path at `amazonses.com`. This SPF result is unaligned with the course From domain. |
-| DMARC | Gmail's sampled authentication headers contain no DMARC result. Authoritative TXT lookups returned NXDOMAIN for `_dmarc.solomonrise.3-05.is404.net`, `_dmarc.3-05.is404.net`, and `_dmarc.is404.net`. |
-| Course DNS | Cloudflare is authoritative for `is404.net`. The website CNAME points to the `us-east-1` Beanstalk endpoint. The proposed SRCA mail zone is separate and would be hosted in Route 53. |
+| Production deployment | Beanstalk deployed `081e595f5827a515b7b4a1949c4dca2b3f7b4939` and reported Ready and Green after the sender update. [Deployment run](https://github.com/IS-Junior-Core-3-5/Intex/actions/runs/47232186158) |
+| Visible From | The deployed configuration uses `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1` and `MAIL_FROM=Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>`. Gmail received the login code with that From address. |
+| DKIM | SES verified the SRCA identity, with 2048-bit Easy DKIM signing enabled and status `SUCCESS`. Gmail reported `dkim=pass` for `d=solomonriseandcare-sb.org`, aligned with the visible From. |
+| SPF and envelope sender | SES custom MAIL FROM `bounce.solomonriseandcare-sb.org` reports `SUCCESS`. Gmail reported `spf=pass` for the same envelope sender domain, aligned with the visible From under relaxed SPF alignment. |
+| DMARC | Public DNS serves `v=DMARC1; p=none; adkim=r; aspf=r`. Gmail reported `dmarc=pass` for `header.from=solomonriseandcare-sb.org`. |
+| Website domain | Cloudflare is authoritative for `is404.net`. The website CNAME points to the `us-east-1` Beanstalk endpoint. Route 53 hosts the SRCA mail domain separately. |
 | SES account and permissions | In the course account's `us-east-1` Region, SES reports production access granted, sending enabled, and enforcement status `HEALTHY`. An IAM simulation allowed the live Beanstalk role `srca-intex-preview-web` to call `ses:SendEmail` on both sender identities. |
-| New SES identity | The identity `solomonriseandcare-sb.org` exists in the course AWS account in `us-east-1`. It is unverified with 2048-bit Easy DKIM and `bounce.solomonriseandcare-sb.org` both `PENDING`. The website still uses the course sender. |
-| Current service checks | The public `/health`, `/get-involved` and `/contact` endpoints returned HTTP 200. The five most recent reported SES account-level intervals recorded six delivery attempts with zero bounces, complaints, or rejects. These probes used GET requests and did not send controlled messages. |
-| Gmail placement | Among 12 pre-existing messages from the course sender inspected on December 3, 11 carried the Inbox label and one verification message carried the Spam label. The inbox samples included staff account notifications. These labels reflect the mailbox at inspection time. |
+| Current service checks | The single-instance configuration update briefly returned HTTP 502 during restart. After recovery, `/health`, `/admin/login`, `/get-involved`, and `/contact` all returned HTTP 200. The health endpoint reported RDS connectivity. |
+
+## Recipient delivery evidence
+
+On December 3, 2026 at **5:01:45 p.m. MST**, a staff member signed in through
+`/admin/login`, received the six-digit verification email in **Gmail Inbox**, and
+confirmed the code worked. The recipient headers showed:
+
+```text
+From: Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>
+Return-Path domain: bounce.solomonriseandcare-sb.org
+Gmail SPF: pass, smtp.mailfrom domain bounce.solomonriseandcare-sb.org
+Gmail DKIM: pass, signing domain solomonriseandcare-sb.org
+Gmail DMARC: pass, header.from solomonriseandcare-sb.org
+Placement: Inbox
+```
+
+Before cutover, 11 of 12 sampled course-sender messages carried Gmail's Inbox label.
+One verification message carried the Spam label. The new sender's result covers the one
+staff login sample. Gmail's placement can vary across messages and recipients.
 
 ## What the system sends
 
@@ -43,7 +60,8 @@ email only. Staff verification codes are short-lived, single-use, and stored has
 At application revision `c2a0826`, the test suite and local HTTP checks passed with mocked SES.
 The Get Involved acknowledgment and owner notification, General Contact staff notification,
 staff sign-in code, and password reset link all used the configured From address in the
-captured SES requests. The Gmail evidence above comes from previously delivered course mail.
+captured SES requests. Staff sign-in also has live recipient evidence above. Controlled
+form sends still need approved inboxes for the visitor, assigned owner, and Contact Us recipient.
 
 ## Register and hand off the domain
 
@@ -103,11 +121,10 @@ email verification on December 3.
 
 ### DNS changes to prepare
 
-On December 3, 2026, Route 53 marked change `C007764935EVLMSNN4D9S` in sync, and direct
-queries to all four hosted-zone nameservers returned the six records below. The first checks
-of the parent .org zone and public recursive resolvers returned NXDOMAIN. Public delegation
-and SES verification still need confirmation. Relaxed SPF alignment allows the bounce name
-and the From domain to align because they share the same organizational domain.
+On December 3, 2026, Route 53 marked change `C007764935EVLMSNN4D9S` in sync.
+The .org registry delegates the domain to all four expected nameservers. Cloudflare, Google,
+and Quad9 returned all six records below. Relaxed SPF alignment allows the bounce name and
+the From domain to align because they share the same organizational domain.
 [AWS custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html) · [AWS DMARC alignment](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)
 
 | Name | Type | Value |
@@ -119,7 +136,7 @@ and the From domain to align because they share the same organizational domain.
 | `bounce.solomonriseandcare-sb.org` | TXT | `v=spf1 include:amazonses.com ~all` |
 | `_dmarc.solomonriseandcare-sb.org`, if a new record is needed | TXT | `v=DMARC1; p=none; adkim=r; aspf=r` |
 
-The new SES identity is staged with **Use default MAIL FROM** on MX failure. This preserves
+The SES identity uses **Use default MAIL FROM** on MX failure. This preserves
 sending if the bounce MX later becomes unavailable. SES can then fall back to its own envelope
 sender, so SPF alignment would be lost until the custom MAIL FROM recovers. Confirm that the
 custom MAIL FROM is successful before switching the website's sender.
