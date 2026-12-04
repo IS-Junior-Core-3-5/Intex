@@ -47,8 +47,7 @@ in the staff CRM. Recipient headers and Inbox or Spam placement for that staff m
 pending inspection. No General Contact visitor acknowledgment was added.
 
 Before cutover, 11 of 12 sampled course-sender messages carried Gmail's Inbox label.
-One verification message carried the Spam label. The new sender's result covers the one
-staff login sample. Gmail's placement can vary across messages and recipients.
+One verification message carried the Spam label. The new sender evidence covers the staff login and inquiry acknowledgment samples. Gmail's placement can vary across messages and recipients.
 
 ## What the system sends
 

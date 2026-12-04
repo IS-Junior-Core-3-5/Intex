@@ -33,7 +33,7 @@ Architecture and data-flow diagrams: [architecture/README.md](architecture/READM
 | **Backups**: daily automated, one restore tested before launch | Ready | Verified in AWS on 3 Dec: automated backups enabled (7 days) with daily snapshots. A point-in-time restore to a new private instance finished in about 10.5 minutes; the drill copy was then deleted. Row counts were not compared (no in-VPC shell). See [backups.md](backups.md#restore-drill-record) |
 | **Privacy**: published policy, consent on every form, only needed data | Ready | Policy published at `/privacy` (updated 3 Dec 2026: date, AI tools, storage location, retention, security). Both public forms now require a consent checkbox and store nothing without it; photo and story consent is recorded per person. SRCA still needs to confirm the retention schedule. See [privacy.md](privacy.md) |
 | **Accessibility**: WCAG 2.2 AA (alt text, contrast, keyboard, labels) | Partial | Implementation has alt text, high-contrast tokens, visible focus, labels, skip link and 44px+ targets; a full axe/Lighthouse and manual pass is still required. See [accessibility.md](accessibility.md) |
-| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Partial | The website sends from the verified SRCA domain. A live staff sign-in code reached Gmail Inbox with SPF, DKIM, and DMARC passing. Controlled Get Involved and General Contact deliveries still need approved recipients. See [email-delivery.md](email-delivery.md). |
+| **Email delivery**: SRCA domain, SPF/DKIM/DMARC | Partial | The website sends from the verified SRCA domain. Staff sign-in and Get Involved acknowledgment reached Gmail Inbox with SPF, DKIM, and DMARC passing. Both approved form tests were submitted. Receiving headers and placement for their staff notifications remain pending. See [email-delivery.md](email-delivery.md). |
 | **Handoff documents**: admin guide, technical README, runbook | Ready | [admin-guide.md](admin-guide.md), [../README.md](../README.md), [runbook.md](runbook.md), [developer-guide.md](developer-guide.md), [data-dictionary.md](data-dictionary.md), [api-reference.md](api-reference.md). This page and [docs/README.md](README.md) index them |
 | **Staff acceptance test** without developer help | Open | Run [staff-acceptance-test.md](staff-acceptance-test.md): publish an update, approve a field entry, export the CRM. Record sign-off below |
 
@@ -86,8 +86,7 @@ Gmail Inbox with SPF, DKIM, and DMARC passing. The staff member used the code su
 Get Involved sends a visitor acknowledgment and conditionally notifies its assigned
 staff owner. General Contact emails the configured staff inbox. Confirm whether General
 Contact also needs a visitor acknowledgment. The interim custodian holds registration
-and DNS in their AWS account and will transfer both to SRCA at handoff. Sign-off still
-requires approved live tests of the public contact and inquiry paths. [Email setup and evidence](email-delivery.md)
+and DNS in their AWS account and will transfer both to SRCA at handoff. Both approved public-form tests were submitted. Sign-off still requires receiving headers and placement from their staff notification inboxes. [Email setup and evidence](email-delivery.md)
 
 ## Ownership and accounts
 
@@ -108,7 +107,7 @@ Detailed cost and ownership notes: [running-costs.md](running-costs.md).
 
 | # | Item | Owner | Evidence required |
 |---|---|---|---|
-| 1 | ~~Register the SRCA sender, configure authentication, and verify staff login delivery~~ Done. Verify Get Involved and General Contact delivery. | Dev team + SRCA | Approved recipient headers with `spf=pass`, `dkim=pass` and `dmarc=pass`, and Inbox or Spam placement for each public form path |
+| 1 | ~~Register the SRCA sender, configure authentication, and verify staff login delivery~~ Done. Verify receiving headers and placement for Get Involved and General Contact staff notifications. | Dev team + SRCA | Approved recipient headers with `spf=pass`, `dkim=pass` and `dmarc=pass`, and Inbox or Spam placement for each public form path |
 | 2 | Enable MFA end to end for every staff account | SRCA | Each staff member signs in with password + code |
 | 3 | ~~Run one RDS restore drill and record the result~~ Done 3 Dec 2026 (about 10.5 min). Remaining: compare row counts from an in-VPC shell at the next drill | Dev team | Record in [backups.md](backups.md#restore-drill-record) |
 | 4 | ~~Add a consent checkbox to the Contact form and update the privacy policy~~ Done 3 Dec 2026. Remaining: SRCA confirms the retention schedule in the policy | SRCA | Written confirmation |
