@@ -1,167 +1,205 @@
 # Email delivery
 
-How the system sends email, what it sends, and how to set it up on SRCA's own domain so messages
-pass SPF, DKIM and DMARC instead of landing in spam.
+## Production status
 
-**Status:** the application is ready; the AWS and DNS configuration is **not done**. Until it is,
-the app logs each message to the server console and carries on.
+**Requirement accepted on December 3, 2026.** The website sends through Amazon SES as
+`no-reply@solomonriseandcare-sb.org`. Gmail received a staff sign-in code in Inbox with SPF,
+DKIM, and DMARC passing. Controlled delivery checks for Get Involved and General Contact
+have been submitted. The project custodian accepted the configuration and delivered Gmail
+samples, and chose to skip further staff-mailbox checks. Staff notification recipient headers
+and placement remain unverified. Registration and DNS are held in the interim custodian's
+AWS account for later handoff to SRCA.
+
+| Check | Evidence |
+|---|---|
+| Production deployment | Beanstalk deployed `081e595f5827a515b7b4a1949c4dca2b3f7b4939` and reported Ready and Green after the sender update. [Deployment run](https://github.com/IS-Junior-Core-3-5/Intex/actions/runs/47232186158) |
+| Visible From | The deployed configuration uses `EMAIL_PROVIDER=ses`, `AWS_REGION=us-east-1` and `MAIL_FROM=Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>`. Gmail received the login code with that From address. |
+| DKIM | SES verified the SRCA identity, with 2048-bit Easy DKIM signing enabled and status `SUCCESS`. Gmail reported `dkim=pass` for `d=solomonriseandcare-sb.org`, aligned with the visible From. |
+| SPF and envelope sender | SES custom MAIL FROM `bounce.solomonriseandcare-sb.org` reports `SUCCESS`. Gmail reported `spf=pass` for the same envelope sender domain, aligned with the visible From under relaxed SPF alignment. |
+| DMARC | Public DNS serves `v=DMARC1; p=none; adkim=r; aspf=r`. Gmail reported `dmarc=pass` for `header.from=solomonriseandcare-sb.org`. |
+| Website domain | Cloudflare is authoritative for `is404.net`. The website CNAME points to the `us-east-1` Beanstalk endpoint. Route 53 hosts the SRCA mail domain separately. |
+| SES account and permissions | In the course account's `us-east-1` Region, SES reports production access granted, sending enabled, and enforcement status `HEALTHY`. An IAM simulation allowed the live Beanstalk role `srca-intex-preview-web` to call `ses:SendEmail` on both sender identities. |
+| Current service checks | The single-instance configuration update briefly returned HTTP 502 during restart. After recovery, `/health`, `/admin/login`, `/get-involved`, and `/contact` all returned HTTP 200. The health endpoint reported RDS connectivity. |
+
+## Recipient delivery evidence
+
+On December 3, 2026 at **5:01:45 p.m. MST**, a staff member signed in through
+`/admin/login`, received the six-digit verification email in **Gmail Inbox**, and
+confirmed the code worked. The recipient headers showed:
+
+```text
+From: Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>
+Return-Path domain: bounce.solomonriseandcare-sb.org
+Gmail SPF: pass, smtp.mailfrom domain bounce.solomonriseandcare-sb.org
+Gmail DKIM: pass, signing domain solomonriseandcare-sb.org
+Gmail DMARC: pass, header.from solomonriseandcare-sb.org
+Placement: Inbox
+```
+
+At **5:09:42 p.m. MST** on December 3, the approved Get Involved submission returned
+`/thanks?kind=inquiry`. Its visitor acknowledgment reached Gmail Inbox from
+`no-reply@solomonriseandcare-sb.org`, with `spf=pass`, `dkim=pass`, and `dmarc=pass`.
+SPF used `bounce.solomonriseandcare-sb.org` and DMARC aligned with the SRCA From domain.
+The assigned-owner notification's receiving headers and placement await staff mailbox access.
+
+The approved General Contact test `INTEX-DLV-20261203-1705` was submitted through a normal
+form session. It returned `/thanks?kind=contact`, which indicates the CRM save succeeded and
+the mail provider accepted the staff notification. The saved test inquiry was also confirmed
+in the staff CRM. Recipient headers and Inbox or Spam placement for that staff mailbox are
+pending inspection. No General Contact visitor acknowledgment was added.
+
+Before cutover, 11 of 12 sampled course-sender messages carried Gmail's Inbox label.
+One verification message carried the Spam label. The new sender evidence covers the staff login and inquiry acknowledgment samples. Gmail's placement can vary across messages and recipients.
 
 ## What the system sends
 
-All sending goes through `src/services.js` using the Amazon SES API or SMTP through Nodemailer.
-Messages include a branded HTML version and a plain-text version. The email footer uses the
-website's published Contact and footer details.
+All email goes through `src/services.js`. It uses the SES v2 API with the instance role when
+`EMAIL_PROVIDER=ses`, and supports SMTP for explicitly configured alternative environments.
+Messages contain branded HTML and a plain-text version.
 
-| Message | Trigger | To | Code |
-|---|---|---|---|
-| Sign-in / sign-up code | Password accepted, or account requested | Staff member | `src/auth.js` |
-| New inquiry notification | Public inquiry form submitted | Assigned owner (if any) | `routes/public.js` |
-| Inquiry auto-reply | Public inquiry form submitted | The person who wrote in | `routes/public.js` |
-| General Contact notification | General Contact form submitted | The contact address in the editable site content (default `solomonriseandcare@gmail.com`) | `routes/public.js` |
-| Staff reply | Editor replies from the CRM | The contact | `routes/admin.js` |
-| New account request | Sign-up submitted | Every active admin | `routes/admin.js` |
-| Account approved | Admin approves a request | The new staff member | `routes/admin.js` |
-
-Not sent by the application: newsletters and marketing. `newsletter_opt_in` is only stored on the
-contact record, so SRCA can import it into a mailing tool later.
-
-Sign-in codes go by email only. Text messages were removed on December 2, 2026: email has no
-per-message or number-rental cost, and SES already covers it.
-
-## How it is configured
-
-Set these as Elastic Beanstalk environment properties. Store `SMTP_USER` and `SMTP_PASS` in
-AWS Secrets Manager, not in the repository.
-
-| Variable | Example | Notes |
+| Message | Trigger and recipient | Code |
 |---|---|---|
-| `SMTP_HOST` | `email-smtp.us-east-1.amazonaws.com` | SES SMTP endpoint for the region |
-| `SMTP_PORT` | `587` | STARTTLS. Port 465 (implicit TLS) also works with nodemailer defaults |
-| `SMTP_USER` | SES SMTP username | From the SES **SMTP settings → Create SMTP credentials** screen |
-| `SMTP_PASS` | SES SMTP password | Shown once; store in Secrets Manager |
-| `MAIL_FROM` | `Solomon Rise & Care <hello@srca.org>` | Must be on a verified SES identity/domain |
-| `MAIL_REPLY_TO` | `solomonriseandcare@gmail.com` | Optional monitored mailbox. Defaults to the published contact email, and appears in the footer. |
-| `PUBLIC_SITE_URL` | `https://solomonrise.3-05.is404.net` | Public origin used for the logo and email links. Defaults to the live site. |
+| Get Involved acknowledgment | `POST /get-involved` saves a valid submission, then sends the visitor a fixed acknowledgment. | `routes/public.js` |
+| Get Involved owner notification | The same route notifies the saved owner if triage did not flag the inquiry as spam and the owner is an active, approved admin or editor. | `routes/public.js` |
+| General Contact notification | `POST /contact` saves the message and emails the published Contact Us address, with the visitor as Reply-To. Confirm separately whether General Contact should also acknowledge the visitor by email. | `routes/public.js` |
+| Sign-in and sign-up codes | Staff sign-in or sign-up sends a six-digit code to the staff member. | `src/auth.js` |
+| Password reset and change notice | Staff password reset sends the reset link and, on success, a password-changed notice. | `routes/password-reset.js` |
+| Account request and approval | A signup request notifies active admins. Approval notifies the new staff member. | `routes/admin.js` |
+| Staff reply | A staff member sends a reply from the CRM to the contact. | `routes/admin.js` |
 
-Use `MAIL_FROM` to set the visible sender. Use a monitored sender address if your provider has
-verified it. With a separate sending address, most email clients use Reply-To when recipients
-click Reply. The internal General Contact notification uses the visitor's email for Reply-To
-so staff can respond directly.
+The newsletter opt-in is stored on the contact record for future use. The app sends transactional
+email only. Staff verification codes are short-lived, single-use, and stored hashed.
 
-If the SES API and SMTP are both unconfigured, `sendEmail()` prints
-`[email not sent: SMTP not configured] to=… subject="…"` and returns `false`. Forms still succeed;
-the confirmation page explains that the CRM saved the message but the email notification failed.
+At application revision `c2a0826`, the test suite and local HTTP checks passed with mocked SES.
+The Get Involved acknowledgment and owner notification, General Contact staff notification,
+staff sign-in code, and password reset link all used the configured From address in the
+captured SES requests. Staff sign-in also has live recipient evidence above. Controlled form submissions use the approved visitor and staff recipients. Recipient evidence is recorded above.
 
-SES SMTP credentials are **not** the same as an IAM access key. Create them from the SES console
-so they are scoped to sending.
+## Register and hand off the domain
 
-## Setup checklist
+On December 3, 2026, Route 53 completed the approved $16, one-year registration for
+`solomonriseandcare-sb.org` in AWS account ending in `8700`. The standalone account also hosts
+the INTEX deployment. Contact privacy is enabled. Registration expires December 3, 2027,
+and auto-renew was left off for the approved one-year order. The Standard public hosted zone
+costs $0.50/month plus DNS queries and applicable taxes. Route 53 confirmed registrant
+email verification on December 3.
+[Route 53 registration prices](https://d32ze2gidvkk54.cloudfront.net/Amazon_Route_53_Domain_Registration_Pricing_20140731.pdf#page=8) · [Route 53 DNS prices](https://aws.amazon.com/route53/pricing/)
 
-Do these in order. SRCA must own the AWS account and the domain (see
-[running-costs.md](running-costs.md#account-ownership)).
+1. Keep the hosted zone ID, nameservers, renewal owner, and renewal date in the account inventory.
+   Keep personal contact fields in the registrar. The public hosted zone is
+   `Z0546317V8AZ2F8T6W4X`.
+   [Route 53 registration and verification](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
+2. Create the new sender identity in the AWS account running the current Beanstalk app and SES.
+   Publish the supplied records in the hosted zone in the custodian's AWS account. If a separate
+   INTEX operator needs DNS access, scope it to the approved record names and types.
+   [Route 53 permissions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-conditions-route53.html)
+3. At handoff, transfer the registration to SRCA's AWS account and migrate the hosted zone.
+   Copy the zone records, update registrar delegation to the new nameservers, and verify DNS
+   and delivery before retiring the old zone. Have the SRCA custodian confirm recovery, renewal,
+   DNS editing, and monitoring access. Remove temporary operator permissions after acceptance.
+   [Route 53 account transfer](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-transfer-between-aws-accounts.html) · [Hosted zone migration](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zones-migrating.html)
+4. Before retiring the course environment, verify the same From domain in SRCA's SES account.
+   Publish its DKIM selectors alongside the course selectors and use a separate bounce name
+   for the new identity so either sending account can be checked during the transition.
+   Verify SRCA's SES production access, switch the runtime, and repeat the delivery checks
+   before removing the course SES identity and its DNS records.
+   [SES DKIM across accounts](https://docs.aws.amazon.com/ses/latest/dg/troubleshoot-dkim.html)
 
-1. **Choose the sending domain.** Prefer SRCA's real domain (for example `srca.org`) or a
-   subdomain used only for mail (`mail.srca.org`). Do not send from a free mailbox address.
-2. **Verify the domain in SES.** SES → **Verified identities** → **Create identity** → **Domain**.
-   Turn on **Easy DKIM** (2048-bit). Verification can take up to 72 hours.
-3. **Add the DKIM records.** SES shows three CNAME records
-   (`<token>._domainkey.<domain>` → `<token>.dkim.amazonses.com`). Add all three exactly as shown.
-4. **Add SPF.** One TXT record on the sending domain:
-   `v=spf1 include:amazonses.com ~all`
-   If SRCA already sends mail elsewhere, merge the includes into a single SPF record (only one
-   SPF record per name is allowed) and stay under the 10-DNS-lookup limit.
-5. **Add DMARC.** TXT at `_dmarc.<domain>`:
-   `v=DMARC1; p=none; rua=mailto:dmarc@srca.org; adkim=s; aspf=s`
-   Start with `p=none` and read the reports for two weeks. Then move to `p=quarantine`, and
-   eventually `p=reject`. Use `p=quarantine` from the start only if SPF and DKIM already pass.
-6. **Use a custom MAIL FROM (recommended).** In SES → **Verified identities → the domain →
-   Custom MAIL FROM domain**, set `mail.<domain>`. SES gives an MX record and a TXT record for
-   that subdomain. This makes SPF align with the visible From domain, which DMARC requires.
-7. **Leave the SES sandbox.** New SES accounts can only send to verified addresses. Request
-   **production access** in SES and describe the use: transactional sign-in codes and replies to
-   people who contacted SRCA. Approval is usually within 24 hours.
-8. **Create SMTP credentials** and store them in Secrets Manager, for example
-   `srca-intex/production/smtp`.
-9. **Set the Beanstalk environment properties** from the table above, then deploy or restart.
-10. **Test** (next section) and save the evidence with the handoff.
+## Configure the SRCA sender
 
-### Example DNS records
+1. Confirm that the approved SRCA domain is registered, that its hosted zone is authoritative,
+   and that INTEX can publish the mail records. Record any existing MX, SPF, DKIM and DMARC
+   settings, including inherited DMARC policy. Use an unused bounce subdomain and preserve any
+   existing mail services.
+2. Open the staged SES identity in the course account in `us-east-1`. Check that its three
+   Easy DKIM values still match the table below. Publish all three CNAMEs, then publish MX and
+   SPF for the custom MAIL FROM name, `bounce.solomonriseandcare-sb.org`.
+3. Reuse the effective DMARC policy if it already supports the planned SPF alignment. If strict
+   SPF alignment is in effect, coordinate the policy change or sender subdomain with the domain
+   administrator. For a new policy, start with `p=none` and relaxed SPF and DKIM alignment.
+   Add `rua` once SRCA confirms a reporting mailbox and any required external reporting
+   authorization. Review reports before tightening enforcement.
+4. Verify the SES identity and account state. Wait for the identity to be verified for sending,
+   DKIM to show `SUCCESS` with signing enabled, and custom MAIL FROM to show `SUCCESS`.
+   Confirm SES `ProductionAccessEnabled` and `SendingEnabled` are both true in the same account
+   and Region. If access is required, submit an authorized **Transactional** request with SRCA's
+   confirmed website and monitored operational contact. Document how consent, bounces and
+   complaints are handled. [AWS production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
+5. Confirm the Beanstalk instance profile can call `ses:SendEmail` for the new SES identity and
+   From address. Check resource and From-address restrictions before cutover. Keep the API transport
+   and update the visible From in Beanstalk once the new identity and records are ready.
+   Save the prior sender value for rollback. If sending fails after cutover, restore that value
+   and verify Beanstalk health and mail flow.
 
-Replace `srca.org` with the real domain. DKIM values come from SES and are different for every
-domain — do not copy the placeholders.
+### DNS changes to prepare
 
-```dns
-; SPF
-srca.org.                         TXT   "v=spf1 include:amazonses.com ~all"
+On December 3, 2026, Route 53 marked change `C007764935EVLMSNN4D9S` in sync.
+The .org registry delegates the domain to all four expected nameservers. Cloudflare, Google,
+and Quad9 returned all six records below. Relaxed SPF alignment allows the bounce name and
+the From domain to align because they share the same organizational domain.
+[AWS custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html) · [AWS DMARC alignment](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)
 
-; DKIM (three records, values from SES)
-abc123._domainkey.srca.org.       CNAME abc123.dkim.amazonses.com.
-def456._domainkey.srca.org.       CNAME def456.dkim.amazonses.com.
-ghi789._domainkey.srca.org.       CNAME ghi789.dkim.amazonses.com.
+| Name | Type | Value |
+|---|---|---|
+| `iniubcdo7luo4krmmhsbhauf5iwc2pag._domainkey.solomonriseandcare-sb.org` | CNAME | `iniubcdo7luo4krmmhsbhauf5iwc2pag.dkim.amazonses.com.` |
+| `nryrnj34ymvq7g2c24aqzuuphhsq3haw._domainkey.solomonriseandcare-sb.org` | CNAME | `nryrnj34ymvq7g2c24aqzuuphhsq3haw.dkim.amazonses.com.` |
+| `c4an2ksbwpto2earic43i2u5cv2vzhi7._domainkey.solomonriseandcare-sb.org` | CNAME | `c4an2ksbwpto2earic43i2u5cv2vzhi7.dkim.amazonses.com.` |
+| `bounce.solomonriseandcare-sb.org` | MX | `10 feedback-smtp.us-east-1.amazonses.com.` |
+| `bounce.solomonriseandcare-sb.org` | TXT | `v=spf1 include:amazonses.com ~all` |
+| `_dmarc.solomonriseandcare-sb.org`, if a new record is needed | TXT | `v=DMARC1; p=none; adkim=r; aspf=r` |
 
-; DMARC
-_dmarc.srca.org.                  TXT   "v=DMARC1; p=none; rua=mailto:dmarc@srca.org; adkim=s; aspf=s"
+The SES identity uses **Use default MAIL FROM** on MX failure. This preserves
+sending if the bounce MX later becomes unavailable. SES can then fall back to its own envelope
+sender, so SPF alignment would be lost until the custom MAIL FROM recovers. Confirm that the
+custom MAIL FROM is successful before switching the website's sender.
 
-; Custom MAIL FROM (values from SES)
-mail.srca.org.                    MX    10 feedback-smtp.us-east-1.amazonses.com.
-mail.srca.org.                    TXT   "v=spf1 include:amazonses.com ~all"
-```
+### Application settings
 
-## Verify it works
+| Variable | Value or use |
+|---|---|
+| `EMAIL_PROVIDER` | `ses` |
+| `AWS_REGION` | SES identity Region, `us-east-1` |
+| `MAIL_FROM` | Set `Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>` after the identity and DNS checks pass |
+| `MAIL_REPLY_TO` | Optional monitored reply mailbox. Defaults to the published contact email. General Contact notifications override it with the visitor's address. |
+| `PUBLIC_SITE_URL` | Public website origin for email links and logos. The mail domain can be configured independently of the website. |
 
-1. **DNS is visible.** From any machine:
-   `dig +short TXT srca.org`, `dig +short TXT _dmarc.srca.org`,
-   `dig +short CNAME abc123._domainkey.srca.org`.
-2. **SES says verified.** The identity shows **Verified** and DKIM **Successful**.
-3. **Send a real message.** Use the site's Contact form with an address at Gmail, Outlook and a
-   corporate domain. Confirm the auto-reply and the staff notification arrive.
-4. **Read the headers.** In Gmail: **Show original**. Expect `spf=pass`, `dkim=pass`,
-   `dmarc=pass`, and `comp-auth` aligned with the From domain. Save a screenshot or the header
-   text as evidence.
-5. **Check spam placement.** Repeat from a fresh address; check the spam folder. A first message
-   from a new domain can take a few days of legitimate traffic to build reputation.
-6. **Test sign-in.** Sign out and back in. The 6-digit code should arrive within a minute; the
-   on-screen "test mode" code must **not** appear in production.
-7. **Check bounces/complaints.** In SES, watch **Reputation metrics**. Keep the bounce rate under
-   5% and the complaint rate under 0.1%; stop sending to hard-bounced addresses.
+The SES API uses the Beanstalk instance profile. For environments that explicitly use SMTP,
+keep SMTP credentials in a secrets store and configure a verified `MAIL_FROM`.
 
-Useful external checks: MXToolbox (SPF/DKIM/DMARC lookups) and mail-tester.com (spam score).
-Never paste real customer data into a third-party checker.
+## Verify production delivery
+
+1. Read the Beanstalk properties and deployed version. Retrieve the SES account and identity with
+   `aws sesv2 get-account` and `aws sesv2 get-email-identity --email-identity <sending-domain>`
+   in the app's account and Region. Query all three DKIM CNAMEs, the custom MAIL FROM MX and TXT,
+   and DMARC at the appropriate owner using the authoritative nameservers and a public resolver.
+2. Get explicit approval for the exact test mailbox addresses and the application sends.
+   Verify the Get Involved route's eligible assigned staff recipient and the configured General
+   Contact recipient before submitting live forms. Use synthetic test data and a distinct test
+   marker. Confirm test routing before touching any live recipient setting.
+3. Submit Get Involved with an approved visitor address and verify the acknowledgment and
+   assigned-owner notification. Submit General Contact and verify its staff notification and
+   visitor Reply-To. Include a visitor acknowledgment only if that behavior has been approved
+   and implemented. Use an approved staff account to confirm sign-in code delivery without
+   exposing the code. Test any additional required notification through its normal entry point.
+4. In Gmail use **Show original**, or use the recipient provider's equivalent. Verify
+   `spf=pass` for the custom MAIL FROM under the SRCA domain, `dkim=pass` with an aligned
+   signing domain, and `dmarc=pass` for the visible From. Check Inbox and Spam for each
+   delivered sample and record the provider, timestamp, application path, From domain,
+   MAIL FROM domain, DKIM signing domain, authentication results, and placement.
+5. Keep a redacted evidence record. Omit message bodies, visitor and staff addresses, account
+   codes, reset URLs, and secrets. Monitor SES reputation and investigate any bounces or
+   complaints. Authentication helps delivery, and the recipient provider still decides whether
+   a message goes to the inbox or Spam. [Gmail sender guidelines](https://support.google.com/mail/answer/81126)
 
 ## Troubleshooting
 
-| Symptom | Likely cause | Fix |
-|---|---|---|
-| `[email not sent: SMTP not configured]` in logs | `SMTP_HOST` missing on the environment | Set the four `SMTP_*` values and restart |
-| `Email failed: Invalid login` | Wrong SMTP username/password, or IAM keys used instead of SES SMTP credentials | Recreate SMTP credentials and update Secrets Manager |
-| `Email failed: Message rejected: Email address is not verified` | SES still in the sandbox | Verify the recipient for testing, or request production access |
-| Messages arrive but go to spam | SPF/DKIM/DMARC missing or misaligned; new domain reputation | Complete steps 3–6; check headers; warm up slowly |
-| DMARC fails while SPF and DKIM pass | From domain does not align; no custom MAIL FROM | Set the custom MAIL FROM subdomain, or send from the verified domain |
-| Codes take minutes | SES throttling or a slow queue | Check SES sending limits; codes expire in 10 minutes, so ask the user to resend |
-| `MAIL_FROM` rejected | Address not on a verified identity | Verify the domain, or use an address on it |
-| Gmail marks the message as phishing | Authentication failed | Fix SPF/DKIM/DMARC; check the `Authentication-Results` header |
-
-Logs: Elastic Beanstalk → **Logs → Request last 100 lines**, or **Download full logs** and read
-`web.stdout.log` / `web.stderr.log` for `Email failed:` lines.
-
-## Security notes
-
-- Keep `SMTP_PASS` in Secrets Manager; never commit them. `.env.example`
-  only shows the variable names.
-- Send only from SRCA's verified domain so DKIM and DMARC align.
-- The app never sends bulk mail. Sign-in codes are short-lived, single-use and stored hashed.
-- A failed email never blocks a form submission; the message is still saved in the CRM so no
-  inquiry is lost.
-- Restrict who can read SES reputation metrics and SMTP credentials in IAM.
-
-## Open items
-
-| Item | Status |
+| Symptom | Check |
 |---|---|
-| SES domain verification and DKIM | Not started |
-| SPF, DMARC and custom MAIL FROM records | Not started |
-| SES production access | Not started |
-| SMTP settings in Beanstalk / Secrets Manager | Not started |
-| End-to-end delivery test with saved headers | Not started |
+| `SES email unavailable: configure a verified MAIL_FROM address` | Confirm the Beanstalk From property and verified SES identity. |
+| `Email failed: AccessDeniedException` | Check the instance role, sending identity ARN and any From-address restriction. |
+| `Email failed: MessageRejected` | Check the identity and account state, including sandbox recipient restrictions. |
+| `Email failed: MailFromDomainNotVerifiedException` | Check the configured custom MAIL FROM Region and its authoritative MX and SPF records. |
+| SPF and DKIM pass but DMARC does not | Confirm DMARC policy discovery and check SPF envelope and DKIM signing alignment with the From domain. |
+| Email is missing or in Spam | Check the recipient's Spam folder and headers, SES metrics, and Beanstalk logs. Compare the outcome with an approved mailbox at another provider if available. |
 
-The operator steps are repeated in [runbook.md](runbook.md#7-set-up-email-so-it-doesnt-land-in-spam).
+The [handoff](handoff.md#email-summary) identifies the outstanding sign-off items.
