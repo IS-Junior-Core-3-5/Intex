@@ -2,10 +2,12 @@
 
 ## Production status
 
-**Sender live as of December 3, 2026.** The website sends through Amazon SES as
+**Requirement accepted on December 3, 2026.** The website sends through Amazon SES as
 `no-reply@solomonriseandcare-sb.org`. Gmail received a staff sign-in code in Inbox with SPF,
 DKIM, and DMARC passing. Controlled delivery checks for Get Involved and General Contact
-have been submitted. Staff recipient headers and placement are pending mailbox access. Registration and DNS are held in the interim custodian's
+have been submitted. The project custodian accepted the configuration and delivered Gmail
+samples, and chose to skip further staff-mailbox checks. Staff notification recipient headers
+and placement remain unverified. Registration and DNS are held in the interim custodian's
 AWS account for later handoff to SRCA.
 
 | Check | Evidence |

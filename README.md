@@ -267,7 +267,7 @@ Done = built and tested locally. Partial = works but not everything asked. Not y
 | WCAG 2.2 AA | Done | Labels, contrast, keyboard focus, skip link, 44px targets, no overflow at 375px. A full axe/Lighthouse and manual pass is still required: `docs/accessibility.md` |
 | HTTPS, security headers, CSRF, parameterized SQL, session fixation protection | Done | deployed site passes browser https and security headers check |
 | Daily backups + tested restore | Done | Automated backups verified in AWS (7 days, daily snapshots). Point-in-time restore drill run 3 Dec 2026: restored to a private instance in about 10.5 minutes, then deleted. Row counts not compared yet: `docs/backups.md` |
-| SPF/DKIM/DMARC | Partial | The live app uses the verified SRCA sender and DNS records are public. See [Email delivery](docs/email-delivery.md) for recipient evidence and remaining tests. |
+| SPF/DKIM/DMARC | Done, accepted limits | Verified SRCA sender and public DNS. Gmail login and acknowledgment passed all three checks in Inbox. The custodian accepted completion with staff-mailbox delivery checks skipped. See [Email delivery](docs/email-delivery.md). |
 | Logo/brand deliverables | Done | Logo mark in `views/partials/logo.ejs`; icon bundle and download button in `branding/` |
 | Threat model, admin guide, runbook, build vs. buy | Done | `docs/threat-model.md`, `docs/admin-guide.md`, `docs/runbook.md`, `docs/build-vs-buy.md` |
 | Developer guide, data dictionary, API reference | Done | `docs/developer-guide.md`, `docs/data-dictionary.md`, `docs/api-reference.md` |
