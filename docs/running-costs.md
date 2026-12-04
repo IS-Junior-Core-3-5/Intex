@@ -23,7 +23,7 @@ The estimate assumes the deployment in this repository: one Beanstalk app server
 | **Baseline total** | | **One app server** | **≈ $59–$70** |
 | Second EC2 + extra load-balancer capacity | Higher availability | Two app servers | **≈ $79–$90** |
 | Anthropic (optional) | AI inquiry triage and draft replies | Per inquiry | <$1 |
-| Domain name | SRCA's public address | Annual registration, ~$10–$20/year | ≈ $1–$2 |
+| Domain and DNS | SRCA email sender | $16 annual registration and $0.50/month hosted zone | About $22/year plus queries and taxes |
 | **Total with optional services** | | **One app server, email codes** | **≈ $61–$73** |
 
 Notes:
@@ -32,7 +32,7 @@ Notes:
   Two app servers match its $79–$90/month figure.
 - SES is effectively free at SRCA's volume; the free tier covers 3,000 message charges per month
   for the first 12 months, then $0.10 per 1,000 emails.
-- The domain and TLS certificate are the only costs that are not purely AWS; ACM certificates are free.
+- Route 53 bills domain registration and DNS hosting through AWS. ACM public certificates used by the load balancer have no additional certificate charge.
 - Excluded: staff time, developer maintenance, taxes, and unusual data-transfer spikes.
 
 ## Budget position

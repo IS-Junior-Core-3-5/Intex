@@ -5,7 +5,7 @@
 **Sender live as of December 3, 2026.** The website sends through Amazon SES as
 `no-reply@solomonriseandcare-sb.org`. Gmail received a staff sign-in code in Inbox with SPF,
 DKIM, and DMARC passing. Controlled delivery checks for Get Involved and General Contact
-are pending recipient approval. Registration and DNS are held in the interim custodian's
+have been submitted. Staff recipient headers and placement are pending mailbox access. Registration and DNS are held in the interim custodian's
 AWS account for later handoff to SRCA.
 
 | Check | Evidence |
@@ -33,6 +33,12 @@ Gmail DKIM: pass, signing domain solomonriseandcare-sb.org
 Gmail DMARC: pass, header.from solomonriseandcare-sb.org
 Placement: Inbox
 ```
+
+At **5:09:42 p.m. MST** on December 3, the approved Get Involved submission returned
+`/thanks?kind=inquiry`. Its visitor acknowledgment reached Gmail Inbox from
+`no-reply@solomonriseandcare-sb.org`, with `spf=pass`, `dkim=pass`, and `dmarc=pass`.
+SPF used `bounce.solomonriseandcare-sb.org` and DMARC aligned with the SRCA From domain.
+The assigned-owner notification's receiving headers and placement await staff mailbox access.
 
 The approved General Contact test `INTEX-DLV-20261203-1705` was submitted through a normal
 form session. It returned `/thanks?kind=contact`, which indicates the CRM save succeeded and
@@ -66,8 +72,7 @@ email only. Staff verification codes are short-lived, single-use, and stored has
 At application revision `c2a0826`, the test suite and local HTTP checks passed with mocked SES.
 The Get Involved acknowledgment and owner notification, General Contact staff notification,
 staff sign-in code, and password reset link all used the configured From address in the
-captured SES requests. Staff sign-in also has live recipient evidence above. Controlled
-form sends still need approved inboxes for the visitor, assigned owner, and Contact Us recipient.
+captured SES requests. Staff sign-in also has live recipient evidence above. Controlled form submissions use the approved visitor and staff recipients. Recipient evidence is recorded above.
 
 ## Register and hand off the domain
 
@@ -152,7 +157,7 @@ custom MAIL FROM is successful before switching the website's sender.
 | Variable | Value or use |
 |---|---|
 | `EMAIL_PROVIDER` | `ses` |
-| `AWS_REGION` | SES identity Region, currently planned as `us-east-1` |
+| `AWS_REGION` | SES identity Region, `us-east-1` |
 | `MAIL_FROM` | Set `Solomon Rise & Care <no-reply@solomonriseandcare-sb.org>` after the identity and DNS checks pass |
 | `MAIL_REPLY_TO` | Optional monitored reply mailbox. Defaults to the published contact email. General Contact notifications override it with the visitor's address. |
 | `PUBLIC_SITE_URL` | Public website origin for email links and logos. The mail domain can be configured independently of the website. |
